@@ -2,7 +2,7 @@ package predata
 
 import (
 	"github.com/repeale/fp-go"
-	"github.com/winezer0/murphysec/infra/sl"
+	"github.com/winezer0/murphysec/v3/infra/sl"
 	"strings"
 )
 

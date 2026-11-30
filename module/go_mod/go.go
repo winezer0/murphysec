@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 
 	"github.com/pkg/errors"
-	"github.com/winezer0/murphysec/infra/ui"
-	"github.com/winezer0/murphysec/model"
-	"github.com/winezer0/murphysec/utils"
+	"github.com/winezer0/murphysec/v3/infra/ui"
+	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/utils"
 )
 
 type Inspector struct{}

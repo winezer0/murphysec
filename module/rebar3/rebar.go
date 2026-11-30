@@ -2,9 +2,9 @@ package rebar3
 
 import (
 	"context"
-	"github.com/winezer0/murphysec/env"
-	"github.com/winezer0/murphysec/model"
-	"github.com/winezer0/murphysec/utils"
+	"github.com/winezer0/murphysec/v3/env"
+	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/utils"
 	"path/filepath"
 )
 

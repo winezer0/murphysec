@@ -9,8 +9,8 @@ import (
 
 	"github.com/Masterminds/semver"
 	"github.com/samber/lo"
-	"github.com/winezer0/murphysec/infra/logctx"
-	"github.com/winezer0/murphysec/utils"
+	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/utils"
 	"golang.org/x/exp/slices"
 )
 

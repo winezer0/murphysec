@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/v3/model"
 )
 
 func QueryResult(ctx context.Context, client *Client, subtaskId string) (r *model.ScanResultResponse, e error) {

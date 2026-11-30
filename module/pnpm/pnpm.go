@@ -3,8 +3,8 @@ package pnpm
 import (
 	"context"
 	"fmt"
-	"github.com/winezer0/murphysec/model"
-	"github.com/winezer0/murphysec/utils"
+	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/utils"
 	"path/filepath"
 	"strings"
 )

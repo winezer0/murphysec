@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/winezer0/murphysec/internal/versionaudit"
-	"github.com/winezer0/murphysec/model"
-	"github.com/winezer0/murphysec/scanerr"
+	"github.com/winezer0/murphysec/v3/internal/versionaudit"
+	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/scanerr"
 )
 
 type endpointCatalog struct{ versions []string }

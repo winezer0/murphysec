@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/winezer0/murphysec/model"
-	"github.com/winezer0/murphysec/sca"
+	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/sca"
 )
 
 func TestNewClientRequiresToken(t *testing.T) {

@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/winezer0/murphysec/env"
-	"github.com/winezer0/murphysec/infra/logctx"
-	"github.com/winezer0/murphysec/infra/ui"
-	"github.com/winezer0/murphysec/model"
-	"github.com/winezer0/murphysec/scanerr"
+	"github.com/winezer0/murphysec/v3/env"
+	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/infra/ui"
+	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/scanerr"
 	"go.uber.org/zap"
 )
 

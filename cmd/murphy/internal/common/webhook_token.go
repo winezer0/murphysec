@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/winezer0/murphysec/api"
+	"github.com/winezer0/murphysec/v3/api"
 )
 
 // ParseWebhookToken parses webhook token strings in key=value format

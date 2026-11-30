@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"github.com/pkg/errors"
-	"github.com/winezer0/murphysec/env"
-	"github.com/winezer0/murphysec/infra/logctx"
-	"github.com/winezer0/murphysec/infra/logpipe"
-	"github.com/winezer0/murphysec/utils"
+	"github.com/winezer0/murphysec/v3/env"
+	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/infra/logpipe"
+	"github.com/winezer0/murphysec/v3/utils"
 	"go.uber.org/zap"
 )
 

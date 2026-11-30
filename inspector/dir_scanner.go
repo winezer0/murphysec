@@ -3,7 +3,7 @@ package inspector
 import (
 	"context"
 	"fmt"
-	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/v3/model"
 	"os"
 	"path/filepath"
 )

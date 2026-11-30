@@ -49,12 +49,12 @@ compose-build-with-tag:
   rules:
     - if: '$CI_COMMIT_TAG != null'
   script:
-    - GOOS=windows GOARCH=amd64 go build -v -ldflags "-s -w -X github.com/winezer0/murphysec/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/murphysec-windows-amd64.exe .
-    - GOOS=windows GOARCH=arm64 go build -v -ldflags "-s -w -X github.com/winezer0/murphysec/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/murphysec-windows-arm64.exe .
-    - GOOS=linux GOARCH=amd64 go build -v -ldflags "-s -w -X github.com/winezer0/murphysec/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/murphysec-linux-amd64 .
-    - GOOS=linux GOARCH=arm64 go build -v -ldflags "-s -w -X github.com/winezer0/murphysec/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/murphysec-linux-arm64 .
-    - GOOS=darwin GOARCH=amd64 go build -v -ldflags "-s -w -X github.com/winezer0/murphysec/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/murphysec-darwin-amd64 .
-    - GOOS=darwin GOARCH=arm64 go build -v -ldflags "-s -w -X github.com/winezer0/murphysec/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/murphysec-darwin-arm64 .
+    - GOOS=windows GOARCH=amd64 go build -v -ldflags "-s -w -X github.com/winezer0/murphysec/v3/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/murphysec-windows-amd64.exe .
+    - GOOS=windows GOARCH=arm64 go build -v -ldflags "-s -w -X github.com/winezer0/murphysec/v3/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/murphysec-windows-arm64.exe .
+    - GOOS=linux GOARCH=amd64 go build -v -ldflags "-s -w -X github.com/winezer0/murphysec/v3/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/murphysec-linux-amd64 .
+    - GOOS=linux GOARCH=arm64 go build -v -ldflags "-s -w -X github.com/winezer0/murphysec/v3/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/murphysec-linux-arm64 .
+    - GOOS=darwin GOARCH=amd64 go build -v -ldflags "-s -w -X github.com/winezer0/murphysec/v3/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/murphysec-darwin-amd64 .
+    - GOOS=darwin GOARCH=arm64 go build -v -ldflags "-s -w -X github.com/winezer0/murphysec/v3/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/murphysec-darwin-arm64 .
     - go build -v -ldflags "-s -w" -trimpath -o ci/push ./ci
 
 pack:

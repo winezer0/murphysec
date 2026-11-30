@@ -7,7 +7,7 @@ import (
 	"github.com/murphysecurity/fix-tools/fix"
 	"github.com/repeale/fp-go"
 	"github.com/samber/lo"
-	"github.com/winezer0/murphysec/utils"
+	"github.com/winezer0/murphysec/v3/utils"
 )
 
 type PluginOutput struct {

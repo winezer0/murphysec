@@ -3,8 +3,8 @@ package api
 import (
 	"time"
 
-	"github.com/winezer0/murphysec/model"
-	"github.com/winezer0/murphysec/version"
+	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/version"
 )
 
 type CreateSubTaskRequest struct {

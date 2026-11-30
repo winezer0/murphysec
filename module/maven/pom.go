@@ -6,7 +6,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"github.com/vifraa/gopom"
-	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"golang.org/x/text/encoding/ianaindex"
 	"io"
 	"os"

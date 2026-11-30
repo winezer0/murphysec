@@ -1,7 +1,7 @@
 package maven
 
 import (
-	"github.com/winezer0/murphysec/utils/must"
+	"github.com/winezer0/murphysec/v3/utils/must"
 	"os"
 	"testing"
 )

@@ -1,6 +1,6 @@
 package model
 
-import "github.com/winezer0/murphysec/utils"
+import "github.com/winezer0/murphysec/v3/utils"
 
 type Module struct {
 	ModuleName     string           `json:"module_name"`

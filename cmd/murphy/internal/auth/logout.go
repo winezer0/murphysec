@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 	"github.com/spf13/cobra"
-	"github.com/winezer0/murphysec/config"
-	"github.com/winezer0/murphysec/infra/exitcode"
+	"github.com/winezer0/murphysec/v3/config"
+	"github.com/winezer0/murphysec/v3/infra/exitcode"
 )
 
 func authLogoutCmd() *cobra.Command {

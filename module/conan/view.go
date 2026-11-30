@@ -2,7 +2,7 @@ package conan
 
 import (
 	"context"
-	"github.com/winezer0/murphysec/infra/ui"
+	"github.com/winezer0/murphysec/v3/infra/ui"
 )
 
 func badConanView(ctx context.Context) {

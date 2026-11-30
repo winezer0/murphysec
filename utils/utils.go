@@ -9,7 +9,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/winezer0/murphysec/utils/must"
+	"github.com/winezer0/murphysec/v3/utils/must"
 	"go.uber.org/zap"
 	"golang.org/x/exp/constraints"
 )

@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
-	"github.com/winezer0/murphysec/version"
+	"github.com/winezer0/murphysec/v3/version"
 )
 
 func MachineIdCmd() *cobra.Command {

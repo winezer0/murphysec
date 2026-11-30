@@ -4,7 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"github.com/stretchr/testify/assert"
-	"github.com/winezer0/murphysec/module/luarocks/parser"
+	"github.com/winezer0/murphysec/v3/module/luarocks/parser"
 	"testing"
 )
 

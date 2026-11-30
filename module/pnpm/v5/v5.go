@@ -4,8 +4,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/winezer0/murphysec/model"
-	"github.com/winezer0/murphysec/module/pnpm/shared"
+	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/module/pnpm/shared"
 )
 
 type Pkg struct {

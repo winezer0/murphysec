@@ -2,7 +2,7 @@ package maven
 
 import (
 	"context"
-	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"go.uber.org/zap"
 	"net/url"
 	"path/filepath"

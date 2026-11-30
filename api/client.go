@@ -11,8 +11,8 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/winezer0/murphysec/utils/must"
-	"github.com/winezer0/murphysec/version"
+	"github.com/winezer0/murphysec/v3/utils/must"
+	"github.com/winezer0/murphysec/v3/version"
 	"go.uber.org/zap"
 )
 

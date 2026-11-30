@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"github.com/winezer0/murphysec/api"
-	"github.com/winezer0/murphysec/infra/logctx"
-	"github.com/winezer0/murphysec/model"
-	"github.com/winezer0/murphysec/utils/must"
+	"github.com/winezer0/murphysec/v3/api"
+	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/utils/must"
 )
 
 func Scan(ctx context.Context) {

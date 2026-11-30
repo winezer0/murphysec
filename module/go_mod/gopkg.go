@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 
 	"github.com/BurntSushi/toml"
-	"github.com/winezer0/murphysec/infra/logctx"
-	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/model"
 	"go.uber.org/zap"
 )
 

@@ -3,9 +3,9 @@ package v9
 import (
 	"context"
 	"github.com/samber/lo"
-	"github.com/winezer0/murphysec/infra/logctx"
-	"github.com/winezer0/murphysec/model"
-	"github.com/winezer0/murphysec/module/pnpm/shared"
+	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/module/pnpm/shared"
 	"go.uber.org/zap"
 	"gopkg.in/yaml.v3"
 	"io"

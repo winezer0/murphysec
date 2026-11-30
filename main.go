@@ -2,8 +2,8 @@ package main
 
 import (
 	"fmt"
-	"github.com/winezer0/murphysec/cmd/murphy"
-	"github.com/winezer0/murphysec/infra/exitcode"
+	"github.com/winezer0/murphysec/v3/cmd/murphy"
+	"github.com/winezer0/murphysec/v3/infra/exitcode"
 	"os"
 )
 

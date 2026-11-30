@@ -2,8 +2,8 @@ package inspector
 
 import (
 	_ "embed"
-	"github.com/winezer0/murphysec/infra/predata"
-	"github.com/winezer0/murphysec/utils"
+	"github.com/winezer0/murphysec/v3/infra/predata"
+	"github.com/winezer0/murphysec/v3/utils"
 	"path/filepath"
 )
 

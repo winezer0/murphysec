@@ -4,7 +4,7 @@ import (
 	"context"
 	list "github.com/bahlo/generic-list-go"
 	"github.com/vifraa/gopom"
-	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"go.uber.org/zap"
 	"strings"
 )

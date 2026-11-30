@@ -3,9 +3,9 @@ package api
 import (
 	"context"
 	"crypto/tls"
-	"github.com/winezer0/murphysec/env"
-	"github.com/winezer0/murphysec/infra/httplogger"
-	"github.com/winezer0/murphysec/utils/must"
+	"github.com/winezer0/murphysec/v3/env"
+	"github.com/winezer0/murphysec/v3/infra/httplogger"
+	"github.com/winezer0/murphysec/v3/utils/must"
 	"go.uber.org/zap"
 	"net"
 	"net/http"

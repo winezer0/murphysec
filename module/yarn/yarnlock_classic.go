@@ -4,7 +4,7 @@ import (
 	"regexp"
 
 	"github.com/iseki0/go-yarnlock"
-	"github.com/winezer0/murphysec/module/pkgjs"
+	"github.com/winezer0/murphysec/v3/module/pkgjs"
 )
 
 func buildDepTree(lkFile yarnlock.LockFile, pkg *pkgjs.Pkg) []Dep {

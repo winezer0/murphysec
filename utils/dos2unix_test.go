@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/magiconair/properties/assert"
-	"github.com/winezer0/murphysec/utils/must"
+	"github.com/winezer0/murphysec/v3/utils/must"
 )
 
 func TestDos2UnixWriter(t *testing.T) {

@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 
 	"github.com/pkg/errors"
-	"github.com/winezer0/murphysec/infra/logctx"
-	"github.com/winezer0/murphysec/model"
-	"github.com/winezer0/murphysec/utils"
+	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/utils"
 	"go.uber.org/zap"
 )
 

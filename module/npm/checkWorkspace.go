@@ -2,7 +2,7 @@ package npm
 
 import (
 	"context"
-	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/v3/model"
 	"os"
 	"path/filepath"
 	"strings"

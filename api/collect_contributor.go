@@ -2,7 +2,7 @@ package api
 
 import (
 	"context"
-	"github.com/winezer0/murphysec/collect"
+	"github.com/winezer0/murphysec/v3/collect"
 )
 
 func ReportCollectedContributors(ctx context.Context, client *Client, data *collect.ContributorUpload) {

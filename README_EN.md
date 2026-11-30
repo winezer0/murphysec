@@ -128,8 +128,8 @@ murphysec sbom /path/to/project --no-build --exclude-dev --direct-only --out run
 
 ### Integrate with a Go application
 
-Import `github.com/winezer0/murphysec/sca` in your Go project. `sca.Scan` analyzes local dependencies without calling the platform API; export its result as SPDX 2.3 with `MarshalSPDX` or `WriteSPDX`. `Path` must be an existing project directory, and `NoBuild` skips supported build paths.
-The examples assume imports for the standard `context` and `os` packages and `github.com/winezer0/murphysec/sca`.
+Import `github.com/winezer0/murphysec/v3/sca` in your Go project. `sca.Scan` analyzes local dependencies without calling the platform API; export its result as SPDX 2.3 with `MarshalSPDX` or `WriteSPDX`. `Path` must be an existing project directory, and `NoBuild` skips supported build paths.
+The examples assume imports for the standard `context` and `os` packages and `github.com/winezer0/murphysec/v3/sca`.
 
 ```go
 func exportSPDX(ctx context.Context, projectDir string) error {

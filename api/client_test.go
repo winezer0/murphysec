@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/winezer0/murphysec/utils/must"
+	"github.com/winezer0/murphysec/v3/utils/must"
 )
 
 func TestJoinURL(t *testing.T) {

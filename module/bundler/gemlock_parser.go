@@ -5,7 +5,7 @@ import (
 	"container/list"
 	"fmt"
 	"github.com/pkg/errors"
-	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/v3/model"
 	"regexp"
 	"strings"
 )

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/winezer0/murphysec/module/python/requirements"
+	"github.com/winezer0/murphysec/v3/module/python/requirements"
 )
 
 func TestParseRequirements(t *testing.T) {

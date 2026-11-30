@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/vifraa/gopom"
-	"github.com/winezer0/murphysec/scanerr"
+	"github.com/winezer0/murphysec/v3/scanerr"
 )
 
 func writeProfilePom(t *testing.T, path, body string) {

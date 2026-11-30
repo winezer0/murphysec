@@ -2,7 +2,7 @@ package composer
 
 import (
 	"fmt"
-	"github.com/winezer0/murphysec/errors"
+	"github.com/winezer0/murphysec/v3/errors"
 )
 
 //go:generate stringer -type _e -linecomment -output composer_error_string.go

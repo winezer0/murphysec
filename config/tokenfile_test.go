@@ -4,8 +4,8 @@ import (
 	"context"
 	"github.com/mitchellh/go-homedir"
 	"github.com/stretchr/testify/assert"
-	"github.com/winezer0/murphysec/infra/logctx"
-	"github.com/winezer0/murphysec/utils"
+	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/utils"
 	"go.uber.org/zap"
 	"testing"
 )

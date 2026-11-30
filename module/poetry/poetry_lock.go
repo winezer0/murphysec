@@ -4,9 +4,9 @@ import (
 	"context"
 
 	"github.com/pelletier/go-toml/v2"
-	"github.com/winezer0/murphysec/infra/logctx"
-	"github.com/winezer0/murphysec/model"
-	"github.com/winezer0/murphysec/utils"
+	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/utils"
 )
 
 func parsePoetryLock(ctx context.Context, f string) (rs []model.DependencyItem, e error) {

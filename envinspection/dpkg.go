@@ -2,8 +2,8 @@ package envinspection
 
 import (
 	"context"
-	"github.com/winezer0/murphysec/infra/logctx"
-	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/model"
 	"os/exec"
 	"strings"
 )

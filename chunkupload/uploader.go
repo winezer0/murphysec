@@ -13,9 +13,9 @@ import (
 	"strconv"
 
 	"github.com/klauspost/pgzip"
-	"github.com/winezer0/murphysec/api"
-	"github.com/winezer0/murphysec/infra/logctx"
-	"github.com/winezer0/murphysec/utils"
+	"github.com/winezer0/murphysec/v3/api"
+	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/utils"
 	"golang.org/x/sync/errgroup"
 )
 

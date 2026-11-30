@@ -6,8 +6,8 @@ import (
 	"github.com/muesli/termenv"
 	"github.com/repeale/fp-go"
 	"github.com/samber/lo"
-	"github.com/winezer0/murphysec/infra/ui"
-	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/v3/infra/ui"
+	"github.com/winezer0/murphysec/v3/model"
 	"strconv"
 	"strings"
 )

@@ -1,6 +1,6 @@
 package shared
 
-import "github.com/winezer0/murphysec/model"
+import "github.com/winezer0/murphysec/v3/model"
 
 type Component struct {
 	Name     string

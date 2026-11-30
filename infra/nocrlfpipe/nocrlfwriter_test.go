@@ -3,7 +3,7 @@ package nocrlfpipe
 import (
 	"bytes"
 	"github.com/stretchr/testify/assert"
-	"github.com/winezer0/murphysec/utils/must"
+	"github.com/winezer0/murphysec/v3/utils/must"
 	"testing"
 )
 

@@ -11,11 +11,11 @@ import (
 
 	"github.com/antchfx/xmlquery"
 	"github.com/mitchellh/go-homedir"
-	"github.com/winezer0/murphysec/env"
-	"github.com/winezer0/murphysec/infra/logctx"
-	"github.com/winezer0/murphysec/toolver"
-	"github.com/winezer0/murphysec/utils"
-	"github.com/winezer0/murphysec/utils/must"
+	"github.com/winezer0/murphysec/v3/env"
+	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/toolver"
+	"github.com/winezer0/murphysec/v3/utils"
+	"github.com/winezer0/murphysec/v3/utils/must"
 	"go.uber.org/zap"
 )
 

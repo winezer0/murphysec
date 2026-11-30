@@ -3,10 +3,10 @@ package renv
 import (
 	"context"
 	"fmt"
-	"github.com/winezer0/murphysec/infra/logctx"
-	"github.com/winezer0/murphysec/model"
-	"github.com/winezer0/murphysec/utils"
-	"github.com/winezer0/murphysec/utils/simplejson"
+	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/utils"
+	"github.com/winezer0/murphysec/v3/utils/simplejson"
 	"os"
 	"path/filepath"
 )

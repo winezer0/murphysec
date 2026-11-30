@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"github.com/iseki0/osname"
-	"github.com/winezer0/murphysec/infra/logctx"
-	"github.com/winezer0/murphysec/model"
-	"github.com/winezer0/murphysec/scanerr"
+	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/scanerr"
 )
 
 func InspectEnv(ctx context.Context, scanProcess bool, windowsPatchScanTimeout time.Duration) error {
@@ -71,7 +71,7 @@ func inspectInstalledSoftware(ctx context.Context, module *model.Module) {
 	}
 	var foundCmd = false
 	for _, f := range scanFunc {
-		var fn = strings.TrimPrefix(runtime.FuncForPC(reflect.ValueOf(f).Pointer()).Name(), "github.com/winezer0/murphysec/envinspection.")
+		var fn = strings.TrimPrefix(runtime.FuncForPC(reflect.ValueOf(f).Pointer()).Name(), "github.com/winezer0/murphysec/v3/envinspection.")
 		pkgs, e := f(ctx)
 		if e != nil {
 			LOG.Warnf("Software inspection error(%s): %s, ", fn, e)

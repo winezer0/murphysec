@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/winezer0/murphysec/env"
-	"github.com/winezer0/murphysec/infra/logctx"
-	"github.com/winezer0/murphysec/toolver"
+	"github.com/winezer0/murphysec/v3/env"
+	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/toolver"
 	"go.uber.org/zap"
 )
 

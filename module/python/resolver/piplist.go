@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"go.uber.org/zap"
 )
 

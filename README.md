@@ -128,8 +128,8 @@ murphysec sbom /path/to/project --no-build --exclude-dev --direct-only --out run
 
 ### Go 应用集成
 
-在 Go 项目中导入 `github.com/winezer0/murphysec/sca`。`sca.Scan` 只扫描本地依赖，不调用平台 API；结果可通过 `MarshalSPDX` 或 `WriteSPDX` 导出 SPDX 2.3。`Path` 必须是已存在的项目目录，`NoBuild` 可跳过受支持的构建路径。
-以下示例假设已导入标准库 `context`、`os` 以及 `github.com/winezer0/murphysec/sca`。
+在 Go 项目中导入 `github.com/winezer0/murphysec/v3/sca`。`sca.Scan` 只扫描本地依赖，不调用平台 API；结果可通过 `MarshalSPDX` 或 `WriteSPDX` 导出 SPDX 2.3。`Path` 必须是已存在的项目目录，`NoBuild` 可跳过受支持的构建路径。
+以下示例假设已导入标准库 `context`、`os` 以及 `github.com/winezer0/murphysec/v3/sca`。
 
 ```go
 func exportSPDX(ctx context.Context, projectDir string) error {

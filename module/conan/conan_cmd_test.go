@@ -3,7 +3,7 @@ package conan
 import (
 	"context"
 	"github.com/pkg/errors"
-	"github.com/winezer0/murphysec/utils/must"
+	"github.com/winezer0/murphysec/v3/utils/must"
 	"os/exec"
 	"testing"
 )

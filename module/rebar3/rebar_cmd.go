@@ -6,9 +6,9 @@ import (
 	"io"
 	"os/exec"
 
-	"github.com/winezer0/murphysec/errors"
-	"github.com/winezer0/murphysec/infra/logctx"
-	"github.com/winezer0/murphysec/infra/logpipe"
+	"github.com/winezer0/murphysec/v3/errors"
+	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/infra/logpipe"
 )
 
 var ErrCallRebar3Command = errors.New("Execute rebar3 command failed")

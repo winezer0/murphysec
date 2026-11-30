@@ -3,7 +3,7 @@ package logpipe
 import (
 	"bufio"
 	"fmt"
-	"github.com/winezer0/murphysec/infra/logsanitize"
+	"github.com/winezer0/murphysec/v3/infra/logsanitize"
 	"go.uber.org/zap"
 	"io"
 	"sync/atomic"

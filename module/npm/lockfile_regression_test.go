@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/v3/model"
 )
 
 func scanLockFixture(t *testing.T, data []byte, paired bool) ([]model.Module, error) {

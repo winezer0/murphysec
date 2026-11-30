@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/winezer0/murphysec/model"
-	"github.com/winezer0/murphysec/utils"
+	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/utils"
 )
 
 type v3Lockfile struct {
