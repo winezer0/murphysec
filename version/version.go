@@ -1,11 +1,12 @@
 package version
 
 import (
-	"github.com/iseki0/osname"
-	"github.com/murphysecurity/murphysec/env"
-	"github.com/murphysecurity/murphysec/infra/buildinfo"
 	"runtime"
 	"strings"
+
+	"github.com/iseki0/osname"
+	"github.com/winezer0/murphysec/env"
+	"github.com/winezer0/murphysec/infra/buildinfo"
 )
 
 const name = env.UserAgentPrefix

@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/murphysecurity/murphysec/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/murphysec/model"
 )
 
 func TestProcessLockfileV3_PeerDepsAndAliasNames(t *testing.T) {

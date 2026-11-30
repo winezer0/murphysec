@@ -1,9 +1,10 @@
 package api
 
 import (
-	"github.com/murphysecurity/murphysec/utils/must"
 	"net/url"
 	"testing"
+
+	"github.com/winezer0/murphysec/utils/must"
 )
 
 func TestJoinURL(t *testing.T) {

@@ -3,14 +3,15 @@ package codehash
 import (
 	"bufio"
 	"context"
-	"github.com/murphysecurity/murphysec/api"
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/model"
-	"github.com/murphysecurity/murphysec/utils/must"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+
+	"github.com/winezer0/murphysec/api"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/utils/must"
 )
 
 func Scan(ctx context.Context) {

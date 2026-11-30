@@ -3,10 +3,10 @@ package composer
 import (
 	"context"
 	"encoding/json"
-	"github.com/murphysecurity/murphysec/errors"
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/utils"
-	"github.com/murphysecurity/murphysec/utils/simplejson"
+	"github.com/winezer0/murphysec/errors"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/utils"
+	"github.com/winezer0/murphysec/utils/simplejson"
 	"go.uber.org/zap"
 )
 

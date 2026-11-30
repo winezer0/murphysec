@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/model"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/model"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 	"golang.org/x/text/encoding"

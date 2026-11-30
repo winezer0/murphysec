@@ -3,10 +3,11 @@ package npm
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/murphysecurity/murphysec/model"
-	"github.com/murphysecurity/murphysec/utils"
 	"sort"
 	"strings"
+
+	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/utils"
 )
 
 type v3Lockfile struct {

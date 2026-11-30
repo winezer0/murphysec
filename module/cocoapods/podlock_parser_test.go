@@ -3,9 +3,10 @@ package cocoapods
 import (
 	_ "embed"
 	"encoding/json"
-	"github.com/murphysecurity/murphysec/utils/must"
-	"github.com/stretchr/testify/assert"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/winezer0/murphysec/utils/must"
 )
 
 //go:embed test_Podfile_lock

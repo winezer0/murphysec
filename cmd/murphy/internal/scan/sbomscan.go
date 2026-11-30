@@ -1,8 +1,8 @@
 package scan
 
 import (
-	"github.com/murphysecurity/murphysec/cmd/murphy/internal/common"
 	"github.com/spf13/cobra"
+	"github.com/winezer0/murphysec/cmd/murphy/internal/common"
 )
 
 // SbomScan is the dedicated "generate an SBOM" command.

@@ -1,8 +1,8 @@
 package common
 
 import (
-	"github.com/murphysecurity/murphysec/logger"
 	"github.com/spf13/pflag"
+	"github.com/winezer0/murphysec/logger"
 	"strings"
 )
 

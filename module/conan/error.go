@@ -1,7 +1,7 @@
 package conan
 
 import (
-	"github.com/murphysecurity/murphysec/errors"
+	"github.com/winezer0/murphysec/errors"
 	"strings"
 )
 

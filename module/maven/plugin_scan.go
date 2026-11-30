@@ -2,9 +2,9 @@ package maven
 
 import (
 	"context"
-	"github.com/murphysecurity/murphysec/env"
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/scanerr"
+	"github.com/winezer0/murphysec/env"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/scanerr"
 	"go.uber.org/zap"
 	"io/fs"
 	"path/filepath"

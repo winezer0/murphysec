@@ -2,8 +2,8 @@ package nocrlfpipe
 
 import (
 	"bytes"
-	"github.com/murphysecurity/murphysec/utils/must"
 	"github.com/stretchr/testify/assert"
+	"github.com/winezer0/murphysec/utils/must"
 	"testing"
 )
 

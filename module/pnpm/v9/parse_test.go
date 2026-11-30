@@ -4,14 +4,15 @@ import (
 	"context"
 	"embed"
 	_ "embed"
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/utils/must"
-	"github.com/repeale/fp-go"
-	"github.com/stretchr/testify/assert"
-	"go.uber.org/zap"
 	"io"
 	"io/fs"
 	"testing"
+
+	"github.com/repeale/fp-go"
+	"github.com/stretchr/testify/assert"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/utils/must"
+	"go.uber.org/zap"
 )
 
 //go:embed testdata/*

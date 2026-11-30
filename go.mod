@@ -1,4 +1,4 @@
-module github.com/murphysecurity/murphysec
+module github.com/winezer0/murphysec
 
 go 1.24.0
 

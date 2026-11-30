@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/scanerr"
-	"github.com/murphysecurity/murphysec/toolver"
 	"github.com/vifraa/gopom"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/scanerr"
+	"github.com/winezer0/murphysec/toolver"
 )
 
 // findPomProfiles walks the reactor using both regular and profile-declared

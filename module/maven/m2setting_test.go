@@ -2,7 +2,7 @@ package maven
 
 import (
 	"context"
-	"github.com/murphysecurity/murphysec/utils/must"
+	"github.com/winezer0/murphysec/utils/must"
 	"testing"
 )
 

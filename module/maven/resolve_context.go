@@ -6,9 +6,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/utils"
 	"github.com/vifraa/gopom"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/utils"
 	"go.uber.org/zap"
 )
 

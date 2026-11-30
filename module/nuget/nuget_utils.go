@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/murphysecurity/murphysec/infra/pathignore"
-	"github.com/murphysecurity/murphysec/utils"
+	"github.com/winezer0/murphysec/infra/pathignore"
+	"github.com/winezer0/murphysec/utils"
 )
 
 // 判断项目中是否有packages.config文件

@@ -3,11 +3,11 @@ package inspector
 import (
 	"context"
 	"github.com/murphysecurity/fix-tools/fix"
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/model"
-	"github.com/murphysecurity/murphysec/utils"
 	"github.com/repeale/fp-go"
 	"github.com/samber/lo"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/utils"
 )
 
 func scanFragment(ctx context.Context, dir string, components []model.Component) ([]model.ComponentCodeFragment, error) {

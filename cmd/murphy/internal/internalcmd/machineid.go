@@ -2,8 +2,9 @@ package internalcmd
 
 import (
 	"fmt"
-	"github.com/murphysecurity/murphysec/version"
+
 	"github.com/spf13/cobra"
+	"github.com/winezer0/murphysec/version"
 )
 
 func MachineIdCmd() *cobra.Command {

@@ -3,7 +3,7 @@ package v1
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/murphysecurity/murphysec/module/npm/shared"
+	"github.com/winezer0/murphysec/module/npm/shared"
 )
 
 type Lockfile struct {

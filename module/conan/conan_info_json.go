@@ -2,8 +2,8 @@ package conan
 
 import (
 	"encoding/json"
-	"github.com/murphysecurity/murphysec/errors"
-	"github.com/murphysecurity/murphysec/model"
+	"github.com/winezer0/murphysec/errors"
+	"github.com/winezer0/murphysec/model"
 	"os"
 	"strings"
 )

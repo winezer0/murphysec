@@ -4,10 +4,10 @@ import (
 	"context"
 	"path/filepath"
 
-	"github.com/murphysecurity/murphysec/infra/ui"
-	"github.com/murphysecurity/murphysec/model"
-	"github.com/murphysecurity/murphysec/utils"
 	"github.com/pkg/errors"
+	"github.com/winezer0/murphysec/infra/ui"
+	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/utils"
 )
 
 type Inspector struct{}

@@ -13,8 +13,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/murphysecurity/murphysec/env"
-	"github.com/murphysecurity/murphysec/module/python/requirements"
+	"github.com/winezer0/murphysec/env"
+	"github.com/winezer0/murphysec/module/python/requirements"
 	"go.uber.org/zap"
 )
 

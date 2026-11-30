@@ -8,9 +8,9 @@ import (
 	"strings"
 
 	"github.com/iseki0/go-yarnlock"
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/module/pkgjs"
 	"github.com/pkg/errors"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/module/pkgjs"
 )
 
 func readModuleName(dir string) (string, string) {

@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/murphysecurity/murphysec/env"
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/infra/logpipe"
-	"github.com/murphysecurity/murphysec/utils"
 	"github.com/pkg/errors"
+	"github.com/winezer0/murphysec/env"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/infra/logpipe"
+	"github.com/winezer0/murphysec/utils"
 	"go.uber.org/zap"
 )
 

@@ -1,6 +1,6 @@
 package scan
 
-import "github.com/murphysecurity/murphysec/model"
+import "github.com/winezer0/murphysec/model"
 
 // SBOM output filters.
 //

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/murphysecurity/murphysec/model"
+	"github.com/winezer0/murphysec/model"
 )
 
 func TestSkipWorkspaceDirectoryKeepsMonorepoRoot(t *testing.T) {

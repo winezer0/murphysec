@@ -5,8 +5,8 @@ import (
 	"io"
 	"testing"
 
-	"github.com/murphysecurity/murphysec/utils/must"
 	"github.com/stretchr/testify/assert"
+	"github.com/winezer0/murphysec/utils/must"
 )
 
 func TestLockfile(t *testing.T) {

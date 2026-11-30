@@ -3,9 +3,9 @@ package config
 import (
 	"context"
 	"github.com/mitchellh/go-homedir"
-	"github.com/murphysecurity/murphysec/env"
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/utils"
+	"github.com/winezer0/murphysec/env"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/utils"
 	"io"
 	"os"
 	"path/filepath"

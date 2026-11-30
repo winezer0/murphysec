@@ -1,8 +1,8 @@
 package api
 
 import (
-	"github.com/murphysecurity/murphysec/model"
-	"github.com/murphysecurity/murphysec/toolver"
+	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/toolver"
 )
 
 func StartCheck(client *Client, task *model.ScanTask) error {

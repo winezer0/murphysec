@@ -2,8 +2,8 @@ package api
 
 import (
 	"context"
-	"github.com/murphysecurity/murphysec/utils"
-	"github.com/murphysecurity/murphysec/utils/must"
+	"github.com/winezer0/murphysec/utils"
+	"github.com/winezer0/murphysec/utils/must"
 	"io"
 	"net/http"
 	"os"

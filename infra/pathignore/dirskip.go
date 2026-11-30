@@ -2,8 +2,8 @@ package pathignore
 
 import (
 	_ "embed"
-	"github.com/murphysecurity/murphysec/infra/sl"
 	"github.com/repeale/fp-go"
+	"github.com/winezer0/murphysec/infra/sl"
 	"path/filepath"
 	"strings"
 )

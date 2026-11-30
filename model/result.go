@@ -3,7 +3,7 @@ package model
 import (
 	"encoding/json"
 
-	"github.com/murphysecurity/murphysec/infra/date"
+	"github.com/winezer0/murphysec/infra/date"
 )
 
 // ScanResultResponse 服务端输出，字段名比较迷惑，需要注意。

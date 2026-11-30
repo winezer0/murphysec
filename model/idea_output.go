@@ -5,9 +5,9 @@ import (
 	"time"
 
 	"github.com/murphysecurity/fix-tools/fix"
-	"github.com/murphysecurity/murphysec/utils"
 	"github.com/repeale/fp-go"
 	"github.com/samber/lo"
+	"github.com/winezer0/murphysec/utils"
 )
 
 type PluginOutput struct {

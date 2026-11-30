@@ -2,14 +2,14 @@ package buildout
 
 import (
 	"context"
-	"github.com/murphysecurity/murphysec/model"
+	"github.com/winezer0/murphysec/model"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 
-	"github.com/murphysecurity/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/infra/logctx"
 	"go.uber.org/zap"
 	"gopkg.in/ini.v1"
 )

@@ -2,10 +2,10 @@ package cocoapods
 
 import (
 	"context"
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/model"
-	"github.com/murphysecurity/murphysec/utils"
 	"github.com/pkg/errors"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/utils"
 	"go.uber.org/zap"
 	"os"
 	"path/filepath"

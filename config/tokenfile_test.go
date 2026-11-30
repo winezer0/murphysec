@@ -3,9 +3,9 @@ package config
 import (
 	"context"
 	"github.com/mitchellh/go-homedir"
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/utils"
 	"github.com/stretchr/testify/assert"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/utils"
 	"go.uber.org/zap"
 	"testing"
 )

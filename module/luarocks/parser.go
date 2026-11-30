@@ -10,10 +10,10 @@ import (
 	"strings"
 
 	"github.com/antlr4-go/antlr/v4"
-	"github.com/murphysecurity/murphysec/model"
-	"github.com/murphysecurity/murphysec/module/luarocks/parser"
-	"github.com/murphysecurity/murphysec/utils"
 	"github.com/repeale/fp-go"
+	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/module/luarocks/parser"
+	"github.com/winezer0/murphysec/utils"
 )
 
 type ParsingErrors struct {

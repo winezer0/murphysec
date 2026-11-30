@@ -8,9 +8,9 @@ import (
 	"sync"
 
 	"github.com/Masterminds/semver"
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/utils"
 	"github.com/samber/lo"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/utils"
 	"golang.org/x/exp/slices"
 )
 

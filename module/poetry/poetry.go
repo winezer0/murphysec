@@ -3,14 +3,14 @@ package poetry
 import (
 	"context"
 	"fmt"
-	"github.com/murphysecurity/murphysec/module/python/requirements"
+	"github.com/winezer0/murphysec/module/python/requirements"
 	"path/filepath"
 	"strings"
 
-	"github.com/murphysecurity/murphysec/model"
-	"github.com/murphysecurity/murphysec/utils"
 	"github.com/pelletier/go-toml/v2"
 	"github.com/pkg/errors"
+	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/utils"
 )
 
 var ErrParsePoetry = poetryErr("ErrParsePoetry: Bad manifest")

@@ -13,10 +13,10 @@ import (
 	"time"
 
 	"github.com/Masterminds/semver"
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/model"
-	"github.com/murphysecurity/murphysec/scanerr"
 	"github.com/pkg/errors"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/scanerr"
 	"go.uber.org/zap"
 	"golang.org/x/mod/modfile"
 )

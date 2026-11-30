@@ -2,12 +2,13 @@ package maven
 
 import (
 	"context"
-	list "github.com/bahlo/generic-list-go"
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/scanerr"
-	"go.uber.org/zap"
 	"path/filepath"
 	"strings"
+
+	list "github.com/bahlo/generic-list-go"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/scanerr"
+	"go.uber.org/zap"
 )
 
 func ReadLocalProject(ctx context.Context, dir string) ([]*UnresolvedPom, error) {

@@ -8,8 +8,8 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/murphysecurity/murphysec/scanerr"
 	"github.com/vifraa/gopom"
+	"github.com/winezer0/murphysec/scanerr"
 )
 
 func writeProfilePom(t *testing.T, path, body string) {

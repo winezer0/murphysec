@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/murphysecurity/murphysec/model"
-	"github.com/murphysecurity/murphysec/utils/simpletoml"
 	"github.com/repeale/fp-go"
 	"github.com/samber/lo"
+	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/utils/simpletoml"
 	"golang.org/x/exp/maps"
 )
 

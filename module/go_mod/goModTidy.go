@@ -8,8 +8,8 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/scanerr"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/scanerr"
 	"go.uber.org/zap"
 )
 

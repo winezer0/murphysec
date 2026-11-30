@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/murphysecurity/murphysec/model"
+	"github.com/winezer0/murphysec/model"
 )
 
 func TestComponentPURL(t *testing.T) {

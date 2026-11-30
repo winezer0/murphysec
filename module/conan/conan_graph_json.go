@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/murphysecurity/murphysec/model"
+	"github.com/winezer0/murphysec/model"
 )
 
 type _ConanGraphInfoJsonFile struct {
@@ -16,10 +16,10 @@ type _ConanGraphInfoJsonFile struct {
 }
 
 type _ConanGraphNode struct {
-	ID       string `json:"id"`
-	Ref      string `json:"ref"`
-	Name     string `json:"name"`
-	Version  string `json:"version"`
+	ID       string                   `json:"id"`
+	Ref      string                   `json:"ref"`
+	Name     string                   `json:"name"`
+	Version  string                   `json:"version"`
 	Requires []_ConanGraphRequirement `json:"requires"`
 	// Conan2 graph json uses "dependencies", which can be a map or array.
 	Dependencies json.RawMessage `json:"dependencies"`

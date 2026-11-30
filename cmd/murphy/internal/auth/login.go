@@ -6,9 +6,9 @@ import (
 	"strings"
 
 	"github.com/AlecAivazis/survey/v2"
-	"github.com/murphysecurity/murphysec/config"
-	"github.com/murphysecurity/murphysec/infra/exitcode"
 	"github.com/spf13/cobra"
+	"github.com/winezer0/murphysec/config"
+	"github.com/winezer0/murphysec/infra/exitcode"
 )
 
 func authLoginCmd() *cobra.Command {

@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"github.com/murphysecurity/murphysec/api"
-	"github.com/murphysecurity/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/api"
+	"github.com/winezer0/murphysec/infra/logctx"
 	"path/filepath"
 )
 

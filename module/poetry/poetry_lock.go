@@ -2,10 +2,11 @@ package poetry
 
 import (
 	"context"
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/model"
-	"github.com/murphysecurity/murphysec/utils"
+
 	"github.com/pelletier/go-toml/v2"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/utils"
 )
 
 func parsePoetryLock(ctx context.Context, f string) (rs []model.DependencyItem, e error) {

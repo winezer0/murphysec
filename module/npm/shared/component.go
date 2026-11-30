@@ -3,7 +3,7 @@ package shared
 import (
 	"fmt"
 
-	"github.com/murphysecurity/murphysec/model"
+	"github.com/winezer0/murphysec/model"
 )
 
 type Node struct {

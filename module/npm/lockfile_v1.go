@@ -2,10 +2,10 @@ package npm
 
 import (
 	"fmt"
-	"github.com/murphysecurity/murphysec/model"
-	"github.com/murphysecurity/murphysec/module/npm/shared"
-	v1 "github.com/murphysecurity/murphysec/module/npm/v1"
 	"github.com/samber/lo"
+	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/module/npm/shared"
+	v1 "github.com/winezer0/murphysec/module/npm/v1"
 )
 
 func processV1Lockfile(data []byte, pkg *pkgFile) ([]model.DependencyItem, error) {

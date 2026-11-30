@@ -2,8 +2,8 @@ package cv
 
 import (
 	"context"
-	"github.com/murphysecurity/murphysec/infra/ui"
-	"github.com/murphysecurity/murphysec/model"
+	"github.com/winezer0/murphysec/infra/ui"
+	"github.com/winezer0/murphysec/model"
 	"testing"
 )
 

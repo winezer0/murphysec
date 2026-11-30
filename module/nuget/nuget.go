@@ -7,12 +7,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/murphysecurity/murphysec/env"
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/infra/ui"
-	"github.com/murphysecurity/murphysec/model"
-	"github.com/murphysecurity/murphysec/scanerr"
-	"github.com/murphysecurity/murphysec/utils"
+	"github.com/winezer0/murphysec/env"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/infra/ui"
+	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/scanerr"
+	"github.com/winezer0/murphysec/utils"
 )
 
 type Inspector struct{}

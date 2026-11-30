@@ -2,9 +2,10 @@ package maven
 
 import (
 	"context"
-	"github.com/murphysecurity/murphysec/model"
-	"github.com/murphysecurity/murphysec/utils"
 	"path/filepath"
+
+	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/utils"
 )
 
 type Inspector struct{}

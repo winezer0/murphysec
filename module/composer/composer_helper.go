@@ -2,9 +2,9 @@ package composer
 
 import (
 	"context"
-	"github.com/murphysecurity/murphysec/errors"
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/infra/logpipe"
+	"github.com/winezer0/murphysec/errors"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/infra/logpipe"
 	"os/exec"
 )
 

@@ -8,17 +8,17 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/murphysecurity/murphysec/cmd/murphy/internal/common"
-	"github.com/murphysecurity/murphysec/env"
-	"github.com/murphysecurity/murphysec/infra/exitcode"
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/infra/ui"
-	"github.com/murphysecurity/murphysec/inspector"
-	"github.com/murphysecurity/murphysec/model"
-	"github.com/murphysecurity/murphysec/scanerr"
-	"github.com/murphysecurity/murphysec/utils"
-	"github.com/murphysecurity/murphysec/utils/must"
 	"github.com/spf13/cobra"
+	"github.com/winezer0/murphysec/cmd/murphy/internal/common"
+	"github.com/winezer0/murphysec/env"
+	"github.com/winezer0/murphysec/infra/exitcode"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/infra/ui"
+	"github.com/winezer0/murphysec/inspector"
+	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/scanerr"
+	"github.com/winezer0/murphysec/utils"
+	"github.com/winezer0/murphysec/utils/must"
 )
 
 func scannerScanCmd() *cobra.Command {

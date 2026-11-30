@@ -13,11 +13,11 @@ import (
 	"testing"
 )
 
-//GOOS=windows GOARCH=amd64 go build -v -ldflags "-s -w -X github.com/murphysecurity/murphysec/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/302-murphysec-windows-amd64.exe
-//GOOS=linux GOARCH=amd64 go build -v -ldflags "-s -w -X github.com/murphysecurity/murphysec/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/302-murphysec-linux-amd64
-//GOOS=linux GOARCH=arm64 go build -v -ldflags "-s -w -X github.com/murphysecurity/murphysec/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/302-murphysec-linux-arm64
-//GOOS=darwin GOARCH=amd64 go build -v -ldflags "-s -w -X github.com/murphysecurity/murphysec/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/302-murphysec-darwin-amd64
-//GOOS=darwin GOARCH=arm64 go build -v -ldflags "-s -w -X github.com/murphysecurity/murphysec/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/302-murphysec-darwin-arm64
+//GOOS=windows GOARCH=amd64 go build -v -ldflags "-s -w -X github.com/winezer0/murphysec/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/302-murphysec-windows-amd64.exe
+//GOOS=linux GOARCH=amd64 go build -v -ldflags "-s -w -X github.com/winezer0/murphysec/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/302-murphysec-linux-amd64
+//GOOS=linux GOARCH=arm64 go build -v -ldflags "-s -w -X github.com/winezer0/murphysec/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/302-murphysec-linux-arm64
+//GOOS=darwin GOARCH=amd64 go build -v -ldflags "-s -w -X github.com/winezer0/murphysec/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/302-murphysec-darwin-amd64
+//GOOS=darwin GOARCH=arm64 go build -v -ldflags "-s -w -X github.com/winezer0/murphysec/infra/buildinfo.version=$CI_COMMIT_TAG -buildid=" -trimpath -o out/bin/302-murphysec-darwin-arm64
 
 func TestHash(t *testing.T) {
 	dir, _ := os.Getwd()

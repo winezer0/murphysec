@@ -3,7 +3,7 @@ package nuget
 import (
 	"encoding/xml"
 
-	"github.com/murphysecurity/murphysec/model"
+	"github.com/winezer0/murphysec/model"
 )
 
 var EcoRepo = model.EcoRepo{

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/murphysecurity/murphysec/utils"
+	"github.com/winezer0/murphysec/utils"
 )
 
 var intellijConfig Config

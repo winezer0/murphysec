@@ -2,8 +2,9 @@ package api
 
 import (
 	"context"
-	"github.com/murphysecurity/murphysec/model"
 	"time"
+
+	"github.com/winezer0/murphysec/model"
 )
 
 func QueryResult(ctx context.Context, client *Client, subtaskId string) (r *model.ScanResultResponse, e error) {

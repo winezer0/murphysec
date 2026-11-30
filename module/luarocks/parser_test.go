@@ -3,8 +3,8 @@ package luarocks
 import (
 	"context"
 	_ "embed"
-	"github.com/murphysecurity/murphysec/module/luarocks/parser"
 	"github.com/stretchr/testify/assert"
+	"github.com/winezer0/murphysec/module/luarocks/parser"
 	"testing"
 )
 

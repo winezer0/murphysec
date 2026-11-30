@@ -2,9 +2,10 @@ package utils
 
 import (
 	"bytes"
-	"github.com/magiconair/properties/assert"
-	"github.com/murphysecurity/murphysec/utils/must"
 	"testing"
+
+	"github.com/magiconair/properties/assert"
+	"github.com/winezer0/murphysec/utils/must"
 )
 
 func TestDos2UnixWriter(t *testing.T) {

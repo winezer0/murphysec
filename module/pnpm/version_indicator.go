@@ -2,7 +2,7 @@ package pnpm
 
 import (
 	"fmt"
-	"github.com/murphysecurity/murphysec/module/pnpm/shared"
+	"github.com/winezer0/murphysec/module/pnpm/shared"
 	"regexp"
 	"strconv"
 )

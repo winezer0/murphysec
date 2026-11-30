@@ -12,8 +12,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/module/gradle/bundle"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/module/gradle/bundle"
 )
 
 //goland:noinspection GoNameStartsWithPackageName

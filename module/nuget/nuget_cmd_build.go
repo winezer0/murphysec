@@ -22,14 +22,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/murphysecurity/murphysec/utils"
+	"github.com/winezer0/murphysec/utils"
 
 	"sync"
 
-	"github.com/murphysecurity/murphysec/env"
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/infra/logsanitize"
-	"github.com/murphysecurity/murphysec/model"
+	"github.com/winezer0/murphysec/env"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/infra/logsanitize"
+	"github.com/winezer0/murphysec/model"
 	"go.uber.org/zap"
 )
 

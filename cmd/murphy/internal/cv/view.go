@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 	"github.com/muesli/termenv"
-	"github.com/murphysecurity/murphysec/infra/ui"
-	"github.com/murphysecurity/murphysec/model"
 	"github.com/repeale/fp-go"
 	"github.com/samber/lo"
+	"github.com/winezer0/murphysec/infra/ui"
+	"github.com/winezer0/murphysec/model"
 	"strconv"
 	"strings"
 )

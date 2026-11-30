@@ -9,12 +9,12 @@ import (
 	"path/filepath"
 	"sort"
 
-	"github.com/murphysecurity/murphysec/infra/logctx"
-	"github.com/murphysecurity/murphysec/model"
-	"github.com/murphysecurity/murphysec/module/pnpm/shared"
-	v5 "github.com/murphysecurity/murphysec/module/pnpm/v5"
-	v6 "github.com/murphysecurity/murphysec/module/pnpm/v6"
-	v9 "github.com/murphysecurity/murphysec/module/pnpm/v9"
+	"github.com/winezer0/murphysec/infra/logctx"
+	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/module/pnpm/shared"
+	v5 "github.com/winezer0/murphysec/module/pnpm/v5"
+	v6 "github.com/winezer0/murphysec/module/pnpm/v6"
+	v9 "github.com/winezer0/murphysec/module/pnpm/v9"
 )
 
 var EcoRepo = model.EcoRepo{
