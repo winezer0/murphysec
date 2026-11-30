@@ -21,9 +21,14 @@ import (
 	"time"
 
 	"github.com/winezer0/murphysec/api"
+	"github.com/winezer0/murphysec/chunkupload"
+	"github.com/winezer0/murphysec/codehash"
+	"github.com/winezer0/murphysec/collect"
 	"github.com/winezer0/murphysec/gitinfo"
+	"github.com/winezer0/murphysec/infra/logctx"
 	"github.com/winezer0/murphysec/inspector"
 	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/module/gradle"
 	"github.com/winezer0/murphysec/projectlicense"
 	"github.com/winezer0/murphysec/scanerr"
 	"github.com/winezer0/murphysec/toolver"
@@ -47,28 +52,46 @@ type Config struct {
 // Options controls local dependency scanning and the project metadata sent to
 // the audit service.
 type Options struct {
-	Path          string
-	ProjectName   string
-	ProjectsName  string
-	TeamID        string
-	Branch        string
-	ProjectTags   []string
-	NoBuild       bool
-	Deep          bool
-	SkipSkillScan bool
-	Distribution  string
-	MavenCommand  string
+	Path                string
+	AccessType          model.AccessType
+	ProjectName         string
+	ProjectsName        string
+	TeamID              string
+	Branch              string
+	ProjectTags         []string
+	MavenSourceID       string
+	MavenSourceName     string
+	MavenModuleNames    []string
+	GradleProjectNames  []string
+	NoBuild             bool
+	Deep                bool
+	SkipSkillScan       bool
+	ScanCodeHash        bool
+	BinaryOnly          bool
+	WebhookAddr         string
+	WebhookMode         string
+	WebhookHeaders      []api.NoticeApiHeadersArray
+	ExtraData           string
+	Distribution        string
+	MavenCommand        string
+	UploadConcurrency   int
+	OnlyTaskID          bool
+	NoWait              bool
+	CollectContributors bool
 }
 
 // Result contains the discovered dependency modules and, for Audit calls, the
 // completed server-side vulnerability result.
 type Result struct {
-	ProjectPath string
-	TaskID      string
-	SubtaskID   string
-	Modules     []model.Module
-	Warnings    []scanerr.Param
-	Audit       *model.ScanResultResponse
+	ProjectPath  string
+	TaskID       string
+	SubtaskID    string
+	ProjectsName string
+	AlertMessage string
+	Modules      []model.Module
+	Warnings     []scanerr.Param
+	Audit        *model.ScanResultResponse
+	Task         *model.ScanTask
 }
 
 // Client performs authenticated Murphysec audits. Create one client per
@@ -100,6 +123,15 @@ func NewClient(config Config) (*Client, error) {
 	return &Client{apiClient: client}, nil
 }
 
+// NewClientWithAPI wraps an already configured API client, for example one
+// initialized by the CLI. The caller retains ownership of the API client.
+func NewClientWithAPI(client *api.Client) (*Client, error) {
+	if client == nil {
+		return nil, errors.New("sca: API client is nil")
+	}
+	return &Client{apiClient: client}, nil
+}
+
 // Scan analyzes a local project and returns its dependency modules. It does
 // not contact the audit service and can be used to produce an SBOM offline.
 func Scan(ctx context.Context, options Options) (*Result, error) {
@@ -109,11 +141,23 @@ func Scan(ctx context.Context, options Options) (*Result, error) {
 		return nil, err
 	}
 	ctx = scanerr.WithCtx(ctx)
-	ctx = withMavenCommand(ctx, options.MavenCommand)
+	ctx = withOptionsContext(ctx, options)
 	task := newScanTask(path, options)
-	ctx = model.WithScanTask(ctx, task)
-	err = inspect(ctx)
+	err = ScanTask(ctx, task)
 	return newResult(task, ctx), err
+}
+
+// ScanTask populates task.Modules by analyzing the project's dependency files.
+// It is useful to applications that already manage the ScanTask lifecycle.
+// Attach a scanerr context before calling when warnings must be forwarded to
+// an upload API.
+func ScanTask(ctx context.Context, task *model.ScanTask) error {
+	if task == nil {
+		return errors.New("sca: scan task is nil")
+	}
+	ctx = normalizedContext(ctx)
+	ctx = model.WithScanTask(ctx, task)
+	return inspect(ctx)
 }
 
 // Audit discovers project dependencies, submits them to Murphysec, starts the
@@ -142,26 +186,42 @@ func (c *Client) Audit(ctx context.Context, options Options) (*Result, error) {
 		return nil, err
 	}
 	ctx = scanerr.WithCtx(ctx)
-	ctx = withMavenCommand(ctx, options.MavenCommand)
+	ctx = withOptionsContext(ctx, options)
 	client := c.apiClient.WithContext(ctx)
+	if err := validateProjectTags(options.ProjectTags); err != nil {
+		return nil, err
+	}
+	accessType := options.AccessType
+	if accessType == "" {
+		accessType = model.AccessTypeCli
+	}
 
 	request := &api.CreateSubTaskRequest{
-		AccessType:      model.AccessTypeCli,
-		ScanMode:        model.ScanModeSource,
-		Dir:             path,
-		IsBuild:         !options.NoBuild,
-		IsDeep:          options.Deep,
-		ProjectName:     options.ProjectName,
-		ProjectsName:    options.ProjectsName,
-		TeamId:          options.TeamID,
-		ProjectTagNames: append([]string(nil), options.ProjectTags...),
-		SkipSkillScan:   options.SkipSkillScan,
-		Distribution:    options.Distribution,
+		AccessType:         accessType,
+		ScanMode:           model.ScanModeSource,
+		Dir:                path,
+		IsBuild:            !options.NoBuild,
+		IsDeep:             options.Deep,
+		ProjectName:        options.ProjectName,
+		ProjectsName:       options.ProjectsName,
+		TeamId:             options.TeamID,
+		ProjectTagNames:    append([]string(nil), options.ProjectTags...),
+		SkipSkillScan:      options.SkipSkillScan,
+		IsAutonomous:       options.ScanCodeHash,
+		PackagePrivateId:   options.MavenSourceID,
+		PackagePrivateName: options.MavenSourceName,
+		WebhookAddr:        stringPointer(options.WebhookAddr),
+		WebhookMode:        stringPointer(options.WebhookMode),
+		NoticeApiHeaders:   append([]api.NoticeApiHeadersArray(nil), options.WebhookHeaders...),
+		ExtraData:          stringPointer(options.ExtraData),
+		Distribution:       options.Distribution,
 	}
 	if request.ProjectName == "" {
 		request.ProjectName = filepath.Base(path)
 	}
+	var gitSummary *gitinfo.Summary
 	if summary, summaryErr := gitinfo.GetSummary(ctx, path); summaryErr == nil {
+		gitSummary = summary
 		request.Addr = stringPointer(summary.RemoteAddr)
 		request.Author = stringPointer(summary.AuthorEmail)
 		request.Commit = stringPointer(summary.CommitHash)
@@ -184,23 +244,66 @@ func (c *Client) Audit(ctx context.Context, options Options) (*Result, error) {
 	task.SubtaskId = created.SubtaskID
 	task.SubtaskName = request.ProjectName
 	task.MaxSbomVersion = created.MaxSbomVersion
+	task.GitUrl = ""
+	if gitSummary != nil {
+		task.GitUrl = gitSummary.RemoteAddr
+	}
 	ctx = model.WithScanTask(ctx, task)
-
-	if err = inspect(ctx); err != nil {
-		return newResult(task, ctx), err
+	result := func() *Result {
+		r := newResult(task, ctx)
+		r.ProjectsName = created.ProjectsName
+		r.AlertMessage = created.AlertMessage
+		return r
+	}
+	task.MavenSourceId = options.MavenSourceID
+	task.MavenSourceName = options.MavenSourceName
+	if options.ScanCodeHash {
+		codehash.ScanWithClient(ctx, client)
+	}
+	if err = ScanTask(ctx, task); err != nil {
+		return result(), err
 	}
 	if err = api.SubmitSBOMWithoutFile(ctx, client); err != nil {
-		return newResult(task, ctx), fmt.Errorf("sca: submit dependency data: %w", err)
+		return result(), fmt.Errorf("sca: submit dependency data: %w", err)
+	}
+	if options.Deep {
+		filter := chunkupload.DiscardDot
+		if options.BinaryOnly {
+			filter = chunkupload.BinaryOnly
+		}
+		concurrency := options.UploadConcurrency
+		if concurrency < 1 {
+			concurrency = 1
+		}
+		if err = chunkupload.UploadDirectoryWithClient(ctx, client, path, filter, chunkupload.Params{
+			TaskId: task.TaskId, SubtaskId: task.SubtaskId,
+		}, concurrency); err != nil {
+			return result(), fmt.Errorf("sca: upload project files: %w", err)
+		}
 	}
 	if err = api.StartCheck(client, task); err != nil {
-		return newResult(task, ctx), fmt.Errorf("sca: start audit: %w", err)
+		return result(), fmt.Errorf("sca: start audit: %w", err)
+	}
+	if options.OnlyTaskID {
+		return result(), nil
+	}
+	if options.CollectContributors {
+		if contributors, collectErr := collect.CollectDir(ctx, task.ProjectPath); collectErr == nil {
+			contributors.RepoInfo.SubtaskId = task.SubtaskId
+			api.ReportCollectedContributors(ctx, client, contributors)
+		} else {
+			logctx.Use(ctx).Sugar().Warnf("collect contributors failed: %v", collectErr)
+		}
+	}
+	if options.NoWait {
+		return result(), nil
 	}
 	audit, err := api.QueryResult(ctx, client, task.SubtaskId)
 	if err != nil {
-		return newResult(task, ctx), fmt.Errorf("sca: query audit result: %w", err)
+		return result(), fmt.Errorf("sca: query audit result: %w", err)
 	}
 	task.Result = audit
-	return newResult(task, ctx), nil
+	return result(), nil
 }
 
 // MarshalSPDX returns the scan as an SPDX 2.3 JSON document.
@@ -239,13 +342,18 @@ func inspect(ctx context.Context) error {
 }
 
 func newScanTask(path string, options Options) *model.ScanTask {
+	accessType := options.AccessType
+	if accessType == "" {
+		accessType = model.AccessTypeCli
+	}
 	return &model.ScanTask{
-		ProjectPath:   path,
-		AccessType:    model.AccessTypeCli,
-		Mode:          model.ScanModeSource,
-		IsNoBuild:     options.NoBuild,
-		IsAutonomous:  false,
-		SkipSkillScan: options.SkipSkillScan,
+		ProjectPath:     path,
+		AccessType:      accessType,
+		Mode:            model.ScanModeSource,
+		IsNoBuild:       options.NoBuild,
+		IsAutonomous:    options.ScanCodeHash,
+		SkipSkillScan:   options.SkipSkillScan,
+		MavenModuleName: append([]string(nil), options.MavenModuleNames...),
 	}
 }
 
@@ -260,6 +368,7 @@ func newResult(task *model.ScanTask, ctx context.Context) *Result {
 		Modules:     task.Modules,
 		Warnings:    scanerr.GetAll(ctx),
 		Audit:       task.Result,
+		Task:        task,
 	}
 }
 
@@ -290,6 +399,25 @@ func withMavenCommand(ctx context.Context, command string) context.Context {
 		return ctx
 	}
 	return toolver.WithMavenCommandOverride(ctx, command)
+}
+
+func withOptionsContext(ctx context.Context, options Options) context.Context {
+	ctx = withMavenCommand(ctx, options.MavenCommand)
+	if len(options.GradleProjectNames) > 0 {
+		ctx = context.WithValue(ctx, gradle.ProjectFilterCtxKey, gradle.ProjectFilter{
+			ProjectNames: append([]string(nil), options.GradleProjectNames...),
+		})
+	}
+	return ctx
+}
+
+func validateProjectTags(tags []string) error {
+	for _, tag := range tags {
+		if len([]rune(tag)) > 10 {
+			return fmt.Errorf("sca: project tag must be at most 10 characters: %q", tag)
+		}
+	}
+	return nil
 }
 
 func stringPointer(value string) *string {

@@ -11,6 +11,11 @@ import (
 
 // UploadDirectory will pack files in the directory to tar.gz stream and upload it
 func UploadDirectory(ctx context.Context, dir string, fileFilter Filter, params Params, concurrentNumber int) error {
+	return UploadDirectoryWithClient(ctx, api.DefaultClient(), dir, fileFilter, params, concurrentNumber)
+}
+
+// UploadDirectoryWithClient packs files in the directory and uploads them with client.
+func UploadDirectoryWithClient(ctx context.Context, client *api.Client, dir string, fileFilter Filter, params Params, concurrentNumber int) error {
 	var (
 		e      error
 		logger = logctx.Use(ctx).Sugar()
@@ -30,7 +35,7 @@ func UploadDirectory(ctx context.Context, dir string, fileFilter Filter, params 
 	}
 
 	var uw = NewUploadWriter(ctx, _ChunkSize, concurrentNumber, func(chunkId int, data []byte) error {
-		return api.UploadCheckFiles(api.DefaultClient(), params.TaskId, params.SubtaskId, chunkId, bytes.NewReader(data))
+		return api.UploadCheckFiles(client, params.TaskId, params.SubtaskId, chunkId, bytes.NewReader(data))
 	})
 	e = dirPacker(ctx, dir, fileFilter, uw)
 	if e != nil {

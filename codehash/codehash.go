@@ -15,6 +15,11 @@ import (
 )
 
 func Scan(ctx context.Context) {
+	ScanWithClient(ctx, api.DefaultClient())
+}
+
+// ScanWithClient scans and submits code hashes using client.
+func ScanWithClient(ctx context.Context, client *api.Client) {
 	var logger = logctx.Use(ctx)
 	var base = filepath.Dir(must.A(os.Executable()))
 
@@ -48,7 +53,7 @@ func Scan(ctx context.Context) {
 		logger.Sugar().Errorf("codehash error: %s", e.Error())
 		return
 	}
-	e = api.SubmitCodeHash(ctx, api.DefaultClient(), tempFilePath)
+	e = api.SubmitCodeHash(ctx, client, tempFilePath)
 	if e != nil {
 		logger.Sugar().Errorf("codehash submit error: %s", e.Error())
 		return

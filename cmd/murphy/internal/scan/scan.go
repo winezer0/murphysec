@@ -8,9 +8,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/winezer0/murphysec/codehash"
-	"github.com/winezer0/murphysec/projectlicense"
-
 	"github.com/winezer0/murphysec/api"
 	"github.com/winezer0/murphysec/chunkupload"
 	"github.com/winezer0/murphysec/cmd/murphy/internal/common"
@@ -24,6 +21,7 @@ import (
 	"github.com/winezer0/murphysec/infra/ref"
 	"github.com/winezer0/murphysec/inspector"
 	"github.com/winezer0/murphysec/model"
+	"github.com/winezer0/murphysec/sca"
 	"github.com/winezer0/murphysec/utils"
 	"github.com/winezer0/murphysec/utils/must"
 	"go.uber.org/zap"
@@ -153,7 +151,7 @@ func scanSbomOnly(ctx context.Context, dir string) {
 		IsNoBuild: noBuild,
 	}
 	ctx = model.WithScanTask(ctx, task)
-	if e := inspector.ManagedInspect(ctx); e != nil {
+	if e := sca.ScanTask(ctx, task); e != nil {
 		fmt.Fprintf(os.Stderr, "warning: dependency scan incomplete; writing partial SBOM: %v\n", e)
 		exitcode.Set(1)
 	}
@@ -164,6 +162,9 @@ func scan(ctx context.Context, dir string, accessType model.AccessType, mode mod
 	must.NotNil(ctx)
 	must.True(filepath.IsAbs(dir))
 	must.True(accessType.Valid())
+	if mode == model.ScanModeSource {
+		return auditSource(ctx, dir, accessType)
+	}
 
 	var (
 		e      error
@@ -264,27 +265,6 @@ func scan(ctx context.Context, dir string, accessType model.AccessType, mode mod
 	}
 
 	ctx = model.WithScanTask(ctx, task)
-	if scanCodeHash && mode == model.ScanModeSource {
-		logger.Infof("code hash scanning begin...")
-		codehash.Scan(ctx)
-		logger.Infof("completed")
-	}
-	if task.Mode == model.ScanModeSource {
-		_ = projectlicense.ScanDir(ctx)
-		// do scan
-		e = inspector.ManagedInspect(ctx)
-		if e != nil {
-			cv.DisplayScanFailed(ctx, e)
-			return nil, e
-		}
-
-		// submit SBOM
-		e = api.SubmitSBOM(ctx, api.DefaultClient())
-		if e != nil {
-			cv.DisplaySubmitSBOMErr(ctx, e)
-			return nil, e
-		}
-	}
 	if task.Mode != model.ScanModeSource || isDeep {
 		cv.DisplayUploading(ctx)
 		var filter = chunkupload.DiscardDot
@@ -321,6 +301,81 @@ func scan(ctx context.Context, dir string, accessType model.AccessType, mode mod
 	}
 	_, e = postScanHook(ctx)
 	return task, e
+}
+
+func auditSource(ctx context.Context, dir string, accessType model.AccessType) (*model.ScanTask, error) {
+	logger := logctx.Use(ctx).Sugar()
+	cv.DisplayScanning(ctx)
+	defer cv.DisplayStatusClear(ctx)
+
+	client, err := sca.NewClientWithAPI(api.DefaultClient())
+	if err != nil {
+		return nil, err
+	}
+	var webhookHeaders []api.NoticeApiHeadersArray
+	if webhookAddr != "" && len(webhookToken) > 0 {
+		webhookHeaders, err = common.ParseWebhookToken(webhookToken)
+		if err != nil {
+			cv.DisplayInitializeFailed(ctx, err)
+			return nil, err
+		}
+	}
+
+	result, err := client.Audit(ctx, sca.Options{
+		Path:                dir,
+		AccessType:          accessType,
+		ProjectName:         projectNameCli,
+		ProjectsName:        projectsNameCli,
+		TeamID:              common.CliTeamIdOverride,
+		Branch:              branch,
+		ProjectTags:         projectTagNames,
+		MavenSourceID:       privateSourceId,
+		MavenSourceName:     privateSourceName,
+		MavenModuleNames:    mavenModuleName,
+		GradleProjectNames:  gradleProjectFilter.ProjectNames,
+		NoBuild:             noBuild,
+		Deep:                isDeep,
+		SkipSkillScan:       skipSkills,
+		ScanCodeHash:        scanCodeHash,
+		BinaryOnly:          binaryOnly,
+		WebhookAddr:         webhookAddr,
+		WebhookMode:         webhookMode.String(),
+		WebhookHeaders:      webhookHeaders,
+		ExtraData:           extraData,
+		Distribution:        distribution.String(),
+		MavenCommand:        mavenCommand,
+		UploadConcurrency:   concurrentNumber,
+		OnlyTaskID:          onlyTaskId,
+		NoWait:              env.NoWait,
+		CollectContributors: true,
+	})
+	if err != nil {
+		if errors.Is(err, api.ErrTLSError) {
+			cv.DisplayTLSNotice(ctx)
+		}
+		cv.DisplayScanFailed(ctx, err)
+		return nil, err
+	}
+	if result == nil || result.Task == nil {
+		return nil, errors.New("sca audit returned no task")
+	}
+	task := result.Task
+	logger.Infof("subtask created, %s / %s", task.TaskId, task.SubtaskId)
+	cv.DisplayAlertMessage(ctx, result.AlertMessage)
+	cv.DisplaySubtaskCreated(ctx, result.ProjectsName, task.SubtaskId)
+	if onlyTaskId {
+		fmt.Println("subtask_id=", task.SubtaskId)
+		return task, nil
+	}
+	if env.NoWait {
+		return task, inspector.ErrNoWait
+	}
+	if result.Audit != nil {
+		cv.DisplayReportUrl(ctx, *result.Audit)
+		cv.DisplayStatusClear(ctx)
+		cv.DisplayScanResultSummary(ctx, result.Audit.RelyNum, result.Audit.LeakNum, len(result.Audit.VulnInfoMap), result.Audit.ScanWarnings)
+	}
+	return task, nil
 }
 
 func assignGitInfoToCreateSubtaskReq(createSubtask *api.CreateSubTaskRequest, gitSummary *gitinfo.Summary) {

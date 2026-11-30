@@ -1,10 +1,14 @@
 package sca_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/winezer0/murphysec/model"
@@ -56,5 +60,44 @@ func TestMarshalSPDX(t *testing.T) {
 	}
 	if !json.Valid(data) {
 		t.Fatalf("MarshalSPDX() returned invalid JSON: %s", data)
+	}
+}
+
+func TestAuditRunsTheFullClientFlow(t *testing.T) {
+	var calls []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls = append(calls, r.URL.Path)
+		switch r.URL.Path {
+		case "/platform3/v3/client/create_subtask":
+			_, _ = w.Write([]byte(`{"task_id":"task-1","subtask_id":"subtask-1","projects_name":"demo"}`))
+		case "/platform3/v3/client/upload_data", "/platform3/v3/client/start_check":
+			w.WriteHeader(http.StatusOK)
+		case "/platform3/v3/client/result":
+			_, _ = w.Write([]byte(`{"complete":true,"subtask_id":"subtask-1"}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	client, err := sca.NewClient(sca.Config{Token: "test-token", ServerURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := client.Audit(context.Background(), sca.Options{Path: t.TempDir(), NoBuild: true})
+	if err != nil {
+		t.Fatalf("Audit() error = %v", err)
+	}
+	if result.TaskID != "task-1" || result.SubtaskID != "subtask-1" || result.Audit == nil {
+		t.Fatalf("Audit() result = %+v", result)
+	}
+	want := []string{
+		"/platform3/v3/client/create_subtask",
+		"/platform3/v3/client/upload_data",
+		"/platform3/v3/client/start_check",
+		"/platform3/v3/client/result",
+	}
+	if strings.Join(calls, ",") != strings.Join(want, ",") {
+		t.Fatalf("API calls = %v, want %v", calls, want)
 	}
 }
