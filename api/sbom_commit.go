@@ -15,6 +15,16 @@ import (
 )
 
 func SubmitSBOM(ctx context.Context, client *Client) error {
+	return submitSBOM(ctx, client, env.StorageUploadSBom)
+}
+
+// SubmitSBOMWithoutFile uploads the task SBOM without writing a local copy.
+// It is intended for library callers that need a side-effect-free API.
+func SubmitSBOMWithoutFile(ctx context.Context, client *Client) error {
+	return submitSBOM(ctx, client, "")
+}
+
+func submitSBOM(ctx context.Context, client *Client, storagePath string) error {
 	checkNotNull(client)
 	task := model.UseScanTask(ctx)
 	var subtaskId = task.SubtaskId
@@ -33,8 +43,8 @@ func SubmitSBOM(ctx context.Context, client *Client) error {
 		"scan_warnings":   scanerr.GetAll(ctx),
 		"project_license": task.ProjectLicense,
 	}
-	if env.StorageUploadSBom != "" {
-		var f = must.A(os.OpenFile(env.StorageUploadSBom, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0666))
+	if storagePath != "" {
+		var f = must.A(os.OpenFile(storagePath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0666))
 		var bf = bufio.NewWriter(f)
 		var encoder = json.NewEncoder(bf)
 		must.M(encoder.Encode(req))

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -39,11 +40,31 @@ type Client struct {
 	logger  *zap.Logger
 }
 
+// WithContext returns a copy of the client that binds requests to ctx.
+// The underlying HTTP client is safe for concurrent use.
+func (c *Client) WithContext(ctx context.Context) *Client {
+	if c == nil {
+		return nil
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	copy := *c
+	copy.ctx = ctx
+	return &copy
+}
+
 func (c Client) BaseURLText() string {
 	return strings.TrimSuffix(c.baseUrl.String(), "/")
 }
 
 func (c *Client) DoJson(req *http.Request, resBody interface{}) (e error) {
+	if c == nil {
+		return errors.New("nil API client")
+	}
+	if c.ctx != nil {
+		req = req.WithContext(c.ctx)
+	}
 	if t := reflect.TypeOf(resBody); t != nil && t.Kind() != reflect.Ptr {
 		panic("resBody must be a pointer or nil")
 	}

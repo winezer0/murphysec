@@ -34,8 +34,9 @@ This project is based on [murphysecurity/murphysec](https://github.com/murphysec
 | **[Fixed]** | Standalone npm v1/v2/v3 `package-lock.json`, workspace graphs, installation locations, and development flags | Scan without root/member `package.json` files, preserve distinct transitive versions, and report malformed lockfiles or missing required references |
 | **[Fixed]** | R / renv ecosystem corrected from `spm` to `cran` | Emit `pkg:cran/...` rather than identifying R packages as Swift packages |
 | **[Changed]** | Fork build/release workflow; removal of some inherited workflows and issue templates | Linux / macOS release assets are `.tar.gz`, Windows assets are `.zip`, and `SHA256SUMS` is generated; check this fork's Releases for available builds |
+| **[Added]** | New `sca` Go API | Go applications can scan dependencies offline, write SPDX 2.3, or run cancellable vulnerability audits through the MurphySec platform |
 
-See the [CLI](cmd/murphy/internal/scan/), [SPDX formatter](inspector/textual_formatter.go), [Maven](module/maven/), [Go](module/go_mod/), [npm](module/npm/), and [release workflow](.github/workflows/build.yml) implementations.
+See the [CLI](cmd/murphy/internal/scan/), [Go API](sca/sca.go), [SPDX formatter](inspector/textual_formatter.go), [Maven](module/maven/), [Go](module/go_mod/), [npm](module/npm/), and [release workflow](.github/workflows/build.yml) implementations.
 
 ## Installation and quick start
 
@@ -123,6 +124,33 @@ murphysec dfscan /path/to/project --no-build --sbom-format spdx-json --sbom-outp
 
 # Runtime direct dependencies only
 murphysec sbom /path/to/project --no-build --exclude-dev --direct-only --out runtime-direct.spdx.json
+```
+
+### Integrate with a Go application
+
+Import `github.com/winezer0/murphysec/sca` in your Go project. `sca.Scan` analyzes local dependencies without calling the platform API; export its result as SPDX 2.3 with `MarshalSPDX` or `WriteSPDX`. `Path` must be an existing project directory, and `NoBuild` skips supported build paths.
+The examples assume imports for the standard `context` and `os` packages and `github.com/winezer0/murphysec/sca`.
+
+```go
+func exportSPDX(ctx context.Context, projectDir string) error {
+    result, err := sca.Scan(ctx, sca.Options{Path: projectDir, NoBuild: true})
+    if err != nil {
+        return err
+    }
+    return result.WriteSPDX(os.Stdout)
+}
+```
+
+For an online audit, use `sca.NewClient` and `Client.Audit`. Configure an access token; `Audit` submits dependency data and waits for the platform result. The supplied context controls API requests and polling, so callers can cancel the operation. `Options` can also set the project name, team, branch, tags, deep scan, and Maven executable path.
+
+```go
+func auditProject(ctx context.Context, projectDir string) (*sca.Result, error) {
+    client, err := sca.NewClient(sca.Config{Token: os.Getenv("MURPHYSEC_TOKEN")})
+    if err != nil {
+        return nil, err
+    }
+    return client.Audit(ctx, sca.Options{Path: projectDir, NoBuild: true})
+}
 ```
 
 ### Maven options and profiles

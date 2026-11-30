@@ -34,8 +34,9 @@
 | **[修复]** | npm 支持独立 `package-lock.json` v1/v2/v3；修正 workspace、嵌套安装位置和开发依赖处理 | 缺少根/成员 `package.json` 时仍可扫描锁文件；保留不同分支的传递版本；损坏或缺少必需引用的锁文件明确报错 |
 | **[修复]** | R / renv 的 ecosystem 从误标的 `spm` 改为 `cran` | R 包使用 `pkg:cran/...`，避免按 Swift 包识别 |
 | **[修改]** | 调整本分支构建发布流程，移除继承的部分工作流与 issue 模板 | Linux / macOS 发布产物为 `.tar.gz`，Windows 为 `.zip`，并生成 `SHA256SUMS`；是否已有对应发布请查看本分支 Releases |
+| **[新增]** | 新增 `sca` Go API | Go 应用可直接执行离线依赖扫描、写出 SPDX 2.3，或使用可取消的上下文调用墨菲安全平台完成漏洞审计 |
 
-实现可查阅 [CLI](cmd/murphy/internal/scan/)、[SPDX 格式化器](inspector/textual_formatter.go)、[Maven](module/maven/)、[Go](module/go_mod/)、[npm](module/npm/) 和 [发布流程](.github/workflows/build.yml)。
+实现可查阅 [CLI](cmd/murphy/internal/scan/)、[Go API](sca/sca.go)、[SPDX 格式化器](inspector/textual_formatter.go)、[Maven](module/maven/)、[Go](module/go_mod/)、[npm](module/npm/) 和 [发布流程](.github/workflows/build.yml)。
 
 ## 安装与快速开始
 
@@ -123,6 +124,33 @@ murphysec dfscan /path/to/project --no-build --sbom-format spdx-json --sbom-outp
 
 # 只输出运行时直接依赖
 murphysec sbom /path/to/project --no-build --exclude-dev --direct-only --out runtime-direct.spdx.json
+```
+
+### Go 应用集成
+
+在 Go 项目中导入 `github.com/winezer0/murphysec/sca`。`sca.Scan` 只扫描本地依赖，不调用平台 API；结果可通过 `MarshalSPDX` 或 `WriteSPDX` 导出 SPDX 2.3。`Path` 必须是已存在的项目目录，`NoBuild` 可跳过受支持的构建路径。
+以下示例假设已导入标准库 `context`、`os` 以及 `github.com/winezer0/murphysec/sca`。
+
+```go
+func exportSPDX(ctx context.Context, projectDir string) error {
+    result, err := sca.Scan(ctx, sca.Options{Path: projectDir, NoBuild: true})
+    if err != nil {
+        return err
+    }
+    return result.WriteSPDX(os.Stdout)
+}
+```
+
+在线审计使用 `sca.NewClient` 和 `Client.Audit`。配置需要访问令牌；`Audit` 会提交依赖数据并等待平台审计结果，传入的上下文控制 API 请求和轮询，可用来取消调用。`Options` 还可设置项目名称、团队、分支、标签、深度扫描及 Maven 可执行路径等信息。
+
+```go
+func auditProject(ctx context.Context, projectDir string) (*sca.Result, error) {
+    client, err := sca.NewClient(sca.Config{Token: os.Getenv("MURPHYSEC_TOKEN")})
+    if err != nil {
+        return nil, err
+    }
+    return client.Audit(ctx, sca.Options{Path: projectDir, NoBuild: true})
+}
 ```
 
 ### Maven 专用参数与 profile
