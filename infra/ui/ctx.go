@@ -16,6 +16,12 @@ func With(ctx context.Context, ui UI) context.Context {
 }
 
 func Use(ctx context.Context) UI {
+	if ctx == nil {
+		return None
+	}
 	d, _ := ctx.Value(uiKey).(UI)
+	if d == nil {
+		return None
+	}
 	return d
 }

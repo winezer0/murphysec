@@ -45,6 +45,33 @@ func TestScanEmptyDirectory(t *testing.T) {
 	}
 }
 
+func TestScanGoModuleWithoutUI(t *testing.T) {
+	path := t.TempDir()
+	goMod := "module example.com/scan\n\ngo 1.24.0\n\nrequire github.com/fatih/color v1.18.0\n"
+	if err := os.WriteFile(filepath.Join(path, "go.mod"), []byte(goMod), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := sca.Scan(context.Background(), sca.Options{Path: path, NoBuild: true})
+	if err != nil {
+		t.Fatalf("Scan() error = %v", err)
+	}
+	if result == nil {
+		t.Fatal("Scan() result = nil, want a local dependency inventory")
+	}
+	found := false
+	for _, module := range result.Modules {
+		for _, component := range module.ComponentList() {
+			if component.CompName == "github.com/fatih/color" && component.CompVersion == "v1.18.0" {
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("Scan() modules = %#v, want github.com/fatih/color@v1.18.0", result.Modules)
+	}
+}
+
 func TestMarshalSPDX(t *testing.T) {
 	result := &sca.Result{Modules: []model.Module{{
 		Dependencies: []model.DependencyItem{{Component: model.Component{
