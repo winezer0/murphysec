@@ -4,29 +4,6 @@ on:
   push:
     tags:
       - 'v*'
-    branches:
-      - main
-      - master
-      - 'v*'
-      - 'dev*'
-      - 'ci*'
-      - 'feat*'
-      - 'fix*'
-      - 'refactor*'
-      - 'refactor/**'
-    paths:
-      - '**/*.go'
-      - go.mod
-      - go.sum
-      - internal/versionaudit/**
-      - .github/workflows/*.yml
-  pull_request:
-    paths:
-      - '**/*.go'
-      - go.mod
-      - go.sum
-      - internal/versionaudit/**
-      - .github/workflows/*.yml
   workflow_dispatch:
     inputs:
       version:
@@ -34,9 +11,19 @@ on:
         required: true
         default: v0.0.1
         type: string
+      publish_release:
+        description: release after building
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: read
+
+env:
+  UPX_VERSION: 5.3.1
+  UPX_ASSET: upx-5.3.1-amd64_linux.tar.xz
+  UPX_SHA256: a559745c9de96101f77cab4a71c396556181b748fcade73e51cc5a6268dcecad
 
 jobs:
   resolve-version:
@@ -45,17 +32,18 @@ jobs:
       version: ${{ steps.resolve.outputs.version }}
       publish: ${{ steps.resolve.outputs.publish }}
     steps:
-      - name: Resolve release version
+      - name: Resolve build version
         id: resolve
         shell: bash
         env:
           INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PUBLISH_RELEASE: ${{ inputs.publish_release }}
         run: |
           version=''
           publish=false
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
             version="$INPUT_VERSION"
-            publish=true
+            publish="$INPUT_PUBLISH_RELEASE"
           elif [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
             version="$GITHUB_REF_NAME"
             publish=true
@@ -64,6 +52,10 @@ jobs:
           if [[ "$publish" == "true" && ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
             echo "Invalid release version: $version" >&2
             exit 1
+          fi
+
+          if [[ "$publish" != "true" ]]; then
+            version="dev+${GITHUB_SHA:0:8}"
           fi
 
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -98,18 +90,18 @@ jobs:
           - goos: linux
             goarch: arm64
             archive: tar.gz
-          - goos: darwin
-            goarch: amd64
-            archive: tar.gz
+          # - goos: darwin
+          #   goarch: amd64
+          #   archive: tar.gz
           - goos: darwin
             goarch: arm64
             archive: tar.gz
           - goos: windows
             goarch: amd64
             archive: zip
-          - goos: windows
-            goarch: arm64
-            archive: zip
+          # - goos: windows
+          #   goarch: arm64
+          #   archive: zip
 
     steps:
       - uses: actions/checkout@v4
@@ -131,34 +123,74 @@ jobs:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
           CGO_ENABLED: '0'
-          RELEASE_VERSION: ${{ needs.resolve-version.outputs.version }}
+          BUILD_VERSION: ${{ needs.resolve-version.outputs.version }}
+          OUTPUT: out/murphysec-${{ matrix.goos }}-${{ matrix.goarch }}
         shell: bash
-        run: |
-          mkdir -p out
-          if [[ -n "$RELEASE_VERSION" ]]; then
-            go build -trimpath \
-              -ldflags "-s -w -X github.com/murphysecurity/murphysec/infra/buildinfo.version=${RELEASE_VERSION} -buildid=" \
-              -o "out/murphysec-${GOOS}-${GOARCH}" .
-          else
-            go build -trimpath \
-              -ldflags "-s -w -buildid=" \
-              -o "out/murphysec-${GOOS}-${GOARCH}" .
-          fi
+        run: bash ci/build-cli.sh
 
       - name: Add Windows executable extension
         if: matrix.goos == 'windows'
         run: mv "out/murphysec-${{ matrix.goos }}-${{ matrix.goarch }}" "out/murphysec-${{ matrix.goos }}-${{ matrix.goarch }}.exe"
 
+      - name: Install UPX
+        if: matrix.goos == 'linux' || matrix.goos == 'windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/$UPX_ASSET"
+          url="https://github.com/upx/upx/releases/download/v${UPX_VERSION}/${UPX_ASSET}"
+          curl --fail --location --silent --show-error "$url" --output "$archive"
+          echo "${UPX_SHA256} ${archive}" | sha256sum --check
+
+          tar -xJf "$archive" -C "$RUNNER_TEMP"
+          upx_dir="$RUNNER_TEMP/upx-${UPX_VERSION}-amd64_linux"
+          test -x "$upx_dir/upx"
+          echo "$upx_dir" >> "$GITHUB_PATH"
+          "$upx_dir/upx" --version
+
+      - name: Compress and test binary
+        if: matrix.goos == 'linux' || matrix.goos == 'windows'
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary="out/murphysec-${GOOS}-${GOARCH}"
+          if [[ "$GOOS" == "windows" ]]; then
+            binary+=".exe"
+          fi
+
+          original_size=$(stat -c%s "$binary")
+          upx --best --lzma "$binary"
+          upx -t "$binary"
+          compressed_size=$(stat -c%s "$binary")
+
+          if (( compressed_size >= original_size )); then
+            echo "UPX did not reduce binary size (${original_size} -> ${compressed_size} bytes)" >&2
+            exit 1
+          fi
+
+      - name: Run compressed Linux binary
+        if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
+        env:
+          BUILD_VERSION: ${{ needs.resolve-version.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$(out/murphysec-linux-amd64 --version)"
+          grep -Fq -- "murphy-cli ${BUILD_VERSION}" <<< "$output"
+
       - name: Package release asset
         env:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
-          RELEASE_VERSION: ${{ needs.resolve-version.outputs.version }}
+          BUILD_VERSION: ${{ needs.resolve-version.outputs.version }}
           ARCHIVE_FORMAT: ${{ matrix.archive }}
           BINARY_EXTENSION: ${{ matrix.goos == 'windows' && '.exe' || '' }}
         shell: bash
         run: |
-          version="${RELEASE_VERSION:-dev}"
+          version="$BUILD_VERSION"
           asset="murphysec_${version}_${GOOS}_${GOARCH}.${ARCHIVE_FORMAT}"
           binary="murphysec-${GOOS}-${GOARCH}${BINARY_EXTENSION}"
           if [[ "$ARCHIVE_FORMAT" == "zip" ]]; then
@@ -170,7 +202,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: murphysec-${{ matrix.goos }}-${{ matrix.goarch }}
-          path: out/murphysec_${{ needs.resolve-version.outputs.version || 'dev' }}_${{ matrix.goos }}_${{ matrix.goarch }}.${{ matrix.archive }}
+          path: out/murphysec_${{ needs.resolve-version.outputs.version }}_${{ matrix.goos }}_${{ matrix.goarch }}.${{ matrix.archive }}
           if-no-files-found: error
           retention-days: 1
 
