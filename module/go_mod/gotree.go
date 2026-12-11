@@ -400,9 +400,10 @@ func baseScan(ctx context.Context) error {
 			}
 			var item = model.DependencyItem{
 				Component: model.Component{
-					CompName:    name,
-					CompVersion: version,
-					EcoRepo:     EcoRepo,
+					DeclaredVersion: req.Mod.Version,
+					CompName:        name,
+					CompVersion:     version,
+					EcoRepo:         EcoRepo,
 				},
 				DependencyRelation: isDirectDependency,
 				IsOnline:           model.IsOnline{Value: true, Valid: true},

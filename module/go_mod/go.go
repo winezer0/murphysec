@@ -75,22 +75,24 @@ func addVendorModule(ctx context.Context, mods []vendorModule) {
 	var goModPath = filepath.Join(task.Dir(), "go.mod")
 	// modules.txt 只说明「谁被 require」，不区分直接 import 和间接需要，
 	// 所以直接/间接回到 go.mod 的 `// indirect` 注释上判断。
-	var relations = goModRelations(goModPath)
+	var requirements = goModRequirements(goModPath)
 	var directs, indirects = make([]model.DependencyItem, 0, len(mods)), make([]model.DependencyItem, 0)
 	for _, m := range mods {
 		var direct bool
-		if relations == nil {
+		requirement, declared := requirements[m.Path]
+		if requirements == nil {
 			// 没有 go.mod 可参考（只有 vendor 目录）时，explicit 是唯一线索。
 			direct = m.Explicit
 		} else {
-			// replace 改了路径的模块在 go.mod 里查不到，按间接处理比错标直接安全。
-			direct = relations[m.Path]
+			// Unknown replacement targets remain indirect instead of being misclassified.
+			direct = declared && requirement.Direct
 		}
 		var item = model.DependencyItem{
 			Component: model.Component{
-				CompName:    m.Path,
-				CompVersion: m.Version,
-				EcoRepo:     EcoRepo,
+				DeclaredVersion: requirement.DeclaredVersion,
+				CompName:        m.Path,
+				CompVersion:     m.Version,
+				EcoRepo:         EcoRepo,
 			},
 			IsOnline: model.IsOnline{Value: true, Valid: true},
 		}

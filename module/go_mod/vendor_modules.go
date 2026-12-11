@@ -106,7 +106,7 @@ func readVendorModules(path string) (mods []vendorModule, ok bool) {
 	return mods, true
 }
 
-// goModRelations 从 go.mod 读出「哪些模块被主模块直接 import」。
+// goModRequirements reads declared versions and directness from go.mod.
 //
 // 返回值以 replace 生效后的模块路径为 key，值表示是否直接依赖，与
 // vendor/modules.txt 里的路径对齐。
@@ -114,7 +114,12 @@ func readVendorModules(path string) (mods []vendorModule, ok bool) {
 // 之所以不能直接用 modules.txt 的 `## explicit`：Go 1.17 的 go.mod 会把间接
 // 依赖也写成 require 并在行尾标 `// indirect`，于是 vendor 里每个模块都是
 // explicit。注释才是「业务上直接」的唯一来源。
-func goModRelations(path string) map[string]bool {
+type goModRequirement struct {
+	DeclaredVersion string
+	Direct          bool
+}
+
+func goModRequirements(path string) map[string]goModRequirement {
 	var data, e = os.ReadFile(path)
 	if e != nil {
 		return nil
@@ -124,10 +129,10 @@ func goModRelations(path string) map[string]bool {
 		return nil
 	}
 	var tbl = newReplaceTable(f)
-	var out = make(map[string]bool, len(f.Require))
+	var out = make(map[string]goModRequirement, len(f.Require))
 	for _, req := range f.Require {
 		var name, _, _ = tbl.apply(req.Mod.Path, req.Mod.Version)
-		out[name] = !req.Indirect
+		out[name] = goModRequirement{DeclaredVersion: req.Mod.Version, Direct: !req.Indirect}
 	}
 	return out
 }

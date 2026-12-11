@@ -1,6 +1,8 @@
 package go_mod
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -62,5 +64,39 @@ func TestParseVendorModulesEmpty(t *testing.T) {
 	}
 	if len(mods) != 0 {
 		t.Fatalf("empty input must yield no modules, got %+v", mods)
+	}
+}
+
+func TestGoModRequirementsPreservesDeclaredVersionAcrossReplace(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "go.mod")
+	content := `module example.com/project
+
+go 1.23
+
+require (
+	github.com/example/direct v1.2.3
+	github.com/example/indirect v1.3.4 // indirect
+	github.com/example/replaced v1.4.5
+)
+
+replace github.com/example/replaced => github.com/fork/replaced v1.5.0
+`
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	requirements := goModRequirements(path)
+	want := map[string]goModRequirement{
+		"github.com/example/direct":   {DeclaredVersion: "v1.2.3", Direct: true},
+		"github.com/example/indirect": {DeclaredVersion: "v1.3.4", Direct: false},
+		"github.com/fork/replaced":    {DeclaredVersion: "v1.4.5", Direct: true},
+	}
+	if len(requirements) != len(want) {
+		t.Fatalf("requirements = %#v, want %#v", requirements, want)
+	}
+	for name, expected := range want {
+		if got := requirements[name]; got != expected {
+			t.Errorf("requirement %q = %#v, want %#v", name, got, expected)
+		}
 	}
 }
