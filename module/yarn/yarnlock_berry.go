@@ -150,37 +150,39 @@ func resolveBerryEntry(data *berryLockData, name, rng string) (string, yarnlock.
 }
 
 func buildDepTreeBerry(data *berryLockData, pkg *pkgjs.Pkg) []Dep {
-	type id struct {
-		name    string
-		version string
+	buildRoots := func(roots map[string]string) []Dep {
+		var dependencies []Dep
+		for name, version := range roots {
+			if node := _buildDepTreeBerry(data, name, version, map[string]struct{}{}, 32); node != nil {
+				dependencies = append(dependencies, *node)
+			}
+		}
+		return dependencies
 	}
-	var rs []Dep
-	repeatedElement := map[id]struct{}{}
-	for n, v := range pkg.Dependencies {
-		node := _buildDepTreeBerry(data, n, v, map[string]struct{}{}, 32)
-		if node == nil {
-			continue
-		}
-		key := id{node.Name, node.Version}
-		if _, ok := repeatedElement[key]; ok {
-			continue
-		}
-		repeatedElement[key] = struct{}{}
-		rs = append(rs, *node)
+	productionPackages := make(map[packageKey]struct{})
+	visited := make(map[string]struct{})
+	for name, version := range pkg.Dependencies {
+		collectBerryReachable(data, name, version, visited, productionPackages)
 	}
-	for n, v := range pkg.DevDependencies {
-		node := _buildDepTreeBerry(data, n, v, map[string]struct{}{}, 32)
-		if node == nil {
-			continue
-		}
-		key := id{node.Name, node.Version}
-		if _, ok := repeatedElement[key]; ok {
-			continue
-		}
-		repeatedElement[key] = struct{}{}
-		rs = append(rs, *node)
+	return mergeDependencyScopesWithProductionReachability(buildRoots(pkg.Dependencies), buildRoots(pkg.DevDependencies), productionPackages)
+}
+
+func collectBerryReachable(data *berryLockData, name, version string, visited map[string]struct{}, packages map[packageKey]struct{}) {
+	selector, info, exists := resolveBerryEntry(data, name, version)
+	if !exists {
+		return
 	}
-	return rs
+	if _, seen := visited[selector]; seen {
+		return
+	}
+	visited[selector] = struct{}{}
+	packages[packageKey{name, info.Version}] = struct{}{}
+	for childName, childRange := range info.Dependencies {
+		collectBerryReachable(data, childName, childRange, visited, packages)
+	}
+	for childName, childRange := range info.OptionalDependencies {
+		collectBerryReachable(data, childName, childRange, visited, packages)
+	}
 }
 
 func _buildDepTreeBerry(data *berryLockData, pkgName string, pkgRange string, visitedKey map[string]struct{}, depth int) *Dep {

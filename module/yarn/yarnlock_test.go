@@ -238,6 +238,145 @@ func TestAnalyzeYarnDep_DedupAcrossDependenciesAndDevDependencies(t *testing.T) 
 	assert.Equal(t, 1, count, "chalk should be deduplicated across dependencies and devDependencies")
 }
 
+func TestAnalyzeYarnDep_MarksOnlyDevelopmentReachablePackages(t *testing.T) {
+	testCases := []struct {
+		name     string
+		lockfile string
+	}{
+		{
+			name: "classic",
+			lockfile: `prod@^1.0.0:
+  version "1.0.0"
+  dependencies:
+    chain-1 "^1.0.0"
+
+chain-1@^1.0.0:
+  version "1.0.0"
+  dependencies:
+    chain-2 "^1.0.0"
+
+chain-2@^1.0.0:
+  version "1.0.0"
+  dependencies:
+    chain-3 "^1.0.0"
+
+chain-3@^1.0.0:
+  version "1.0.0"
+  dependencies:
+    chain-4 "^1.0.0"
+
+chain-4@^1.0.0:
+  version "1.0.0"
+  dependencies:
+    chain-5 "^1.0.0"
+
+chain-5@^1.0.0:
+  version "1.0.0"
+  dependencies:
+    shared "^1.0.0"
+
+dev@^1.0.0:
+  version "1.0.0"
+  dependencies:
+    dev-only "^1.0.0"
+    shared "^1.0.0"
+
+shared@^1.0.0:
+  version "1.0.0"
+
+dev-only@^1.0.0:
+  version "1.0.0"
+`,
+		},
+		{
+			name: "berry",
+			lockfile: `__metadata:
+  version: 6
+  cacheKey: 8
+
+"prod@npm:^1.0.0":
+  version: 1.0.0
+  dependencies:
+    shared: ^1.0.0
+
+"dev@npm:^1.0.0":
+  version: 1.0.0
+  dependencies:
+    dev-only: ^1.0.0
+    shared: ^1.0.0
+
+"shared@npm:^1.0.0":
+  version: 1.0.0
+
+"dev-only@npm:^1.0.0":
+  version: 1.0.0
+`,
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			assert.NoError(t, os.WriteFile(filepath.Join(dir, "yarn.lock"), []byte(tc.lockfile), 0o600))
+			manifest := map[string]any{
+				"dependencies":    map[string]string{"prod": "^1.0.0"},
+				"devDependencies": map[string]string{"dev": "^1.0.0"},
+			}
+			manifestData, err := json.Marshal(manifest)
+			assert.NoError(t, err)
+			assert.NoError(t, os.WriteFile(filepath.Join(dir, "package.json"), manifestData, 0o600))
+
+			dependencies, err := analyzeYarnDep(context.Background(), dir)
+			assert.NoError(t, err)
+			assertDevOnlyStatus(t, dependencies, "prod", false)
+			assertDevOnlyStatus(t, dependencies, "shared", false)
+			assertDevOnlyStatus(t, dependencies, "dev", true)
+			assertDevOnlyStatus(t, dependencies, "dev-only", true)
+		})
+	}
+}
+
+func TestYarnFallbackKeepsProductionDeclarationWhenAlsoDevDeclared(t *testing.T) {
+	dir := t.TempDir()
+	manifest := map[string]any{
+		"dependencies": map[string]string{
+			"shared": "^1.0.0",
+		},
+		"devDependencies": map[string]string{
+			"shared":   "^2.0.0",
+			"dev-tool": "^3.0.0",
+		},
+	}
+	manifestData, err := json.Marshal(manifest)
+	assert.NoError(t, err)
+	assert.NoError(t, os.WriteFile(filepath.Join(dir, "package.json"), manifestData, 0o600))
+
+	dependencies, err := yarnFallback(dir)
+	assert.NoError(t, err)
+	assert.Len(t, dependencies, 2)
+	assertDevOnlyStatus(t, dependencies, "shared", false)
+	assertDevOnlyStatus(t, dependencies, "dev-tool", true)
+	if shared := findDepByName(dependencies, "shared"); assert.NotNil(t, shared) {
+		assert.Equal(t, "^1.0.0", shared.Version, "production declaration should win when lockfile is unavailable")
+	}
+}
+
+func assertDevOnlyStatus(t *testing.T, dependencies []Dep, name string, want bool) {
+	t.Helper()
+	count := 0
+	var visit func([]Dep)
+	visit = func(items []Dep) {
+		for i := range items {
+			if items[i].Name == name {
+				count++
+				assert.Equal(t, want, items[i].DevOnly, "dependency %q dev-only status", name)
+			}
+			visit(items[i].Children)
+		}
+	}
+	visit(dependencies)
+	assert.NotZero(t, count, "dependency %q was not resolved", name)
+}
+
 func findDepByName(deps []Dep, name string) *Dep {
 	for i := range deps {
 		if deps[i].Name == name {

@@ -8,37 +8,43 @@ import (
 )
 
 func buildDepTree(lkFile yarnlock.LockFile, pkg *pkgjs.Pkg) []Dep {
-	type id struct {
-		name    string
-		version string
+	buildRoots := func(roots map[string]string) []Dep {
+		var dependencies []Dep
+		for name, version := range roots {
+			if node := _buildDepTree(lkFile, name+"@"+version, map[string]struct{}{}, 5); node != nil {
+				dependencies = append(dependencies, *node)
+			}
+		}
+		return dependencies
 	}
-	var rs []Dep
-	repeatedElement := map[id]struct{}{}
-	for n, v := range pkg.Dependencies {
-		node := _buildDepTree(lkFile, n+"@"+v, map[string]struct{}{}, 5)
-		if node == nil {
-			continue
-		}
-		key := id{node.Name, node.Version}
-		if _, ok := repeatedElement[key]; ok {
-			continue
-		}
-		repeatedElement[key] = struct{}{}
-		rs = append(rs, *node)
+	productionPackages := make(map[packageKey]struct{})
+	visited := make(map[string]struct{})
+	for name, version := range pkg.Dependencies {
+		collectClassicReachable(lkFile, name+"@"+version, visited, productionPackages)
 	}
-	for n, v := range pkg.DevDependencies {
-		node := _buildDepTree(lkFile, n+"@"+v, map[string]struct{}{}, 5)
-		if node == nil {
-			continue
-		}
-		key := id{node.Name, node.Version}
-		if _, ok := repeatedElement[key]; ok {
-			continue
-		}
-		repeatedElement[key] = struct{}{}
-		rs = append(rs, *node)
+	return mergeDependencyScopesWithProductionReachability(buildRoots(pkg.Dependencies), buildRoots(pkg.DevDependencies), productionPackages)
+}
+
+func collectClassicReachable(lkFile yarnlock.LockFile, selector string, visited map[string]struct{}, packages map[packageKey]struct{}) {
+	if _, seen := visited[selector]; seen {
+		return
 	}
-	return rs
+	info, exists := lkFile[selector]
+	if !exists {
+		return
+	}
+	name, _ := parsePkgName(selector)
+	if name == "" {
+		return
+	}
+	visited[selector] = struct{}{}
+	packages[packageKey{name, info.Version}] = struct{}{}
+	for childName, childRange := range info.Dependencies {
+		collectClassicReachable(lkFile, childName+"@"+childRange, visited, packages)
+	}
+	for childName, childRange := range info.OptionalDependencies {
+		collectClassicReachable(lkFile, childName+"@"+childRange, visited, packages)
+	}
 }
 
 func _buildDepTree(lkFile yarnlock.LockFile, element string, visitedKey map[string]struct{}, depth int) *Dep {

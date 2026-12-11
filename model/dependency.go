@@ -7,6 +7,7 @@ type DependencyItem struct {
 	MavenScope         string             `json:"maven_scope,omitempty"`
 	IsOnline           IsOnline           `json:"is_online"`
 	IsDirectDependency bool               `json:"is_direct_dependency,omitempty"`
+	DevOnly            bool               `json:"-"`
 }
 
 func (d *DependencyItem) Postprocess() {

@@ -22,23 +22,29 @@ func readModuleName(dir string) (string, string) {
 }
 
 func yarnFallback(dir string) ([]Dep, error) {
-	var rs []Dep
 	pkg0, e := pkgjs.ReadDir(dir)
 	if e != nil {
 		return nil, e
 	}
-	distinct := map[string]string{}
-	for k, v := range pkg0.DevDependencies {
-		distinct[k] = v
+	toDependencies := func(declarations map[string]string) []Dep {
+		dependencies := make([]Dep, 0, len(declarations))
+		for name, version := range declarations {
+			dependencies = append(dependencies, Dep{Name: name, Version: version})
+		}
+		return dependencies
 	}
-	for k, v := range pkg0.Dependencies {
-		distinct[k] = v
+	production := toDependencies(pkg0.Dependencies)
+	productionNames := make(map[string]struct{}, len(production))
+	for _, dependency := range production {
+		productionNames[dependency.Name] = struct{}{}
 	}
-
-	for k, v := range distinct {
-		rs = append(rs, Dep{Name: k, Version: v})
+	var development []Dep
+	for _, dependency := range toDependencies(pkg0.DevDependencies) {
+		if _, isProduction := productionNames[dependency.Name]; !isProduction {
+			development = append(development, dependency)
+		}
 	}
-	return rs, nil
+	return mergeDependencyScopes(production, development), nil
 }
 
 func analyzeYarnDep(ctx context.Context, dir string) (r []Dep, e error) {

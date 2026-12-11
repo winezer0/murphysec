@@ -32,9 +32,7 @@ func filterDependencyItems(in []model.DependencyItem) []model.DependencyItem {
 	}
 	out := in[:0]
 	for _, dep := range in {
-		// IsOnline has a Valid flag: when it was never set the dependency is
-		// treated as shipping, matching the marshalling default of true.
-		if excludeDevDeps && dep.IsOnline.Valid && !dep.IsOnline.Value {
+		if excludeDevDeps && dep.DevOnly {
 			continue
 		}
 		if directOnlyDeps && dep.DependencyRelation != model.DependencyRelationDirect {
