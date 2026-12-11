@@ -47,6 +47,7 @@ func _ConvNodes0(input []*Node) []model.DependencyItem {
 			Dependencies:       _ConvNodes0(node.Children),
 			IsOnline:           node.IsOnline,
 			DependencyRelation: model.DependencyRelationTransitive,
+			DevOnly:            node.Dev,
 		}
 		if node.Dev {
 			d.IsOnline.SetOnline(false)

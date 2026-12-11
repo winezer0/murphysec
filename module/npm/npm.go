@@ -193,26 +193,35 @@ func doNpmInstallInDir(ctx context.Context, dir string) error {
 }
 
 func mergePackageJsonIntoModule(module *model.Module, packageFile *pkgFile) {
-	for k, v := range packageFile.Dependencies {
+	productionDependencies := packageFile.DependenciesEntries()
+	productionNames := make(map[string]struct{}, len(productionDependencies))
+	for _, dependency := range productionDependencies {
+		name, version := dependency[0], dependency[1]
+		productionNames[name] = struct{}{}
 		module.Dependencies = append(module.Dependencies, model.DependencyItem{
 			Component: model.Component{
-				CompName:        k,
-				DeclaredVersion: v,
+				CompName:        name,
+				DeclaredVersion: version,
 				EcoRepo:         EcoRepo,
 			},
 			DependencyRelation: model.DependencyRelationDirect,
 			IsOnline:           model.IsOnlineTrue(),
 		})
 	}
-	for k, v := range packageFile.DevDependencies {
+	for _, dependency := range packageFile.DevDependenciesEntries() {
+		name, version := dependency[0], dependency[1]
+		if _, isProduction := productionNames[name]; isProduction {
+			continue
+		}
 		module.Dependencies = append(module.Dependencies, model.DependencyItem{
 			Component: model.Component{
-				CompName:        k,
-				DeclaredVersion: v,
+				CompName:        name,
+				DeclaredVersion: version,
 				EcoRepo:         EcoRepo,
 			},
 			DependencyRelation: model.DependencyRelationDirect,
 			IsOnline:           model.IsOnlineFalse(),
+			DevOnly:            true,
 		})
 	}
 }

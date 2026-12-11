@@ -1,9 +1,13 @@
 package scan
 
 import (
+	"context"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/module/npm"
 )
 
 func TestFilterModulesForSBOM_ExcludeDevOnlyUsesExplicitClassification(t *testing.T) {
@@ -47,5 +51,50 @@ func TestFilterModulesForSBOM_ExcludeDevOnlyUsesExplicitClassification(t *testin
 	}
 	if len(dependencies[1].Dependencies) != 1 || dependencies[1].Dependencies[0].CompName != "production-transitive" {
 		t.Fatalf("filtered production children = %#v, want only production-transitive", dependencies[1].Dependencies)
+	}
+}
+
+func TestNpmLockfileDevDependenciesAreExcludedFromSBOM(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"package.json":      `{"name":"fixture","version":"1.0.0","dependencies":{"runtime":"1.0.0"},"devDependencies":{"dev-tool":"1.0.0"}}`,
+		"package-lock.json": `{"name":"fixture","version":"1.0.0","lockfileVersion":3,"packages":{"":{"name":"fixture","version":"1.0.0","dependencies":{"runtime":"1.0.0"},"devDependencies":{"dev-tool":"1.0.0"}},"node_modules/runtime":{"version":"1.0.0","dependencies":{"shared":"1.0.0"}},"node_modules/shared":{"version":"1.0.0"},"node_modules/dev-tool":{"version":"1.0.0","dev":true,"dependencies":{"dev-transitive":"1.0.0","shared":"1.0.0"}},"node_modules/dev-transitive":{"version":"1.0.0","dev":true}}}`,
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	task := &model.ScanTask{ProjectPath: dir}
+	ctx := model.WithInspectionTask(context.Background(), task.BuildInspectionTask(dir))
+	ctx = context.WithValue(ctx, model.BasePathKey, filepath.Join(filepath.Dir(dir), "base"))
+	modules, err := npm.ScanNpmProject(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(modules) != 1 {
+		t.Fatalf("modules=%d, want 1", len(modules))
+	}
+
+	previousExcludeDevDeps := excludeDevDeps
+	previousDirectOnlyDeps := directOnlyDeps
+	excludeDevDeps = true
+	directOnlyDeps = false
+	defer func() {
+		excludeDevDeps = previousExcludeDevDeps
+		directOnlyDeps = previousDirectOnlyDeps
+	}()
+	filterModulesForSBOM(modules)
+
+	dependencies := modules[0].Dependencies
+	if len(dependencies) != 1 {
+		t.Fatalf("filtered root dependencies = %d, want runtime", len(dependencies))
+	}
+	if dependencies[0].CompName != "runtime" {
+		t.Fatalf("filtered root dependency = %s, want runtime", dependencies[0].CompName)
+	}
+	if len(dependencies[0].Dependencies) != 1 || dependencies[0].Dependencies[0].CompName != "shared" {
+		t.Fatalf("production transitive dependencies = %#v, want shared", dependencies[0].Dependencies)
 	}
 }

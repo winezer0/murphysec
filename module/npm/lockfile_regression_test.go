@@ -72,8 +72,14 @@ func TestLockfileNestedResolution(t *testing.T) {
 						if n.CompName == "shared" && (!n.IsOnline.Valid || !n.IsOnline.Value) {
 							t.Error("runtime dependency classified as development-only")
 						}
+						if n.CompName == "shared" && n.DevOnly {
+							t.Error("runtime dependency marked DevOnly")
+						}
 						if n.CompName == "dev-tool" && n.IsOnline.Value {
 							t.Error("development classification lost")
+						}
+						if n.CompName == "dev-tool" && !n.DevOnly {
+							t.Error("development dependency not marked DevOnly")
 						}
 						walk(n.Dependencies)
 					}
@@ -146,6 +152,50 @@ func TestEmptyLockfile(t *testing.T) {
 	}
 }
 
+func TestV1LockfileMarksDevOnlyAndKeepsProductionSharedPackages(t *testing.T) {
+	lockfile := []byte(`{"lockfileVersion":1,"dependencies":{"runtime":{"version":"1.0.0","requires":{"shared":"1.0.0"}},"shared":{"version":"1.0.0"},"dev-tool":{"version":"1.0.0","dev":true,"requires":{"dev-transitive":"1.0.0"}},"dev-transitive":{"version":"1.0.0","dev":true}}}`)
+	packageFile := &pkgFile{
+		Dependencies: map[string]string{
+			"runtime": "1.0.0",
+			"shared":  "1.0.0",
+		},
+		DevDependencies: map[string]string{
+			"dev-tool": "1.0.0",
+			"shared":   "1.0.0",
+		},
+	}
+	dependencies, err := processV1Lockfile(lockfile, packageFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var visit func([]model.DependencyItem)
+	seen := make(map[string]bool)
+	visit = func(items []model.DependencyItem) {
+		for _, dependency := range items {
+			if dependency.CompName == "shared" {
+				if dependency.DevOnly {
+					t.Error("shared package reachable from production marked DevOnly")
+				}
+				seen["shared"] = true
+			}
+			if dependency.CompName == "dev-tool" || dependency.CompName == "dev-transitive" {
+				if !dependency.DevOnly {
+					t.Errorf("development package %q not marked DevOnly", dependency.CompName)
+				}
+				seen[dependency.CompName] = true
+			}
+			visit(dependency.Dependencies)
+		}
+	}
+	visit(dependencies)
+	for _, name := range []string{"shared", "dev-tool", "dev-transitive"} {
+		if !seen[name] {
+			t.Errorf("expected dependency %q was not found", name)
+		}
+	}
+}
+
 func TestCheckDirSkipsAmbiguousLockfilesWithoutManifest(t *testing.T) {
 	dir := t.TempDir()
 	for name, data := range map[string]string{
@@ -163,7 +213,7 @@ func TestCheckDirSkipsAmbiguousLockfilesWithoutManifest(t *testing.T) {
 
 func TestManifestOnlyFallbackKeepsRangesUnresolvedAndAddsWarning(t *testing.T) {
 	dir := t.TempDir()
-	manifest := `{"name":"demo","dependencies":{"express":"^4.18.0"}}`
+	manifest := `{"name":"demo","dependencies":{"express":"^4.18.0","shared":"^1.0.0"},"devDependencies":{"vite":"^5.0.0","shared":"^2.0.0"}}`
 	if err := os.WriteFile(filepath.Join(dir, PackageFileName), []byte(manifest), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -176,12 +226,31 @@ func TestManifestOnlyFallbackKeepsRangesUnresolvedAndAddsWarning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(modules) != 1 || len(modules[0].Dependencies) != 1 {
-		t.Fatalf("modules=%v, want one module with one declared dependency", modules)
+	if len(modules) != 1 || len(modules[0].Dependencies) != 3 {
+		t.Fatalf("modules=%v, want one module with three unique declared dependencies", modules)
 	}
-	dependency := modules[0].Dependencies[0]
-	if dependency.CompVersion != "" || dependency.DeclaredVersion != "^4.18.0" {
-		t.Fatalf("dependency versions = (%q, %q), want unresolved version and declared range", dependency.CompVersion, dependency.DeclaredVersion)
+	dependencies := make(map[string]model.DependencyItem, len(modules[0].Dependencies))
+	for _, dependency := range modules[0].Dependencies {
+		dependencies[dependency.CompName] = dependency
+	}
+	for name, expected := range map[string]struct {
+		version string
+		devOnly bool
+	}{
+		"express": {version: "^4.18.0"},
+		"shared":  {version: "^1.0.0"},
+		"vite":    {version: "^5.0.0", devOnly: true},
+	} {
+		dependency, ok := dependencies[name]
+		if !ok {
+			t.Fatalf("missing dependency %q", name)
+		}
+		if dependency.CompVersion != "" || dependency.DeclaredVersion != expected.version {
+			t.Errorf("%s versions = (%q, %q), want unresolved version and declaration %q", name, dependency.CompVersion, dependency.DeclaredVersion, expected.version)
+		}
+		if dependency.DevOnly != expected.devOnly {
+			t.Errorf("%s DevOnly = %t, want %t", name, dependency.DevOnly, expected.devOnly)
+		}
 	}
 	warnings := scanerr.GetAll(ctx)
 	if len(warnings) != 1 || warnings[0].Kind != scanerr.KindNpmManifestOnly {

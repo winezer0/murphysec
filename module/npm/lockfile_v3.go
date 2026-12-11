@@ -48,6 +48,7 @@ func processLockfileV3(data []byte) (r *model.DependencyItem, e error) {
 		var dep = model.DependencyItem{
 			Component:          model.Component{CompName: succ[0], CompVersion: succ[1], EcoRepo: EcoRepo},
 			DependencyRelation: model.DependencyRelationTransitive,
+			DevOnly:            isDev,
 		}
 		dep.IsOnline.SetOnline(!isDev)
 		doNext(&dep)
