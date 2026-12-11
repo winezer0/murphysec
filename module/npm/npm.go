@@ -12,6 +12,7 @@ import (
 	"github.com/winezer0/murphysec/v3/env"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/murphysec/v3/utils"
 	"go.uber.org/zap"
 )
@@ -32,26 +33,27 @@ func (Inspector) String() string {
 }
 
 func (Inspector) CheckDir(ctx context.Context, dir string) bool {
-	if utils.IsFile(filepath.Join(dir, LockFileName)) {
+	packageFileExists := utils.IsFile(filepath.Join(dir, PackageFileName))
+	lockFileExists := utils.IsFile(filepath.Join(dir, LockFileName))
+	if !packageFileExists && !lockFileExists {
+		return false
+	}
+	if !packageFileExists && hasOtherPackageManagerLock(dir) {
+		return false
+	}
+	if lockFileExists {
 		return true
 	}
-	if !utils.IsFile(filepath.Join(dir, PackageFileName)) {
-		return false
-	}
-	if utils.IsFile(filepath.Join(dir, "yarn.lock")) {
-		return false
-	}
-	if utils.IsFile(filepath.Join(dir, "pnpm-lock.yaml")) {
-		return false
-	}
-	if utils.IsFile(filepath.Join(dir, "pnpm-lock.aml")) {
-		return false
-	}
-	if utils.IsFile(filepath.Join(dir, "oh-package-lock.json5")) {
-		return false
-	}
+	return !hasOtherPackageManagerLock(dir)
+}
 
-	return true
+func hasOtherPackageManagerLock(dir string) bool {
+	for _, name := range []string{"yarn.lock", "pnpm-lock.yaml", "pnpm-lock.aml", "oh-package-lock.json5"} {
+		if utils.IsFile(filepath.Join(dir, name)) {
+			return true
+		}
+	}
+	return false
 }
 
 func (Inspector) InspectProject(ctx context.Context) error {
@@ -103,20 +105,25 @@ func ScanNpmProject(ctx context.Context) ([]model.Module, error) {
 	}
 	module.ModuleName = packageFile.Name
 	module.ModuleVersion = packageFile.Version
+	fallbackToManifest := func() ([]model.Module, error) {
+		logger.Warn("fallback to read package.json only")
+		scanerr.Add(ctx, scanerr.Param{
+			Kind:    scanerr.KindNpmManifestOnly,
+			Content: "package-lock.json unavailable; dependency versions are declarations and transitive dependencies may be missing",
+		})
+		mergePackageJsonIntoModule(&module, packageFile)
+		return []model.Module{module}, nil
+	}
 	if !utils.IsPathExist(lockfilePath) {
 		e = doNpmInstallInDir(ctx, dir)
 		if errors.Is(e, autoBuildDisabled) {
-			logger.Warn("fallback to read package.json only")
-			mergePackageJsonIntoModule(&module, packageFile)
-			return []model.Module{module}, nil
+			return fallbackToManifest()
 		}
 		if e != nil {
 			logger.Warn("npm install failed: " + dir)
 		}
 		if !utils.IsPathExist(lockfilePath) {
-			logger.Warn("fallback to read package.json only")
-			mergePackageJsonIntoModule(&module, packageFile)
-			return []model.Module{module}, nil
+			return fallbackToManifest()
 		}
 	}
 	data, e = os.ReadFile(lockfilePath)
@@ -148,7 +155,8 @@ func ScanNpmProject(ctx context.Context) ([]model.Module, error) {
 
 func doNpmInstallInDir(ctx context.Context, dir string) error {
 	logger := logctx.Use(ctx)
-	if env.DoNotBuild || env.DoNotNpmInstall {
+	task := model.UseInspectionTask(ctx)
+	if env.DoNotBuild || env.DoNotNpmInstall || (task != nil && task.IsNoBuild()) {
 		logger.Warn("lockfile not found, and auto build is disabled, skip")
 		return autoBuildDisabled
 	}
@@ -189,7 +197,6 @@ func mergePackageJsonIntoModule(module *model.Module, packageFile *pkgFile) {
 		module.Dependencies = append(module.Dependencies, model.DependencyItem{
 			Component: model.Component{
 				CompName:        k,
-				CompVersion:     v,
 				DeclaredVersion: v,
 				EcoRepo:         EcoRepo,
 			},
@@ -201,7 +208,6 @@ func mergePackageJsonIntoModule(module *model.Module, packageFile *pkgFile) {
 		module.Dependencies = append(module.Dependencies, model.DependencyItem{
 			Component: model.Component{
 				CompName:        k,
-				CompVersion:     v,
 				DeclaredVersion: v,
 				EcoRepo:         EcoRepo,
 			},

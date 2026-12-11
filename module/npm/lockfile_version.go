@@ -68,9 +68,9 @@ func parseLockfileVersion(data []byte) (int, error) {
 		if strings.Contains("/"+packagePath+"/", "/node_modules/") && pkg.Version == "" {
 			return 0, fmt.Errorf("missing version for %q", packagePath)
 		}
-		for _, deps := range []map[string]string{pkg.Dependencies, pkg.DevDependencies, pkg.PeerDependencies} {
+		for _, deps := range []map[string]string{pkg.Dependencies, pkg.DevDependencies} {
 			for name := range deps {
-				if _, optional := pkg.OptionalDependencies[name]; optional || pkg.PeerDependenciesMeta[name].Optional {
+				if _, optional := pkg.OptionalDependencies[name]; optional {
 					continue
 				}
 				if _, _, _, ok := findV3Package(packages, strings.Split(packagePath, "/"), name); !ok {

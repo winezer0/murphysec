@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/scanerr"
 )
 
 func scanLockFixture(t *testing.T, data []byte, paired bool) ([]model.Module, error) {
@@ -142,5 +143,48 @@ func TestEmptyLockfile(t *testing.T) {
 		if err != nil || len(modules) != 1 || len(modules[0].Dependencies) != 0 {
 			t.Fatalf("empty project rejected: %v %v", modules, err)
 		}
+	}
+}
+
+func TestCheckDirSkipsAmbiguousLockfilesWithoutManifest(t *testing.T) {
+	dir := t.TempDir()
+	for name, data := range map[string]string{
+		LockFileName: "{}",
+		"yarn.lock":  "# yarn lockfile v1",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if (Inspector{}).CheckDir(context.Background(), dir) {
+		t.Fatal("ambiguous lockfiles without package.json were treated as an npm project")
+	}
+}
+
+func TestManifestOnlyFallbackKeepsRangesUnresolvedAndAddsWarning(t *testing.T) {
+	dir := t.TempDir()
+	manifest := `{"name":"demo","dependencies":{"express":"^4.18.0"}}`
+	if err := os.WriteFile(filepath.Join(dir, PackageFileName), []byte(manifest), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	task := &model.ScanTask{ProjectPath: dir, IsNoBuild: true}
+	ctx := scanerr.WithCtx(context.Background())
+	ctx = model.WithInspectionTask(ctx, task.BuildInspectionTask(dir))
+	ctx = context.WithValue(ctx, model.BasePathKey, filepath.Join(filepath.Dir(dir), "base"))
+	modules, err := ScanNpmProject(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(modules) != 1 || len(modules[0].Dependencies) != 1 {
+		t.Fatalf("modules=%v, want one module with one declared dependency", modules)
+	}
+	dependency := modules[0].Dependencies[0]
+	if dependency.CompVersion != "" || dependency.DeclaredVersion != "^4.18.0" {
+		t.Fatalf("dependency versions = (%q, %q), want unresolved version and declared range", dependency.CompVersion, dependency.DeclaredVersion)
+	}
+	warnings := scanerr.GetAll(ctx)
+	if len(warnings) != 1 || warnings[0].Kind != scanerr.KindNpmManifestOnly {
+		t.Fatalf("warnings=%v, want npm manifest-only warning", warnings)
 	}
 }

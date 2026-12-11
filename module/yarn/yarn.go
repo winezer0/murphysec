@@ -7,6 +7,7 @@ import (
 
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/scanerr"
 )
 
 var EcoRepo = model.EcoRepo{
@@ -110,6 +111,16 @@ func (Inspector) InspectProject(ctx context.Context) error {
 	task := model.UseInspectionTask(ctx)
 	var logger = logctx.Use(ctx).Sugar()
 	dir := task.Dir()
+	if _, err := os.Stat(filepath.Join(dir, "package.json")); os.IsNotExist(err) {
+		logger.Warnf("skip yarn lockfile without package.json: %s", dir)
+		scanerr.Add(ctx, scanerr.Param{
+			Kind:    scanerr.KindYarnManifestMissing,
+			Content: "yarn.lock was found without a package.json; dependency scope cannot be determined",
+		})
+		return nil
+	} else if err != nil {
+		return err
+	}
 	logger.Info("yarn inspect.", dir)
 	rs, e := analyzeYarnDep(ctx, dir)
 

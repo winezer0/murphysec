@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/scanerr"
 )
 
 //go:embed testdata/fixtures/*
@@ -98,6 +100,27 @@ func TestMapToModelLeavesOnlineStatusUnspecified(t *testing.T) {
 	}
 	if deps[0].IsOnline.Valid {
 		t.Fatalf("Yarn dependency online status was set to %t; want unspecified", deps[0].IsOnline.Value)
+	}
+}
+
+func TestInspectProjectSkipsLockfileWithoutManifest(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "yarn.lock"), []byte("# yarn lockfile v1\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	task := &model.ScanTask{ProjectPath: dir}
+	ctx := scanerr.WithCtx(context.Background())
+	ctx = model.WithInspectionTask(ctx, task.BuildInspectionTask(dir))
+
+	if err := (Inspector{}).InspectProject(ctx); err != nil {
+		t.Fatalf("InspectProject returned error: %v", err)
+	}
+	if len(task.Modules) != 0 {
+		t.Fatalf("modules=%v, want no module for lockfile without manifest", task.Modules)
+	}
+	warnings := scanerr.GetAll(ctx)
+	if len(warnings) != 1 || warnings[0].Kind != scanerr.KindYarnManifestMissing {
+		t.Fatalf("warnings=%v, want yarn manifest-missing warning", warnings)
 	}
 }
 

@@ -27,9 +27,6 @@ type v3Package struct {
 	Dev                  bool              `json:"dev"`
 	Link                 bool              `json:"link"`
 	Resolved             string            `json:"resolved"`
-	PeerDependenciesMeta map[string]struct {
-		Optional bool `json:"optional"`
-	} `json:"peerDependenciesMeta"`
 }
 
 func processLockfileV3(data []byte) (r *model.DependencyItem, e error) {
