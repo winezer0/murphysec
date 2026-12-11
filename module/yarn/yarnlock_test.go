@@ -91,6 +91,16 @@ func TestAnalyzeYarnDep_WithPreparedFixtures(t *testing.T) {
 	}
 }
 
+func TestMapToModelLeavesOnlineStatusUnspecified(t *testing.T) {
+	deps := mapToModel([]Dep{{Name: "express", Version: "4.17.1"}})
+	if len(deps) != 1 {
+		t.Fatalf("mapped dependencies = %d, want 1", len(deps))
+	}
+	if deps[0].IsOnline.Valid {
+		t.Fatalf("Yarn dependency online status was set to %t; want unspecified", deps[0].IsOnline.Value)
+	}
+}
+
 func TestParseYarnLockYaml_SplitsCombinedSelectors(t *testing.T) {
 	data, e := yarnLockFixtures.ReadFile("testdata/fixtures/801")
 	assert.NoError(t, e)

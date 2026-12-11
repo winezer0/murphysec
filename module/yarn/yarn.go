@@ -24,7 +24,6 @@ func mapToModel(deps []Dep) []model.DependencyItem {
 	r := _mapToModel(deps)
 	for i := range r {
 		r[i].DependencyRelation = model.DependencyRelationDirect
-		r[i].IsOnline.SetOnline(false)
 	}
 	return r
 }
