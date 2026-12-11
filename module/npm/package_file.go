@@ -1,15 +1,44 @@
 package npm
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"sort"
 )
 
+type workspaceList []string
+
+func (w *workspaceList) UnmarshalJSON(data []byte) error {
+	data = bytes.TrimSpace(data)
+	if bytes.Equal(data, []byte("null")) {
+		*w = nil
+		return nil
+	}
+	if len(data) == 0 {
+		return fmt.Errorf("workspaces must be an array or an object with a packages array")
+	}
+	switch data[0] {
+	case '[':
+		return json.Unmarshal(data, (*[]string)(w))
+	case '{':
+		var config struct {
+			Packages []string `json:"packages"`
+		}
+		if err := json.Unmarshal(data, &config); err != nil {
+			return err
+		}
+		*w = config.Packages
+		return nil
+	default:
+		return fmt.Errorf("workspaces must be an array or an object with a packages array")
+	}
+}
+
 type pkgFile struct {
 	Name            string            `json:"name"`
 	Version         string            `json:"version"`
-	Workspaces      []string          `json:"workspaces"`
+	Workspaces      workspaceList     `json:"workspaces"`
 	Dependencies    map[string]string `json:"dependencies"`
 	DevDependencies map[string]string `json:"devDependencies"`
 }
