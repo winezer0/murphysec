@@ -151,10 +151,11 @@ func scanSbomOnly(ctx context.Context, dir string) {
 		IsNoBuild: noBuild,
 	}
 	ctx = model.WithScanTask(ctx, task)
-	if e := sca.ScanTask(ctx, task); e != nil {
-		fmt.Fprintf(os.Stderr, "warning: dependency scan incomplete; writing partial SBOM: %v\n", e)
-		exitcode.Set(1)
-	}
+	err := sca.ScanTask(ctx, task)
+	warnings := scanWarningDetails(ctx)
+	code := sbomScanExitCode(task, err, warnings)
+	exitcode.Set(code)
+	reportSBOMScanOutcome(code, err, warnings)
 	doSBOMOnlyPrint(ctx, task)
 }
 

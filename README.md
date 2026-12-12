@@ -28,6 +28,7 @@
 | **[新增]** | `scan` / `dfscan` 支持 `--maven-command` | 可指定 Maven 可执行文件路径；`sbom` 简化入口不提供此参数 |
 | **[修复]** | SBOM 路径正确传递 `--no-build`；仅指定 `--sbom-output` 时提前报错 | 跳过受此开关控制的构建；导出时必须明确指定 `--sbom-format`，避免意外进入平台扫描 |
 | **[修复]** | inspector 失败不再被忽略，扫描策略按实际值序列化 | 本地扫描失败时输出 stderr 提示、非零退出码，并尽可能保留带告警的部分 SBOM；降级原因也写入输出 |
+| **[修改]** | 本地 SBOM 导出的退出码统一为 `0` 完整、`1` 有可用依赖的部分结果、`2` 失败、`3` 正常完成但没有识别到依赖 | 自动化可以区分完整、部分、失败和空结果；空清单不代表“无漏洞” |
 | **[修复]** | Maven 按 type/classifier 区分依赖，修正 scope 遍历、默认本地仓库与父 POM `relativePath` 解析 | 减少依赖合并错误、库的开发依赖误报和 runtime 传递依赖漏报；未配置 `localRepository` 时使用默认 `~/.m2/repository` |
 | **[新增]** | Maven 静态解析支持项目内激活的 profile | 合并 profile 的 properties、dependencyManagement 和 dependencies；支持显式 `-P`、默认、JDK、OS、属性及文件激活条件，无法判定时记告警 |
 | **[修复]** | Go 应用 `replace`，优先读取 `vendor/modules.txt`，补充主模块根节点及直接依赖边 | 报告替换后的模块身份/版本；vendor 项目使用 vendored 模块清单；不再生成完全无关系的 Go SBOM |
@@ -125,6 +126,19 @@ murphysec dfscan /path/to/project --no-build --sbom-format spdx-json --sbom-outp
 # 只输出运行时直接依赖
 murphysec sbom /path/to/project --no-build --exclude-dev --direct-only --out runtime-direct.spdx.json
 ```
+
+### SBOM-only 退出码
+
+以下退出码只适用于 `sbom` 和带 `--sbom-format` 的 `dfscan` 本地导出模式；在线平台扫描命令不在此范围内。
+
+| 退出码 | 含义 |
+| --- | --- |
+| `0` | 扫描完成且生成了含依赖组件的完整 SBOM |
+| `1` | 扫描不完整，但已生成含可用依赖组件的部分 SBOM |
+| `2` | 扫描失败，或没有生成可用依赖 SBOM |
+| `3` | 扫描正常完成，但没有识别到依赖；仍会写出有效的空 SBOM |
+
+旧版本可能将更广泛的扫描错误也返回为 `1`。兼容旧二进制时，只有本次新生成的 SBOM 含可用依赖组件，才应将 `1` 视为部分结果；空清单不能证明“无漏洞”。
 
 ### Go 应用集成
 

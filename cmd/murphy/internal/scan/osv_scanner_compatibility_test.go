@@ -45,10 +45,24 @@ func TestOSVScannerSBOMCompatibility(t *testing.T) {
 		t.Fatalf("build MurphySec: %v\n%s", err, output)
 	}
 
+	missingProject := filepath.Join(t.TempDir(), "missing-project")
+	missingSBOM := filepath.Join(t.TempDir(), "missing.spdx.json")
+	invalidPath := exec.CommandContext(ctx, cli, "--no-log-file", "dfscan", missingProject,
+		"--no-build", "--sbom-format", "spdx-json", "--sbom-output", missingSBOM)
+	invalidPathOutput, invalidPathErr := invalidPath.CombinedOutput()
+	var invalidPathExit *exec.ExitError
+	if !errors.As(invalidPathErr, &invalidPathExit) || invalidPathExit.ExitCode() != sbomExitFailure {
+		t.Fatalf("invalid SBOM scan path must return exit code %d (err=%v): %s", sbomExitFailure, invalidPathErr, invalidPathOutput)
+	}
+	if _, err := os.Stat(missingSBOM); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("invalid SBOM scan path unexpectedly produced an output file (stat err=%v)", err)
+	}
+
 	fixtures := []struct {
 		name       string
 		files      map[string]string
 		wantPurl   string
+		partial    bool
 		incomplete bool
 	}{
 		{
@@ -80,6 +94,16 @@ func TestOSVScannerSBOMCompatibility(t *testing.T) {
 				"package-lock.json": `{"lockfileVersion":3,"packages":{"node_modules/lodash":{"version":"4.17.21"}}}`,
 			},
 			incomplete: true,
+		},
+		{
+			name: "usable-go-inventory-with-invalid-npm-lock",
+			files: map[string]string{
+				"go.mod":            "module example.com/demo\ngo 1.22\n\nrequire github.com/go-chi/chi/v5 v5.0.12\n",
+				"go.sum":            "github.com/go-chi/chi/v5 v5.0.12 h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\ngithub.com/go-chi/chi/v5 v5.0.12/go.mod h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n",
+				"package-lock.json": `{"lockfileVersion":3,"packages":{"node_modules/lodash":{"version":"4.17.21"}}}`,
+			},
+			wantPurl: "pkg:golang/github.com/go-chi/chi/v5@v5.0.12",
+			partial:  true,
 		},
 		{
 			name: "npm-scoped-package",
@@ -191,8 +215,8 @@ func TestOSVScannerSBOMCompatibility(t *testing.T) {
 			generateOutput, generateErr := generate.CombinedOutput()
 			if fixture.incomplete {
 				var exitErr *exec.ExitError
-				if !errors.As(generateErr, &exitErr) || exitErr.ExitCode() != 1 {
-					t.Fatalf("incomplete dependency scan must exit nonzero (err=%v): %s", generateErr, generateOutput)
+				if !errors.As(generateErr, &exitErr) || exitErr.ExitCode() != 2 {
+					t.Fatalf("scan without a usable dependency inventory must exit 2 (err=%v): %s", generateErr, generateOutput)
 				}
 				data, err := os.ReadFile(sbom)
 				if err != nil {
@@ -220,7 +244,38 @@ func TestOSVScannerSBOMCompatibility(t *testing.T) {
 				if !annotated {
 					t.Fatalf("partial SBOM has no inspector failure annotation: %+v", document.Annotations)
 				}
-				t.Log("partial SBOM is marked and command exits nonzero")
+				t.Log("empty diagnostic SBOM is marked and command exits 2")
+				return
+			}
+			if fixture.partial {
+				var exitErr *exec.ExitError
+				if !errors.As(generateErr, &exitErr) || exitErr.ExitCode() != 1 {
+					t.Fatalf("scan with a usable partial inventory must exit 1 (err=%v): %s", generateErr, generateOutput)
+				}
+				data, err := os.ReadFile(sbom)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var document struct {
+					Packages []struct {
+						ExternalRefs []struct {
+							ReferenceLocator string `json:"referenceLocator"`
+							ReferenceType    string `json:"referenceType"`
+						} `json:"externalRefs"`
+					} `json:"packages"`
+				}
+				if err := json.Unmarshal(data, &document); err != nil {
+					t.Fatalf("parse partial MurphySec SPDX JSON: %v", err)
+				}
+				found := false
+				for _, pkg := range document.Packages {
+					for _, ref := range pkg.ExternalRefs {
+						found = found || ref.ReferenceType == "purl" && ref.ReferenceLocator == fixture.wantPurl
+					}
+				}
+				if !found {
+					t.Fatalf("partial SBOM does not contain usable dependency %q: %s", fixture.wantPurl, data)
+				}
 				return
 			}
 			if generateErr != nil {

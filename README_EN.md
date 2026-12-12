@@ -28,6 +28,7 @@ This project is based on [murphysecurity/murphysec](https://github.com/murphysec
 | **[Added]** | `--maven-command` on `scan` / `dfscan` | Select a Maven executable; this option is not available on the simplified `sbom` command |
 | **[Fixed]** | Forward `--no-build` to the SBOM scan task; reject `--sbom-output` without a format | Skip supported build paths; require an explicit SBOM format to avoid accidentally selecting a platform scan |
 | **[Fixed]** | Inspector failures are surfaced; scan strategies serialize their actual values | Local inspector failures produce stderr diagnostics and a nonzero exit code, while preserving a partial SBOM where possible; degradation warnings are included in the output |
+| **[Changed]** | Local SBOM export uses unified exit codes: `0` complete, `1` partial with usable dependencies, `2` failed, and `3` completed with no recognized dependencies | Automation can distinguish complete, partial, failed, and empty results; an empty inventory does not mean “no vulnerabilities” |
 | **[Fixed]** | Maven dependency identity includes type/classifier; corrected scope traversal, default local repository, and parent POM `relativePath` resolution | Reduce incorrect merges, library development dependencies, and missing runtime transitives; use `~/.m2/repository` when settings omit `localRepository` |
 | **[Added]** | Active project profiles in Maven static resolution | Merge profile properties, dependencyManagement, and dependencies; handle explicit `-P`, default, JDK, OS, property, and file activation, with warnings for unresolved conditions |
 | **[Fixed]** | Go `replace`, preferred `vendor/modules.txt` input, and module root/direct dependency edges | Report replacement identities/versions, use vendored module inventories, and retain direct dependency relationships in the Go SBOM |
@@ -125,6 +126,19 @@ murphysec dfscan /path/to/project --no-build --sbom-format spdx-json --sbom-outp
 # Runtime direct dependencies only
 murphysec sbom /path/to/project --no-build --exclude-dev --direct-only --out runtime-direct.spdx.json
 ```
+
+### SBOM-only exit codes
+
+These exit codes apply only to local export through `sbom` and `dfscan --sbom-format`; online platform scan commands are outside this contract.
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | Scan completed and wrote a complete SBOM with dependency components |
+| `1` | Scan is incomplete, but a partial SBOM with usable dependency components was written |
+| `2` | Scan failed or no usable dependency SBOM was produced |
+| `3` | Scan completed normally, but no dependencies were recognized; a valid empty SBOM was still written |
+
+Older binaries may also return `1` for broader scan errors. When supporting them, treat `1` as partial only when the fresh SBOM contains usable dependency components. An empty inventory does not prove “no vulnerabilities.”
 
 ### Integrate with a Go application
 

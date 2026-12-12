@@ -156,7 +156,7 @@ func commonInitNoAPI(ctx context.Context) (context.Context, error) {
 	if e != nil {
 		cv.DisplayInitializeFailed(ctx, e)
 		reportIdeError(ctx, model.IDEStatusLogFileCreationError, e)
-		exitcode.Set(1)
+		exitcode.Set(sbomExitFailure)
 		return nil, e
 	}
 	return ctx, nil
@@ -277,9 +277,10 @@ func envScanRun(cmd *cobra.Command, args []string) {
 	}
 	if sbomOutputType.Valid {
 		r, e = envScanSbomOnly(ctx, windowsPatchScanTimeoutDuration)
-		if e != nil {
-			exitcode.Set(1)
-		}
+		warnings := scanWarningDetails(ctx)
+		code := sbomScanExitCode(r, e, warnings)
+		exitcode.Set(code)
+		reportSBOMScanOutcome(code, e, warnings)
 		doSBOMOnlyPrint(ctx, r)
 		return
 	} else {
@@ -315,7 +316,7 @@ func requireSBOMFormat(cmd *cobra.Command) bool {
 	fmt.Fprintf(os.Stderr,
 		"error: --sbom-output requires --sbom-format (supported: %s, %s)\n",
 		common.SBOMFormatMSDX, common.SBOMFormatSPDX)
-	exitcode.Set(1)
+	exitcode.Set(sbomExitFailure)
 	return false
 }
 
@@ -339,6 +340,12 @@ func dfScanRun(cmd *cobra.Command, args []string) {
 	scanDir := args[0]
 	scanDir, e := commonScanPreCheck(ctx, scanDir)
 	if e != nil {
+		if sbomOutputType.Valid {
+			// commonScanPreCheck is shared with online scan commands, where
+			// errors retain the legacy code 1. SBOM-only scans use code 2 for
+			// failures that produce no usable inventory.
+			exitcode.Set(sbomExitFailure)
+		}
 		return
 	}
 	if sbomOutputType.Valid {
