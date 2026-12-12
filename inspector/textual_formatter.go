@@ -62,12 +62,26 @@ func BuildSpdxWithNotes(task *model.ScanTask, notes []string) []byte {
 		edges:     make(map[[2]int]struct{}),
 	}
 	var directNodes = make(map[int]struct{})
+	var projectRoots = make(map[int]struct{})
 	for _, module := range task.Modules {
-		for _, it := range module.Dependencies {
-			// Dependencies declared by a project are the roots of the graph.
-			// Record them explicitly so consumers can distinguish direct
-			// packages from unconnected packages when they have no children.
-			directNodes[g.indexOf(it.Component)] = struct{}{}
+		for index, it := range module.Dependencies {
+			componentIndex := g.indexOf(it.Component)
+			if isGoModuleRoot(module, index, it) {
+				// Go's static module graph wraps declared dependencies beneath a
+				// versionless node for the main module. In SPDX that node describes
+				// the project; its children, not the wrapper or flattened indirect
+				// modules, are the project's direct dependencies.
+				projectRoots[componentIndex] = struct{}{}
+				for _, dependency := range it.Dependencies {
+					g._visit(it.Component, dependency)
+				}
+				continue
+			}
+			// Other inspectors already expose direct dependencies at the module
+			// boundary. Honor an explicit transitive relation when present.
+			if it.DependencyRelation != model.DependencyRelationTransitive {
+				directNodes[componentIndex] = struct{}{}
+			}
 			for _, dependency := range it.Dependencies {
 				g._visit(it.Component, dependency)
 			}
@@ -123,6 +137,18 @@ func BuildSpdxWithNotes(task *model.ScanTask, notes []string) []byte {
 		packages = append(packages, m)
 	}
 	var relationships = make([]any, 0)
+	var rootIndexes = make([]int, 0, len(projectRoots))
+	for index := range projectRoots {
+		rootIndexes = append(rootIndexes, index)
+	}
+	sort.Ints(rootIndexes)
+	for _, index := range rootIndexes {
+		relationships = append(relationships, map[string]any{
+			"relationshipType":   "DESCRIBES",
+			"spdxElementId":      "SPDXRef-DOCUMENT",
+			"relatedSpdxElement": fmt.Sprint("SPDXRef-package-", index),
+		})
+	}
 	// g.edges is a map, so iterating it directly emitted the relationships in a
 	// different order on every run. Two SBOMs of the same, unchanged project
 	// then differed only by that order, which turns any diff-based drift check
@@ -203,6 +229,12 @@ func BuildSpdxWithNotes(task *model.ScanTask, notes []string) []byte {
 		panic("marshal spdx failed: " + e.Error())
 	}
 	return data
+}
+
+func isGoModuleRoot(module model.Module, index int, dependency model.DependencyItem) bool {
+	return module.PackageManager == "gomod" && index == 0 && module.ModuleName != "" &&
+		dependency.CompName == module.ModuleName && dependency.CompVersion == "" &&
+		strings.EqualFold(dependency.Ecosystem, "go")
 }
 
 // purlTypeByEcosystem maps a murphysec ecosystem identifier onto a package-url

@@ -252,6 +252,79 @@ func TestBuildSpdxPreservesDirectDependencyRoots(t *testing.T) {
 	}
 }
 
+func TestBuildSpdxDescribesGoProjectAndKeepsModuleScopes(t *testing.T) {
+	root := model.DependencyItem{
+		Component:          model.Component{CompName: "example.test/app", EcoRepo: model.EcoRepo{Ecosystem: "go"}},
+		DependencyRelation: model.DependencyRelationDirect,
+		Dependencies: []model.DependencyItem{
+			{
+				Component:          model.Component{CompName: "example.test/direct-a", CompVersion: "v1.0.0", EcoRepo: model.EcoRepo{Ecosystem: "go"}},
+				DependencyRelation: model.DependencyRelationDirect,
+				Dependencies: []model.DependencyItem{{
+					Component:          model.Component{CompName: "example.test/transitive", CompVersion: "v2.0.0", EcoRepo: model.EcoRepo{Ecosystem: "go"}},
+					DependencyRelation: model.DependencyRelationTransitive,
+				}},
+			},
+			{Component: model.Component{CompName: "example.test/direct-b", CompVersion: "v1.1.0", EcoRepo: model.EcoRepo{Ecosystem: "go"}}, DependencyRelation: model.DependencyRelationDirect},
+		},
+	}
+	indirect := model.DependencyItem{
+		Component:          model.Component{CompName: "example.test/indirect", CompVersion: "v3.0.0", EcoRepo: model.EcoRepo{Ecosystem: "go"}},
+		DependencyRelation: model.DependencyRelationTransitive,
+	}
+	task := &model.ScanTask{Modules: []model.Module{{
+		PackageManager: "gomod",
+		ModuleName:     "example.test/app",
+		Dependencies:   []model.DependencyItem{root, indirect},
+	}}}
+
+	var document struct {
+		Packages []struct {
+			ID           string `json:"SPDXID"`
+			ExternalRefs []struct {
+				Type    string `json:"referenceType"`
+				Locator string `json:"referenceLocator"`
+			} `json:"externalRefs"`
+		} `json:"packages"`
+		Relationships []struct {
+			From string `json:"spdxElementId"`
+			To   string `json:"relatedSpdxElement"`
+			Type string `json:"relationshipType"`
+		} `json:"relationships"`
+	}
+	if err := json.Unmarshal(BuildSpdx(task), &document); err != nil {
+		t.Fatal(err)
+	}
+	packageIDs := make(map[string]string, len(document.Packages))
+	for _, pkg := range document.Packages {
+		for _, ref := range pkg.ExternalRefs {
+			if ref.Type == "purl" {
+				packageIDs[ref.Locator] = pkg.ID
+			}
+		}
+	}
+	rootID := packageIDs["pkg:golang/example.test/app"]
+	if rootID == "" || len(packageIDs) != 5 {
+		t.Fatalf("project/package inventory = %#v", packageIDs)
+	}
+	want := map[string]bool{
+		"SPDXRef-DOCUMENT->" + rootID + ":DESCRIBES":                                                                                           true,
+		rootID + "->" + packageIDs["pkg:golang/example.test/direct-a@v1.0.0"] + ":DEPENDS_ON":                                                  true,
+		rootID + "->" + packageIDs["pkg:golang/example.test/direct-b@v1.1.0"] + ":DEPENDS_ON":                                                  true,
+		packageIDs["pkg:golang/example.test/direct-a@v1.0.0"] + "->" + packageIDs["pkg:golang/example.test/transitive@v2.0.0"] + ":DEPENDS_ON": true,
+	}
+	for _, relationship := range document.Relationships {
+		key := relationship.From + "->" + relationship.To + ":" + relationship.Type
+		if !want[key] {
+			t.Errorf("unexpected SPDX relationship %s", key)
+		}
+		delete(want, key)
+	}
+	if len(want) != 0 {
+		t.Errorf("missing SPDX relationships: %v", want)
+	}
+}
+
 func TestBuildSpdxPreservesDifferentVersionsOfSamePackage(t *testing.T) {
 	task := &model.ScanTask{Modules: []model.Module{{Dependencies: []model.DependencyItem{
 		{Component: model.Component{CompName: "aiohttp", CompVersion: "3.14.4", EcoRepo: model.EcoRepo{Ecosystem: "pypi"}}},
