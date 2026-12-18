@@ -19,6 +19,29 @@ type httpRemote struct {
 	baseURL url.URL
 }
 
+type remoteHTTPClientContextKey struct{}
+
+// WithRemoteHTTPClient selects the HTTP client used for Maven repository requests.
+// A nil client leaves the default client in place.
+func WithRemoteHTTPClient(ctx context.Context, client *http.Client) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if client == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, remoteHTTPClientContextKey{}, client)
+}
+
+func remoteHTTPClient(ctx context.Context) *http.Client {
+	if ctx != nil {
+		if client, ok := ctx.Value(remoteHTTPClientContextKey{}).(*http.Client); ok && client != nil {
+			return client
+		}
+	}
+	return http.DefaultClient
+}
+
 func (h *httpRemote) GetPath(ctx context.Context, _path string) ([]byte, error) {
 	u := h.baseURL
 	u.Path = path.Join(u.Path, _path)
@@ -26,7 +49,7 @@ func (h *httpRemote) GetPath(ctx context.Context, _path string) ([]byte, error) 
 	if e != nil {
 		return nil, e
 	}
-	resp, e := http.DefaultClient.Do(request)
+	resp, e := remoteHTTPClient(ctx).Do(request)
 	if resp != nil && resp.Body != nil {
 		defer resp.Body.Close()
 	}

@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,6 +30,7 @@ import (
 	"github.com/winezer0/murphysec/v3/inspector"
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/module/gradle"
+	"github.com/winezer0/murphysec/v3/module/maven"
 	"github.com/winezer0/murphysec/v3/projectlicense"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/murphysec/v3/toolver"
@@ -52,7 +54,10 @@ type Config struct {
 // Options controls local dependency scanning and the project metadata sent to
 // the audit service.
 type Options struct {
-	Path                string
+	Path string
+	// MavenHTTPClient is used only for Maven repository metadata requests.
+	// Nil uses the default HTTP client.
+	MavenHTTPClient     *http.Client
 	AccessType          model.AccessType
 	ProjectName         string
 	ProjectsName        string
@@ -403,6 +408,7 @@ func withMavenCommand(ctx context.Context, command string) context.Context {
 
 func withOptionsContext(ctx context.Context, options Options) context.Context {
 	ctx = withMavenCommand(ctx, options.MavenCommand)
+	ctx = maven.WithRemoteHTTPClient(ctx, options.MavenHTTPClient)
 	if len(options.GradleProjectNames) > 0 {
 		ctx = context.WithValue(ctx, gradle.ProjectFilterCtxKey, gradle.ProjectFilter{
 			ProjectNames: append([]string(nil), options.GradleProjectNames...),

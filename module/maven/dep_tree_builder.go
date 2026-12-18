@@ -14,7 +14,7 @@ func BuildDepTree(ctx context.Context, resolver *PomResolver, coordinate Coordin
 		Context:       ctx,
 		resolver:      resolver,
 		logger:        logctx.Use(ctx),
-		versionChosen: map[string]string{},
+		versionChosen: map[artifactKey]string{},
 	}
 	tree := analyzer.analyze(coordinate)
 	//VersionReconciling(ctx, tree)
@@ -25,8 +25,9 @@ type depAnalyzer struct {
 	context.Context
 	resolver *PomResolver
 	logger   *zap.Logger
-	// chosen version shouldn't be changed again
-	versionChosen map[string]string
+	// versionChosen records the first version selected by dependency mediation.
+	versionChosen  map[artifactKey]string
+	rootManagement *dependencyManagementMap
 }
 
 func (d *depAnalyzer) analyze(coordinate Coordinate) *Dependency {
@@ -95,6 +96,9 @@ outer:
 		}
 		isRoot := cur == r
 		dm := newDependencyManagementMap(cur.DependencyManagement, pom.ListDependencyManagements())
+		if isRoot {
+			d.rootManagement = dm
+		}
 		for _, dep := range pom.ListDependencies() {
 			if cur.Exclusion.Has(dep.GroupID, dep.ArtifactID) {
 				continue
@@ -114,9 +118,15 @@ outer:
 				continue
 			}
 			depCoordinate := Coordinate{GroupId: dep.GroupID, ArtifactId: dep.ArtifactID}
-			verKey := dep.GroupID + dep.ArtifactID
+			verKey := artifactKey{groupID: dep.GroupID, artifactID: dep.ArtifactID}
 			if v := d.versionChosen[verKey]; v != "" {
 				depCoordinate.Version = v
+			} else if isRoot && dep.Version != "" {
+				depCoordinate.Version = dep.Version
+				d.versionChosen[verKey] = dep.Version
+			} else if !isRoot && d.rootManagement != nil && d.rootManagement.GetVersionOf(dep.GroupID, dep.ArtifactID) != "" {
+				depCoordinate.Version = d.rootManagement.GetVersionOf(dep.GroupID, dep.ArtifactID)
+				d.versionChosen[verKey] = depCoordinate.Version
 			} else if dep.Version != "" {
 				depCoordinate.Version = dep.Version
 				d.versionChosen[verKey] = dep.Version
@@ -154,16 +164,21 @@ outer:
 
 type dependencyManagementMap struct {
 	parent *dependencyManagementMap
-	m      map[string]string
+	m      map[artifactKey]string
+}
+
+type artifactKey struct {
+	groupID    string
+	artifactID string
 }
 
 func newDependencyManagementMap(parent *dependencyManagementMap, dm []gopom.Dependency) *dependencyManagementMap {
 	r := &dependencyManagementMap{
 		parent: parent,
-		m:      map[string]string{},
+		m:      map[artifactKey]string{},
 	}
 	for _, it := range dm {
-		r.m[it.GroupID+it.ArtifactID] = it.Version
+		r.m[artifactKey{groupID: it.GroupID, artifactID: it.ArtifactID}] = it.Version
 	}
 	return r
 }
@@ -177,21 +192,21 @@ func (m *dependencyManagementMap) GetVersionOf(groupId string, artifactId string
 			return v
 		}
 	}
-	return m.m[groupId+artifactId]
+	return m.m[artifactKey{groupID: groupId, artifactID: artifactId}]
 }
 
 type exclusionMap struct {
 	parent    *exclusionMap
-	exclusion map[string]struct{}
+	exclusion map[artifactKey]struct{}
 }
 
 func newExclusionMap(parent *exclusionMap, exclusions []gopom.Exclusion) *exclusionMap {
 	r := &exclusionMap{
 		parent:    parent,
-		exclusion: map[string]struct{}{},
+		exclusion: map[artifactKey]struct{}{},
 	}
 	for _, it := range exclusions {
-		r.exclusion[it.GroupID+it.ArtifactID] = struct{}{}
+		r.exclusion[artifactKey{groupID: it.GroupID, artifactID: it.ArtifactID}] = struct{}{}
 	}
 	return r
 }
@@ -200,7 +215,7 @@ func (m *exclusionMap) Has(groupId string, artifactId string) bool {
 	if m == nil {
 		return false
 	}
-	if _, ok := m.exclusion[groupId+artifactId]; ok {
+	if _, ok := m.exclusion[artifactKey{groupID: groupId, artifactID: artifactId}]; ok {
 		return true
 	}
 	if m.parent != nil {

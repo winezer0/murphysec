@@ -33,18 +33,30 @@ func (f *fetcher) FetchPom(ctx context.Context, coordinate Coordinate) (*Unresol
 }
 
 func (f *fetcher) _fetchPom(ctx context.Context, coordinate Coordinate) (*UnresolvedPom, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	logger := logctx.Use(ctx).Sugar()
 	basePath := path.Join(strings.Split(coordinate.GroupId, ".")...)
 	basePath = path.Join(basePath, coordinate.ArtifactId, coordinate.Version)
 	version := coordinate.Version
+	var lastErr error
 	for _, remote := range f.remotes {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		version = coordinate.Version
 		if coordinate.IsSnapshotVersion() {
 			meta, e := fetchMetadata(ctx, coordinate, remote)
 			if errors.Is(e, ErrRemoteNoResource) {
 				continue
 			}
 			if e != nil {
-				return nil, e
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				lastErr = e
+				continue
 			}
 			if v := meta.getPomVersionSnapshotSuffix(); v != "" {
 				version = v
@@ -60,13 +72,24 @@ func (f *fetcher) _fetchPom(ctx context.Context, coordinate Coordinate) (*Unreso
 			continue
 		}
 		if e != nil {
-			return nil, fmt.Errorf("fetch ")
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			lastErr = fmt.Errorf("fetch %s: %w", target, e)
+			continue
 		}
 		pom, e := parsePom(bytes.NewReader(data))
 		if e != nil {
-			return nil, fmt.Errorf("parse pom: %s, %v", coordinate, e)
+			lastErr = fmt.Errorf("parse pom %s: %w", coordinate, e)
+			continue
 		}
 		return &UnresolvedPom{Project: pom}, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if lastErr != nil {
+		return nil, fmt.Errorf("resolve Maven POM %s: %w", coordinate, lastErr)
 	}
 	return nil, fmt.Errorf("%w: %v", ErrArtifactNotFound, coordinate)
 }
