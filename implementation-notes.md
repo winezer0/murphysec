@@ -1,5 +1,13 @@
 # Implementation notes
 
+## Published v3.22.0 acceptance (2026-12-20)
+
+- Immutable tag v3.22.0 targets 128c40a99fecf1be373be3c57e6a7f7f887811ac. Workflow 50590368432 passed parser/inspector/version-policy/local SDK/CLI tests and the Linux amd64/arm64, Darwin arm64 and Windows amd64 build matrix. Builds use CGO_ENABLED=0. No previous tag was moved and main was not merged.
+- The release documents the removed remote audit entries and old no-build field/flag explicitly. Dependency parsers and local export remain native to this repository; no TanSpec import or cross-engine common library is added.
+- Official Windows/Linux amd64 archives were downloaded and checked against the release API SHA-256 digests: Windows 53676de13aaa9ef03eadcc724dbf8771bf3416802612365ccea889731555a3f9; Linux 784ff0e2e6c12d9dff29582b33214c17290897721430c17d17055c9b8db0a633. Both official binaries export the same fixed Go/npm identities with build off; Linux runs under WSL and is statically linked.
+- Local measured package coverage is Maven 59.7%, native SDK 82.8%, CLI scan 28.2%; legacy coverage is not represented as comprehensive. The consuming TanSpec branch records SDK/CLI adapter coverage and real Gateway/Rider worker/database/API/export acceptance, including the formal-release replay boundary.
+- Frozen remediation changes remain untouched. Only reviewed download-failure/cancellation handling was adopted; graph mediation, complete repository/settings semantics and artifact type/classifier issues remain separate tasks.
+
 ## Reviewed Maven repository failure handling (2026-12-20)
 
 - Adopt only fetcher/resolver failure handling and its tests from the frozen remediation worktree. Leave that worktree, its index and graph/HTTP-client API proposals unchanged. No cross-repository package or SDK client injection is added.
