@@ -11,6 +11,8 @@ type Maven struct {
 
 	MavenCommand string `json:"maven_command,omitempty"`
 
+	// MavenVersion explicitly selects native Maven semantics (3 or 4, or a
+	// concrete version). It takes precedence over project Wrapper evidence.
 	MavenVersion string `json:"maven_version,omitempty"`
 
 	MavenSettingPath string `json:"maven_setting_path,omitempty"`

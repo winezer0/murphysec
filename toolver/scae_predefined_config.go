@@ -11,7 +11,9 @@ func init() {
 			config.Maven.JavaHome = locateJavaHome(config.Maven.JdkVersion)
 		}
 		if config.Maven.MavenVersion != "" && config.Maven.MavenCommand == "" {
-			config.Maven.MavenCommand = locateMvnHome(config.Maven.MavenVersion) + "/bin/mvn"
+			if home := locateMvnHome(config.Maven.MavenVersion); home != "" {
+				config.Maven.MavenCommand = home + "/bin/mvn"
+			}
 		}
 	})
 }
