@@ -36,6 +36,7 @@ func (r *PomResolver) resolutionContext(ctx context.Context) context.Context {
 	ctx = context.WithValue(ctx, javaEnvironmentKey{}, r.environment)
 	if r.fetcher.settings != nil {
 		ctx = context.WithValue(ctx, mavenProfileSettingsKey{}, &r.fetcher.settings.profiles)
+		ctx = context.WithValue(ctx, mavenSemanticsKey{}, r.fetcher.settings.semantics)
 	}
 	return ctx
 }

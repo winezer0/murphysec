@@ -17,6 +17,8 @@ import (
 
 type mavenSemantics uint8
 
+type mavenSemanticsKey struct{}
+
 const (
 	mavenSemanticsUnknown mavenSemantics = iota
 	mavenSemantics3

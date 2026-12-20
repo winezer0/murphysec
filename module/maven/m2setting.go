@@ -26,6 +26,7 @@ type UserConfig struct {
 	repositories []gopom.Repository
 	profiles     mavenProfileSettings
 	proxies      []repositoryProxy
+	semantics    mavenSemantics
 }
 
 func (u UserConfig) String() string {
@@ -77,6 +78,7 @@ func GetMvnConfig(ctx context.Context, projectDir string) (*UserConfig, error) {
 	if err != nil {
 		return nil, err
 	}
+	uc.semantics = inputs.semantics
 	global, globalErr := readMavenSettings(inputs.global.path, inputs.global.required)
 	user, userErr := readMavenSettings(inputs.user.path, inputs.user.required)
 	project, projectErr := inputs.readProjectSettings()

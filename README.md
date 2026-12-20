@@ -168,6 +168,8 @@ func exportSPDX(ctx context.Context, projectDir string) error {
 
 原生解析按 CLI `--maven-version` 或 `toolver.Maven.MavenVersion`（环境配置 `maven_version`）显式版本优先、项目 Maven Wrapper 版本证据其次选择 Maven 3/4 语义。只读取 Wrapper 配置，不执行或下载 Wrapper；不根据本机 Maven 或 POM modelVersion 猜测。证据缺失时仍解析通用依赖，但不应用需要版本证据的配置并明确诊断；显式版本与 Wrapper 主版本冲突时以显式值为准并提示。
 
+根 POM 和 Profile 中的 `subprojects` 复用既有 `modules` 遍历和 Profile 选择策略。仅在上述版本证据选择 Maven 4、模型为 4.1.0、packaging 为 `pom` 且根声明列表为空时，自动发现包含 `pom.xml` 的直接子目录；先自动发现，再合并激活 Profile 的声明。空 `<subprojects/>` 不禁用自动发现。父坐标、模块间依赖版本推断仍未完整支持，保留模型覆盖不足诊断。
+
 Maven 4 语义下加载项目 `.mvn/settings.xml`，支持 `-ps`/`--project-settings` 替代路径，按 user > project > installation 合并；剔除项目代理、凭据和本地仓库路径。Maven 3 忽略自动项目 settings；显式项目参数不支持时诊断。三层有效配置复用同一 Profile、仓库和依赖解析链路；缺失/非法显式文件不回退默认文件，保留部分结果并诊断。支持 Maven 4 顶层依赖仓库，但不执行插件。POM 4.1.0、新 artifact type 的完整模型语义未实现，本地识别时报告 `mvn_model_unsupported`，不能将部分解析视为完整 Maven 4 支持。
 
 父 POM 和导入 BOM 的范围在模型继承/导入前选定具体版本，复用原生版本目录和仓库策略；模型失败后，已知但无法确定版本的依赖仍保留为无版本组件，并标记审计覆盖不足。

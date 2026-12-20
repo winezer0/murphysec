@@ -130,14 +130,33 @@ func parseUnresolvedPom(data []byte) (*UnresolvedPom, error) {
 	return &UnresolvedPom{Project: project}, nil
 }
 
+// sourceProject retains Maven 4 declarations omitted by the dependency's model.
+// Normalize them at the XML boundary so Profile selection and reactor traversal
+// continue to have one implementation and keep the existing external model.
+type sourceProject struct {
+	gopom.Project
+	Subprojects []string        `xml:"subprojects>subproject"`
+	Profiles    []sourceProfile `xml:"profiles>profile"`
+}
+
+type sourceProfile struct {
+	gopom.Profile
+	Subprojects []string `xml:"subprojects>subproject"`
+}
+
 func parsePom(reader io.Reader) (*gopom.Project, error) {
 	decoder := xml.NewDecoder(reader)
 	decoder.CharsetReader = pomCharsetReader
-	var project gopom.Project
+	var project sourceProject
 	if e := decoder.Decode(&project); e != nil {
 		return nil, ErrParsePomFailed.Wrap(e)
 	}
-	return &project, nil
+	project.Project.Modules = append(project.Project.Modules, project.Subprojects...)
+	for _, profile := range project.Profiles {
+		profile.Profile.Modules = append(profile.Profile.Modules, profile.Subprojects...)
+		project.Project.Profiles = append(project.Project.Profiles, profile.Profile)
+	}
+	return &project.Project, nil
 }
 
 func pomCharsetReader(charset string, input io.Reader) (io.Reader, error) {

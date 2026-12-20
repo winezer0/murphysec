@@ -2,6 +2,8 @@ package maven
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -80,6 +82,11 @@ func readLocalProject(ctx context.Context, dir string) ([]*UnresolvedPom, error)
 		}
 
 		modules := append([]string(nil), pom.Modules...)
+		// Maven performs automatic discovery on the source model, before
+		// activated Profiles contribute their explicitly declared projects.
+		if len(modules) == 0 && pom.Packaging == mavenAggregatorPackaging && isMaven41Model(pom) {
+			modules = discoverMavenSubprojects(ctx, current)
+		}
 		for _, profile := range activeMavenProfiles(ctx, pom, pomPath) {
 			modules = append(modules, profile.Modules...)
 		}
@@ -95,4 +102,45 @@ func readLocalProject(ctx context.Context, dir string) ([]*UnresolvedPom, error)
 	}
 
 	return projectPomList, nil
+}
+
+const (
+	mavenAggregatorPackaging       = "pom"
+	mavenSubprojectDiscoveryFailed = "Could not discover Maven subprojects in %s: %v"
+)
+
+// discoverMavenSubprojects follows Maven 4's direct-child discovery only when
+// explicit configuration or project Wrapper metadata selected that semantics.
+func discoverMavenSubprojects(ctx context.Context, directory string) []string {
+	semantics, _ := ctx.Value(mavenSemanticsKey{}).(mavenSemantics)
+	if semantics == mavenSemanticsUnknown {
+		reportMavenSemantics(ctx, mavenEvidenceMissing)
+	}
+	if semantics != mavenSemantics4 {
+		return nil
+	}
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindMavenModelUnsupported, Content: fmt.Sprintf(mavenSubprojectDiscoveryFailed, directory, err)})
+		return nil
+	}
+	var modules []string
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		path := filepath.Join(directory, entry.Name(), "pom.xml")
+		info, err := os.Stat(path)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindMavenModelUnsupported, Content: fmt.Sprintf(mavenSubprojectDiscoveryFailed, path, err)})
+			continue
+		}
+		if !info.IsDir() {
+			modules = append(modules, entry.Name())
+		}
+	}
+	return modules
 }
