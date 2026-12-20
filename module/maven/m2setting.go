@@ -28,8 +28,11 @@ func (u UserConfig) String() string {
 	return fmt.Sprintf("[Repo=%s, Mirrors=%s]", u.Repo, strings.Join(u.Remotes, ","))
 }
 
-func defaultUserConfig() *UserConfig {
-	p, _ := homedir.Expand(".m2/repository")
+func defaultUserConfig() (*UserConfig, error) {
+	p, err := homedir.Expand("~/.m2/repository")
+	if err != nil {
+		return nil, err
+	}
 	u := &UserConfig{
 		Remotes: nil,
 		Repo:    p,
@@ -37,7 +40,7 @@ func defaultUserConfig() *UserConfig {
 	if env.MavenCentral != "" {
 		u.Remotes = append(u.Remotes, env.MavenCentral)
 	}
-	return u
+	return u, nil
 }
 
 func GetMvnConfig(ctx context.Context) (*UserConfig, error) {
@@ -64,9 +67,13 @@ func GetMvnConfig(ctx context.Context) (*UserConfig, error) {
 		}
 		break
 	}
+	uc, err := defaultUserConfig()
+	if err != nil {
+		return nil, err
+	}
 	if node == nil {
 		logger.Info("No maven settings found, use default config")
-		return defaultUserConfig(), nil
+		return uc, nil
 	}
 
 	// Seed the local repository with Maven's default before parsing. A
@@ -75,23 +82,18 @@ func GetMvnConfig(ctx context.Context) (*UserConfig, error) {
 	// rather than staying empty. Leaving it empty made the local repository
 	// unusable, so every parent pom had to be fetched over the network and an
 	// air-gapped scan resolved nothing.
-	var uc = &UserConfig{}
-	if p, e := homedir.Expand("~/.m2/repository"); e == nil {
-		uc.Repo = p
-	}
+	var mirrors []string
 	for _, it := range xmlquery.Find(node, "/settings/mirrors/mirror") {
 		url := xmlquery.FindOne(it, "url")
 		if url == nil {
 			continue
 		}
-		uc.Remotes = append(uc.Remotes, url.InnerText())
+		mirrors = append(mirrors, url.InnerText())
 	}
 	if n := xmlquery.FindOne(node, "/settings/localRepository"); n != nil {
 		uc.Repo = strings.ReplaceAll(n.InnerText(), "${user.home}", must.A(homedir.Dir()))
 	}
-	if env.MavenCentral != "" {
-		uc.Remotes = append(uc.Remotes, env.MavenCentral)
-	}
+	uc.Remotes = append(mirrors, uc.Remotes...)
 	return uc, nil
 }
 

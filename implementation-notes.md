@@ -1,5 +1,11 @@
 # Implementation notes
 
+## Default Maven local repository (2026-12-20, unreleased)
+
+- Root cause: without settings.xml, homedir.Expand received .m2/repository without a tilde and returned a relative path. The settings-present branch used a different default. Resolution therefore depended on the process working directory and missed locally cached transitive POMs.
+- Both branches now use defaultUserConfig, which expands ~/.m2/repository and propagates home discovery errors. Explicit localRepository and user.home substitution remain authoritative; settings mirrors precede the existing Central fallback. No public interface, build/network policy or full Maven settings semantics change.
+- Replaced the host-dependent logging-only settings test with isolated home/work directories and inline settings/POM fixtures. Before the fix, both the no-settings path assertion and local-only transitive resolution failed; after the fix, configuration cases and transitive resolution pass. The first transitive fixture initially shared the home as CWD and concealed the bug; the final fixture deliberately separates them. Maven, sca and CLI scan targeted package tests and vet pass on Windows. No full/race suite or real-project inventory equivalence is claimed for this change.
+
 ## Local command consolidation and remote residue cleanup (2026-12-20, unreleased)
 
 - Work remains isolated in fix/build-policy-20261220, based on 169ab7e. No main merge, tag creation, tag push or release publication is authorized by this delivery; report the candidate to the user before publishing a new tag. Older sections describe their historical release boundaries, not the current source tree.
