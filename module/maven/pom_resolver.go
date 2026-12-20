@@ -35,6 +35,9 @@ func (r *PomResolver) ResolvePom(ctx context.Context, coordinate Coordinate) (*P
 		return nil, err
 	}
 	ctx = context.WithValue(ctx, javaEnvironmentKey{}, r.environment)
+	if r.fetcher.settings != nil {
+		ctx = context.WithValue(ctx, mavenProfileSettingsKey{}, &r.fetcher.settings.profiles)
+	}
 	key := cacheKey(ctx, coordinate)
 	if pom, e := r.resolvedCache.get(key); pom != nil || e != nil {
 		return pom, e

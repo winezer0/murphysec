@@ -26,6 +26,7 @@ type UserConfig struct {
 	mirrors      []repositoryMirror
 	servers      map[string]repositoryCredentials
 	repositories []gopom.Repository
+	profiles     mavenProfileSettings
 }
 
 func (u UserConfig) String() string {

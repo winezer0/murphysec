@@ -187,6 +187,8 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 		}
 	}
 
+	// Active settings properties override POM properties; CLI -D takes precedence.
+	builder.properties.PutMap(mavenProfileProperties(ctx, mavenProfileArgs(ctx)))
 	// merge ${project.parent.*}
 	if c := builder.parentCoordinate; c != nil {
 		builder.properties.PutIfAbsent("project.parent.version", c.Version)

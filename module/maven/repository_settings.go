@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/vifraa/gopom"
-	"github.com/winezer0/murphysec/v3/toolver"
 )
 
 const (
@@ -58,16 +57,18 @@ func (u *UserConfig) configureRepositories(ctx context.Context, settings *mavenS
 		server.Password = settingsValue(server.Password)
 		u.servers[server.ID] = server
 	}
-	config := toolver.Get(ctx).Maven
-	args := append(append([]string(nil), config.AdditionalPrependArgs...), config.AdditionalArgs...)
-	if len(settings.ActiveProfiles) > 0 {
-		args = append([]string{"-P" + strings.Join(settings.ActiveProfiles, ",")}, args...)
-	}
+	u.profiles.activeProfiles = append([]string(nil), settings.ActiveProfiles...)
+	ctx = context.WithValue(ctx, mavenProfileSettingsKey{}, &u.profiles)
+	args := mavenProfileArgs(ctx)
 	active := selectMavenProfiles(ctx, &gopom.Project{Profiles: settings.Profiles}, "", args)
 	properties := newProperties()
 	for _, profile := range active {
 		properties.PutMap(profile.Properties.Entries)
 		u.repositories = mergeRepositories(profile.Repositories, u.repositories)
+	}
+	u.profiles.properties = map[string]string{}
+	for key, value := range properties.m {
+		u.profiles.properties[key] = value
 	}
 	_, _, userProperties := parseMavenProfileArgs(args)
 	properties.PutMap(userProperties)

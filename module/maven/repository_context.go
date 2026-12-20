@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 
 	"github.com/vifraa/gopom"
-	"github.com/winezer0/murphysec/v3/toolver"
 )
 
 type repositoryContextKey struct{}
@@ -76,10 +75,7 @@ func declaredRepositories(ctx context.Context, pom *UnresolvedPom, props *proper
 		repositories = mergeRepositories(profile.Repositories, repositories)
 	}
 	local.PutMap(props.m)
-	config := toolver.Get(ctx).Maven
-	args := append(append([]string(nil), config.AdditionalPrependArgs...), config.AdditionalArgs...)
-	_, _, userProperties := parseMavenProfileArgs(args)
-	local.PutMap(userProperties)
+	local.PutMap(mavenProfileProperties(ctx, mavenProfileArgs(ctx)))
 	for i := range repositories {
 		repositories[i].URL = settingsValue(local.Resolve(repositories[i].URL))
 		repositories[i].ID = local.Resolve(repositories[i].ID)

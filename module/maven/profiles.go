@@ -71,15 +71,46 @@ func findPomProfiles(ctx context.Context, rootPomPath string) ([]string, error) 
 	return profiles, nil
 }
 
+type mavenProfileSettingsKey struct{}
+
+// Settings are frozen for one resolver and never written into global tool config.
+type mavenProfileSettings struct {
+	activeProfiles []string
+	properties     map[string]string
+}
+
+func mavenProfileArgs(ctx context.Context) []string {
+	config := toolver.Get(ctx).Maven
+	args := append(append([]string(nil), config.AdditionalPrependArgs...), config.AdditionalArgs...)
+	settings, _ := ctx.Value(mavenProfileSettingsKey{}).(*mavenProfileSettings)
+	if settings != nil && len(settings.activeProfiles) > 0 {
+		args = append([]string{"-P" + strings.Join(settings.activeProfiles, ",")}, args...)
+	}
+	return args
+}
+
+func mavenProfileProperties(ctx context.Context, args []string) map[string]string {
+	properties := map[string]string{}
+	if settings, ok := ctx.Value(mavenProfileSettingsKey{}).(*mavenProfileSettings); ok {
+		for key, value := range settings.properties {
+			properties[key] = value
+		}
+	}
+	_, _, userProperties := parseMavenProfileArgs(args)
+	for key, value := range userProperties {
+		properties[key] = value
+	}
+	return properties
+}
+
 func activeMavenProfiles(ctx context.Context, project *gopom.Project, pomPath string) []gopom.Profile {
-	mavenConfig := toolver.Get(ctx).Maven
-	args := append(append([]string(nil), mavenConfig.AdditionalPrependArgs...), mavenConfig.AdditionalArgs...)
-	return selectMavenProfiles(ctx, project, pomPath, args)
+	return selectMavenProfiles(ctx, project, pomPath, mavenProfileArgs(ctx))
 }
 
 func selectMavenProfiles(ctx context.Context, project *gopom.Project, pomPath string, args []string) []gopom.Profile {
 	logger := logctx.Use(ctx)
-	explicit, disabled, systemProperties := parseMavenProfileArgs(args)
+	explicit, disabled, _ := parseMavenProfileArgs(args)
+	systemProperties := mavenProfileProperties(ctx, args)
 	baseDir := filepath.Dir(pomPath)
 
 	var active, defaults []gopom.Profile
@@ -378,9 +409,7 @@ func mustUserHome() string {
 }
 
 func reportUnsupportedProfileActivation(ctx context.Context, pomPath string, profile gopom.Profile) bool {
-	config := toolver.Get(ctx).Maven
-	args := append(append([]string(nil), config.AdditionalPrependArgs...), config.AdditionalArgs...)
-	explicit, disabled, _ := parseMavenProfileArgs(args)
+	explicit, disabled, _ := parseMavenProfileArgs(mavenProfileArgs(ctx))
 	if explicit[profile.ID] || disabled[profile.ID] {
 		return false
 	}
