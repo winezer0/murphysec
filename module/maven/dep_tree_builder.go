@@ -18,7 +18,7 @@ func BuildDepTree(ctx context.Context, resolver *PomResolver, coordinate Coordin
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	mediation := &dependencyMediation{ctx: ctx, resolver: resolver, catalogs: map[pomCacheKey]versionCatalog{}}
+	mediation := &dependencyMediation{versionSelector: &versionSelector{ctx: ctx, resolver: resolver, catalogs: map[pomCacheKey]versionCatalog{}}}
 	return mediation.resolve(coordinate)
 }
 

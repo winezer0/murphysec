@@ -123,7 +123,7 @@ func TestMavenCatalogValidationAndRepositoryPolicies(t *testing.T) {
 		}))
 		resolver := NewPomResolver(ctx, nil)
 		resolver.fetcher.settings = &UserConfig{repositories: []gopom.Repository{{ID: "private", URL: server.URL, Releases: gopom.RepositoryPolicy{Enabled: fmt.Sprint(tc.releases)}, Snapshots: gopom.RepositoryPolicy{Enabled: fmt.Sprint(tc.snapshots)}}}}
-		m := dependencyMediation{ctx: ctx, resolver: resolver, catalogs: map[pomCacheKey]versionCatalog{}}
+		m := versionSelector{ctx: ctx, resolver: resolver, catalogs: map[pomCacheKey]versionCatalog{}}
 		choice := m.chooseVersion(dependencyIdentity{group: "fixture", artifact: "target", typ: "jar"}, []versionRequirement{{version: "[1,4)", ctx: ctx}})
 		server.Close()
 		if choice.version != tc.want {
@@ -142,7 +142,7 @@ func TestMavenCatalogCancellationStopsOtherRepositories(t *testing.T) {
 	defer backup.Close()
 	resolver := NewPomResolver(ctx, nil)
 	resolver.fetcher.settings = &UserConfig{repositories: []gopom.Repository{{ID: "first", URL: first.URL}, {ID: "backup", URL: backup.URL}}}
-	m := dependencyMediation{ctx: ctx, resolver: resolver, catalogs: map[pomCacheKey]versionCatalog{}}
+	m := versionSelector{ctx: ctx, resolver: resolver, catalogs: map[pomCacheKey]versionCatalog{}}
 	choice := m.chooseVersion(dependencyIdentity{group: "fixture", artifact: "target", typ: "jar"}, []versionRequirement{{version: "[1,2)", ctx: ctx}})
 	if ctx.Err() == nil || backupRequests.Load() != 0 || choice.version != "" || len(m.catalogs) != 0 {
 		t.Fatalf("canceled catalog selection leaked: %+v requests=%d cache=%d", choice, backupRequests.Load(), len(m.catalogs))
@@ -152,7 +152,7 @@ func TestMavenCatalogCancellationStopsOtherRepositories(t *testing.T) {
 func TestMavenCatalogCacheIsIsolatedByRepositoryContext(t *testing.T) {
 	ctx := context.Background()
 	resolver := NewPomResolver(ctx, nil)
-	m := dependencyMediation{ctx: ctx, resolver: resolver, catalogs: map[pomCacheKey]versionCatalog{}}
+	m := versionSelector{ctx: ctx, resolver: resolver, catalogs: map[pomCacheKey]versionCatalog{}}
 	for _, version := range []string{"1", "2"} {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(w, `<metadata><versioning><versions><version>%s</version></versions></versioning></metadata>`, version)

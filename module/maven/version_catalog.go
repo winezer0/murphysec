@@ -16,7 +16,7 @@ type versionCatalog struct {
 // availableVersions is scoped to this graph and its repository contexts. It
 // uses native remotes so mirrors, credentials, proxies and bounds stay shared
 // with POM lookup, rather than using the endpoint-audit registry defaults.
-func (m *dependencyMediation) availableVersions(identity dependencyIdentity, requirements []versionRequirement) []string {
+func (m *versionSelector) availableVersions(identity dependencyIdentity, requirements []versionRequirement) []string {
 	versions := []string{}
 	available := false
 	coordinate := Coordinate{GroupId: identity.group, ArtifactId: identity.artifact}
@@ -44,7 +44,7 @@ func (m *dependencyMediation) availableVersions(identity dependencyIdentity, req
 	return versions
 }
 
-func (m *dependencyMediation) readVersionCatalog(ctx context.Context, coordinate Coordinate) versionCatalog {
+func (m *versionSelector) readVersionCatalog(ctx context.Context, coordinate Coordinate) versionCatalog {
 	var catalog versionCatalog
 	base := path.Join(strings.ReplaceAll(coordinate.GroupId, ".", "/"), coordinate.ArtifactId)
 	for _, source := range m.resolver.fetcher.repositorySources(ctx, coordinate, true) {

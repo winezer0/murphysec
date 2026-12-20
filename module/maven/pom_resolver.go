@@ -12,6 +12,7 @@ type PomResolver struct {
 	fetcher       *fetcher
 	resolvedCache *resolvedPomCache
 	environment   *javaEnvironment
+	modelCatalogs map[pomCacheKey]versionCatalog
 }
 
 func NewPomResolver(ctx context.Context, remotes []M2Remote) *PomResolver {
@@ -20,6 +21,7 @@ func NewPomResolver(ctx context.Context, remotes []M2Remote) *PomResolver {
 		fetcher:       newFetcher(remotes...),
 		resolvedCache: newResolvedPomCache(),
 		environment:   &javaEnvironment{},
+		modelCatalogs: map[pomCacheKey]versionCatalog{},
 	}
 }
 

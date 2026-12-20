@@ -1,7 +1,6 @@
 package maven
 
 import (
-	"context"
 	"fmt"
 	"sort"
 	"strings"
@@ -18,9 +17,7 @@ const (
 )
 
 type dependencyMediation struct {
-	ctx      context.Context
-	resolver *PomResolver
-	catalogs map[pomCacheKey]versionCatalog
+	*versionSelector
 }
 
 // resolve rebuilds from the root when the selected versions change. Every pass

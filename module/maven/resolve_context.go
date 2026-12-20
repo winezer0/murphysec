@@ -88,6 +88,11 @@ func (r *resolveContext) visitExit(coordinate Coordinate) {
 }
 
 func (r *resolveContext) _resolve(ctx context.Context, coordinate Coordinate) (*Pom, error) {
+	var err error
+	coordinate, err = r.resolver.selectModelCoordinate(ctx, coordinate)
+	if err != nil {
+		return nil, err
+	}
 	if r.visitEnter(coordinate) {
 		return nil, ErrPomCircularDependent.Detailed(coordinate.String())
 	}
@@ -155,6 +160,10 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 			break
 		}
 		poms = append(poms, parent)
+		if from == builder.pom {
+			selected := parent.Coordinate()
+			builder.parentCoordinate = &selected
+		}
 		from = parent
 		ctx = withRepositories(ctx, declaredRepositories(ctx, parent, builder.properties))
 		coordinate = parent.ParentCoordinate()
@@ -214,8 +223,8 @@ func (r *resolveContext) resolveCoordinate(builder *pomBuilder) error {
 		a = pf.Parent.ArtifactID
 	}
 	v := pf.Version
-	if v == "" {
-		v = pf.Parent.Version
+	if v == "" && builder.parentCoordinate != nil {
+		v = builder.parentCoordinate.Version
 	}
 	coordinate := Coordinate{
 		GroupId:    builder.properties.Resolve(g),
@@ -289,7 +298,7 @@ func (r *resolveContext) fetchParent(ctx context.Context, c Coordinate, from *Un
 				// Guard against a pointing-at-the-wrong-file mistake: a pom
 				// whose artifactId disagrees is not the parent we asked for,
 				// and Maven falls back to the repository in that case.
-				if project.Project.ArtifactID == "" || project.Project.ArtifactID == c.ArtifactId {
+				if modelMatchesReference(project.Coordinate(), c) {
 					return project, nil
 				}
 				r.logger.Warn("relativePath points at a different pom, falling back to repository",
@@ -299,5 +308,9 @@ func (r *resolveContext) fetchParent(ctx context.Context, c Coordinate, from *Un
 			}
 		}
 	}
-	return r.resolver.fetchPom(ctx, c)
+	selected, err := r.resolver.selectModelCoordinate(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	return r.resolver.fetchPom(ctx, selected)
 }

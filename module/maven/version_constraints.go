@@ -39,6 +39,14 @@ func (c versionChoice) source() string {
 
 type versionRequirements map[dependencyIdentity][]versionRequirement
 
+// versionSelector owns native version selection for graph and model references.
+// Catalogs are local to the supplied resolution scope and repository context.
+type versionSelector struct {
+	ctx      context.Context
+	resolver *PomResolver
+	catalogs map[pomCacheKey]versionCatalog
+}
+
 func hardVersionRequirement(version string) bool {
 	version = strings.TrimSpace(version)
 	return strings.HasPrefix(version, "[") || strings.HasPrefix(version, "(")
@@ -46,7 +54,7 @@ func hardVersionRequirement(version string) bool {
 
 // chooseVersion intersects hard requirements; ordinary versions remain nearest
 // definition preferences. Literal endpoints are never a catalog substitute.
-func (m *dependencyMediation) chooseVersion(identity dependencyIdentity, requirements []versionRequirement) versionChoice {
+func (m *versionSelector) chooseVersion(identity dependencyIdentity, requirements []versionRequirement) versionChoice {
 	var constraints []*semver.Constraint
 	var exact string
 	for _, requirement := range requirements {

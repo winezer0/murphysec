@@ -1,3 +1,8 @@
+## Model/settings remediation batch 2: resolve model ranges (2026-12-20, unreleased)
+
+- Extracted the existing private native versionSelector from graph orchestration; graph requirements and parent/BOM references use one constraint/catalog implementation, not duplicated endpoint or Maven-process logic. Model catalogs stay resolver-local and repository-context keyed. Model coordinates are concretized before imported-BOM cycle detection/fetch; relative parents must match group/artifact and exact version or range before use. Selected parent versions populate project.parent.version instead of leaving the declaration range as a property.
+- All ten parent/BOM SDK cases pass, including ranges, hard pins, fixed controls and failure preservation. The complete Maven package tests pass. Additional fixed tests cover selected-parent property interpolation, local-first valid ranges, wrong-group/out-of-range/fixed-mismatch relative parents and circular range BOMs retaining valid management with diagnostics. Existing mirror/auth/policy/cancellation catalog tests exercise the reused selector. No subprocess, public package or platform dependency was introduced. Settings remediation remains a separate batch.
+
 ## Model/settings remediation batch 1: retain unresolved facts (2026-12-20, unreleased)
 
 - User authorized all three recommended batches. Missing dependency versions now remain qualified, unresolved leaf facts with mvn_version_resolution instead of disappearing before model conversion. Complete still identifies concrete coordinates; the private model-reference predicate additionally accepts declared ranges so failed parent inheritance becomes a visible diagnostic rather than a silently absent parent. No endpoint-derived version or descendants are invented.
