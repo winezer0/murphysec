@@ -39,6 +39,41 @@ type mavenSettings struct {
 	ActiveProfiles  []string                `xml:"activeProfiles>activeProfile"`
 }
 
+// Maven settings entries are overridden as whole objects by ID. Do not retain
+// a global password when a user server with the same ID omits its password.
+func mergeSettingsEntries[T any](user, global []T, id func(T) string) []T {
+	entries := append([]T(nil), user...)
+	seen := map[string]bool{}
+	for _, entry := range user {
+		seen[id(entry)] = true
+	}
+	for _, entry := range global {
+		if key := id(entry); !seen[key] {
+			entries = append(entries, entry)
+			seen[key] = true
+		}
+	}
+	return entries
+}
+
+func mergeMavenSettings(user, global *mavenSettings) *mavenSettings {
+	if user == nil {
+		return global
+	}
+	if global == nil {
+		return user
+	}
+	merged := *user
+	if merged.LocalRepository == "" {
+		merged.LocalRepository = global.LocalRepository
+	}
+	merged.Mirrors = mergeSettingsEntries(user.Mirrors, global.Mirrors, func(v repositoryMirror) string { return v.ID })
+	merged.Servers = mergeSettingsEntries(user.Servers, global.Servers, func(v repositoryCredentials) string { return v.ID })
+	merged.Profiles = mergeSettingsEntries(user.Profiles, global.Profiles, func(v gopom.Profile) string { return v.ID })
+	merged.ActiveProfiles = mergeSettingsEntries(user.ActiveProfiles, global.ActiveProfiles, func(v string) string { return v })
+	return &merged
+}
+
 func settingsValue(value string) string {
 	value = strings.ReplaceAll(value, "${user.home}", mustUserHome())
 	return os.Expand(value, func(key string) string {

@@ -17,6 +17,7 @@ func isolatedMavenHome(t *testing.T) string {
 	t.Setenv("HOME", directory)
 	t.Setenv("USERPROFILE", directory)
 	t.Setenv("M2_HOME", filepath.Join(directory, ".m2"))
+	t.Setenv("MAVEN_HOME", "")
 	t.Setenv("PATH", directory)
 	workingDirectory := filepath.Join(directory, "work")
 	if err := os.Mkdir(workingDirectory, 0700); err != nil {
@@ -50,7 +51,11 @@ func TestGetMvnConfigLocalRepository(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			ctx := toolver.WithConfig(context.Background(), &toolver.Config{Maven: toolver.Maven{MavenSettingPath: settings}})
+			config := &toolver.Config{}
+			if content != "" {
+				config.Maven.MavenSettingPath = settings
+			}
+			ctx := toolver.WithConfig(context.Background(), config)
 			got, err := GetMvnConfig(ctx)
 			if err != nil {
 				t.Fatal(err)
