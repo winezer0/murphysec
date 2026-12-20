@@ -38,6 +38,14 @@ func (d *PluginGraphOutput) ReadFromFile(path string) error {
 }
 
 func (d PluginGraphOutput) Tree() (*Dependency, error) {
+	if len(d.Artifacts) == 0 {
+		return nil, ErrBadDepsGraph.Detailed("empty Maven dependency graph")
+	}
+	for _, edge := range d.Dependencies {
+		if edge.NumericFrom < 0 || edge.NumericTo < 0 || edge.NumericFrom >= len(d.Artifacts) || edge.NumericTo >= len(d.Artifacts) {
+			return nil, ErrBadDepsGraph.Detailed("Maven dependency graph index out of bounds")
+		}
+	}
 	for _, artifact := range d.Artifacts {
 		if len(artifact.Types) > 1 || len(artifact.Classifiers) > 1 {
 			return nil, ErrBadDepsGraph.Detailed("merged Maven artifact identities cannot be reconstructed")
@@ -71,6 +79,7 @@ func (d PluginGraphOutput) _tree(id int, visitedId []bool, edges map[int][]int) 
 			Version:    d.Artifacts[id].Version,
 		},
 		Children: nil,
+		Optional: d.Artifacts[id].Optional,
 	}
 	if len(d.Artifacts[id].Types) == 1 {
 		r.Type = d.Artifacts[id].Types[0]

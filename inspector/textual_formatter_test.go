@@ -163,6 +163,32 @@ func TestSPDXPreservesMavenVariants(t *testing.T) {
 	}
 }
 
+func TestSPDXPreservesPackagingAssessmentWithoutCoverageWarning(t *testing.T) {
+	assessment := &model.MavenPackaging{Basis: model.PackagingBasisPOM, Packaging: "jar", Plans: []model.MavenPackagingPlan{{Plugin: "fixture:custom", State: model.PackagingUnknown}}}
+	data := BuildSpdx(&model.ScanTask{Modules: []model.Module{{ModuleName: "fixture:root", ModuleVersion: "1", PackageManager: "maven", MavenPackaging: assessment}}})
+	var document struct {
+		Annotations []struct {
+			Comment string `json:"comment"`
+		} `json:"annotations"`
+	}
+	if err := json.Unmarshal(data, &document); err != nil {
+		t.Fatal(err)
+	}
+	if len(document.Annotations) != 1 || !strings.HasPrefix(document.Annotations[0].Comment, model.MavenPackagingAnnotation) || strings.Contains(document.Annotations[0].Comment, "scan degraded") {
+		t.Fatalf("packaging evidence conflated with dependency coverage: %s", data)
+	}
+	var evidence struct {
+		Module     string               `json:"module"`
+		Assessment model.MavenPackaging `json:"assessment"`
+	}
+	if err := json.Unmarshal([]byte(strings.TrimPrefix(document.Annotations[0].Comment, model.MavenPackagingAnnotation)), &evidence); err != nil {
+		t.Fatal(err)
+	}
+	if evidence.Module != "fixture:root" || evidence.Assessment.Plans[0].State != model.PackagingUnknown {
+		t.Fatalf("packaging evidence lost: %+v", evidence)
+	}
+}
+
 func TestComponentName(t *testing.T) {
 	cases := []struct {
 		component model.Component

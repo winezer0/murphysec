@@ -1,9 +1,11 @@
 package maven
 
 import (
+	"context"
 	"encoding/json"
 	"github.com/winezer0/murphysec/v3/utils/must"
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -23,6 +25,20 @@ func TestPluginGraphPreservesArtifactIdentity(t *testing.T) {
 	graph.Artifacts[1].Classifiers = []string{"linux-x86_64", "osx-aarch_64"}
 	if _, err := graph.Tree(); err == nil {
 		t.Fatal("ambiguous merged identity must return an error for static fallback")
+	}
+}
+
+func TestPluginGraphAmbiguityReachesFallbackBoundary(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "target"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	data := []byte(`{"artifacts":[{"groupId":"fixture","artifactId":"root","version":"1","types":["jar"],"classifiers":["first","second"]}]}`)
+	if err := os.WriteFile(filepath.Join(root, "target", "dependency-graph.json"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if result, err := collectPluginResultFile(context.Background(), root); err == nil || result != nil {
+		t.Fatalf("ambiguous graph silently accepted: %v, %v", result, err)
 	}
 }
 

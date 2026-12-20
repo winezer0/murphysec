@@ -60,26 +60,30 @@ func collectPluginResultFile(ctx context.Context, projectDir string) (*DepsMap, 
 		return nil
 	}); e != nil {
 		logger.Warn("Error during graph collection.", zap.Error(e))
+		return nil, e
 	}
 	var rs = newDepsMap()
+	if len(graphPaths) == 0 {
+		return nil, ErrBadDepsGraph.Detailed("no Maven dependency graph files")
+	}
 	for _, graphPath := range graphPaths {
 		logger := logger.With(zap.String("graph", graphPath))
 		logger.Debug("Processing graph")
 		var g PluginGraphOutput
 		if e := g.ReadFromFile(graphPath); e != nil {
 			logger.Error("Error during read graph file", zap.Error(e))
-			continue
+			return nil, e
 		}
 		tree, e := g.Tree()
 		if e != nil {
 			logger.Error("Build deps tree failed", zap.Error(e))
-			continue
+			return nil, e
 		}
 		relPath, e := filepath.Rel(projectDir, filepath.Dir(filepath.Dir(graphPath)))
 		if e != nil {
 			logger.Warn("Calculate relative path failed", zap.Error(e))
 		}
-		rs.put(tree.Coordinate, tree.Children, filepath.Join(relPath, "pom.xml"))
+		rs.put(tree.Coordinate, tree.Children, filepath.Join(relPath, "pom.xml"), nil)
 	}
 	return rs, nil
 }

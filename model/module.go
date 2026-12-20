@@ -3,6 +3,7 @@ package model
 import "github.com/winezer0/murphysec/v3/utils"
 
 type Module struct {
+	MavenPackaging *MavenPackaging  `json:"maven_packaging,omitempty"`
 	ModuleName     string           `json:"module_name"`
 	ModuleVersion  string           `json:"module_version"`
 	ModulePath     string           `json:"module_path"`

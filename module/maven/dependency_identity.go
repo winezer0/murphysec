@@ -15,5 +15,18 @@ func identityOf(dep gopom.Dependency) dependencyIdentity {
 	if typ == "" {
 		typ = defaultDependencyType
 	}
-	return dependencyIdentity{dep.GroupID, dep.ArtifactID, typ, dep.Classifier}
+	classifier := dep.Classifier
+	if classifier == "" {
+		switch typ {
+		case "test-jar":
+			classifier = "tests"
+		case "java-source":
+			classifier = "sources"
+		case "javadoc":
+			classifier = "javadoc"
+		case "ejb-client":
+			classifier = "client"
+		}
+	}
+	return dependencyIdentity{dep.GroupID, dep.ArtifactID, typ, classifier}
 }

@@ -33,7 +33,7 @@ func ReadLocalProject(ctx context.Context, dir string) ([]*UnresolvedPom, error)
 		visitedPath[current] = true
 
 		pomPath := filepath.Join(current, "pom.xml")
-		pom, e := readPomFile(ctx, pomPath)
+		unresolved, e := readUnresolvedPomFile(ctx, pomPath)
 		if e != nil {
 			logger.Warn("Read pom failed", zap.String("path", current), zap.Error(e))
 			scanerr.Add(ctx, scanerr.Param{
@@ -42,6 +42,7 @@ func ReadLocalProject(ctx context.Context, dir string) ([]*UnresolvedPom, error)
 			})
 			continue
 		}
+		pom := unresolved.Project
 
 		if pom.Properties.Entries != nil {
 			if v := pom.Properties.Entries["revision"]; v != "" && !strings.Contains(v, "${") {
@@ -70,7 +71,7 @@ func ReadLocalProject(ctx context.Context, dir string) ([]*UnresolvedPom, error)
 			}
 		}
 
-		projectPomList = append(projectPomList, &UnresolvedPom{pom, pomPath})
+		projectPomList = append(projectPomList, unresolved)
 	}
 
 	return projectPomList, nil

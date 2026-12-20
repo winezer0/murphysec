@@ -19,6 +19,7 @@ type pomBuilder struct {
 	deps             *pomDependencySet
 	depms            *pomDependencySet
 	pom              *UnresolvedPom
+	packaging        *packagingBuilder
 }
 
 func newPomBuilder() *pomBuilder {
@@ -26,6 +27,7 @@ func newPomBuilder() *pomBuilder {
 		properties: newProperties(),
 		deps:       newPomDependencySet(),
 		depms:      newPomDependencySet(),
+		packaging:  newPackagingBuilder(),
 	}
 }
 
@@ -57,6 +59,7 @@ func (p *pomBuilder) build() *Pom {
 		depmSet:    p.depms,
 		Coordinate: p.coordinate,
 		properties: p.properties,
+		packaging:  p.packaging,
 	}
 }
 
@@ -89,6 +92,7 @@ func (r *resolveContext) _resolve(ctx context.Context, coordinate Coordinate) (*
 	}
 	defer r.visitExit(coordinate)
 	builder := newPomBuilder()
+	builder.packaging.setUserProperties(ctx)
 	rawPom, e := r.resolver.fetchPom(ctx, coordinate)
 	if e != nil {
 		return nil, e
@@ -139,6 +143,7 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 		parent, e := r.fetchParent(ctx, *coordinate, from)
 		if e != nil {
 			logger.Warn("Fetch parent failed", zap.Any("coordinate", *coordinate), zap.Error(e))
+			builder.packaging.uncertain = true
 			break
 		}
 		poms = append(poms, parent)
@@ -153,8 +158,12 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 		// merge property
 		builder.properties.PutMap(project.Properties.Entries)
 		profiles := activeMavenProfiles(ctx, project, pom.Path)
+		builder.packaging.merge(pom, profiles, pom == builder.pom)
 		for _, profile := range project.Profiles {
-			reportUnsupportedProfileActivation(ctx, pom.Path, profile)
+			unknown := reportUnsupportedProfileActivation(ctx, pom.Path, profile)
+			if unknown && profileHasPackaging(pom, profile.ID) {
+				builder.packaging.uncertain = true
+			}
 		}
 		for _, profile := range profiles {
 			builder.properties.PutMap(profile.Properties.Entries)
@@ -263,17 +272,17 @@ func (r *resolveContext) fetchParent(ctx context.Context, c Coordinate, from *Un
 			if fi.IsDir() {
 				candidate = filepath.Join(candidate, "pom.xml")
 			}
-			if project, e := readPomFile(ctx, candidate); e == nil {
+			if project, e := readUnresolvedPomFile(ctx, candidate); e == nil {
 				// Guard against a pointing-at-the-wrong-file mistake: a pom
 				// whose artifactId disagrees is not the parent we asked for,
 				// and Maven falls back to the repository in that case.
-				if project.ArtifactID == "" || project.ArtifactID == c.ArtifactId {
-					return &UnresolvedPom{Project: project, Path: candidate}, nil
+				if project.Project.ArtifactID == "" || project.Project.ArtifactID == c.ArtifactId {
+					return project, nil
 				}
 				r.logger.Warn("relativePath points at a different pom, falling back to repository",
 					zap.String("path", candidate),
 					zap.String("want", c.ArtifactId),
-					zap.String("got", project.ArtifactID))
+					zap.String("got", project.Project.ArtifactID))
 			}
 		}
 	}

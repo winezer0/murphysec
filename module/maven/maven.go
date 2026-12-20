@@ -15,10 +15,12 @@ import (
 
 type Dependency struct {
 	Coordinate
-	Children   []Dependency `json:"children,omitempty"`
-	Scope      string       `json:"scope"`
-	Type       string       `json:"type,omitempty"`
-	Classifier string       `json:"classifier,omitempty"`
+	Children      []Dependency `json:"children,omitempty"`
+	Scope         string       `json:"scope"`
+	Type          string       `json:"type,omitempty"`
+	Classifier    string       `json:"classifier,omitempty"`
+	DeclaredScope string       `json:"declared_scope,omitempty"`
+	Optional      bool         `json:"optional,omitempty"`
 }
 
 func (d Dependency) IsZero() bool {
@@ -89,6 +91,9 @@ func ScanMavenProject(ctx context.Context, task *model.InspectionTask) ([]model.
 	if deps == nil {
 		return nil, ErrInspection
 	}
+	if !useBackupResolver {
+		attachPackagingFacts(ctx, dir, deps)
+	}
 
 	var strategy = model.ScanStrategyNormal
 	if useBackupResolver {
@@ -103,6 +108,7 @@ func ScanMavenProject(ctx context.Context, task *model.InspectionTask) ([]model.
 			preserveDeclarations(dependencies)
 		}
 		task.AddModule(model.Module{
+			MavenPackaging: entry.pom.assessPackaging(dependencies),
 			PackageManager: "maven",
 			ModuleName:     entry.coordinate.Name(),
 			ModuleVersion:  entry.coordinate.Version,
@@ -141,6 +147,8 @@ func _convDep(dep Dependency) *model.DependencyItem {
 		},
 		IsOnline:           model.IsOnlineTrue(),
 		MavenScope:         dep.Scope,
+		MavenDeclaredScope: dep.DeclaredScope,
+		MavenOptional:      dep.Optional,
 		DevOnly:            dep.Scope == scopeTest,
 		DependencyRelation: model.DependencyRelationTransitive,
 	}

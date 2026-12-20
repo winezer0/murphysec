@@ -1,7 +1,6 @@
 package maven
 
 import (
-	"bytes"
 	"context"
 	"encoding/xml"
 	"fmt"
@@ -13,8 +12,9 @@ import (
 )
 
 type UnresolvedPom struct {
-	Project *gopom.Project
-	Path    string
+	Project   *gopom.Project
+	Path      string
+	packaging *packagingProject
 }
 
 func (u UnresolvedPom) Coordinate() Coordinate {
@@ -53,6 +53,7 @@ type Pom struct {
 	depmSet *pomDependencySet
 	Coordinate
 	properties *properties
+	packaging  *packagingBuilder
 }
 
 // ListDependencies 返回全部已解析属性的依赖
@@ -97,6 +98,14 @@ func (p Pom) ParentCoordinate() *Coordinate {
 }
 
 func readPomFile(ctx context.Context, path string) (*gopom.Project, error) {
+	pom, err := readUnresolvedPomFile(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	return pom.Project, nil
+}
+
+func readUnresolvedPomFile(ctx context.Context, path string) (*UnresolvedPom, error) {
 	logger := logctx.Use(ctx)
 	logger.Sugar().Debugf("Read pom: %s", path)
 	data, e := os.ReadFile(path)
@@ -104,16 +113,26 @@ func readPomFile(ctx context.Context, path string) (*gopom.Project, error) {
 		return nil, e
 	}
 	logger.Sugar().Debugf("Parse pom: %s", path)
-	project, e := parsePom(bytes.NewReader(data))
+	project, e := parseUnresolvedPom(data)
 	if e != nil {
 		return nil, e
 	}
+	project.Path = path
 	return project, nil
 }
 
 func parsePom(reader io.Reader) (*gopom.Project, error) {
 	decoder := xml.NewDecoder(reader)
-	decoder.CharsetReader = func(charset string, input io.Reader) (io.Reader, error) {
+	decoder.CharsetReader = pomCharsetReader(reader)
+	var project gopom.Project
+	if e := decoder.Decode(&project); e != nil {
+		return nil, ErrParsePomFailed.Wrap(e)
+	}
+	return &project, nil
+}
+
+func pomCharsetReader(reader io.Reader) func(string, io.Reader) (io.Reader, error) {
+	return func(charset string, input io.Reader) (io.Reader, error) {
 		enc, err := ianaindex.IANA.Encoding(charset)
 		if err != nil {
 			return nil, fmt.Errorf("charset %s: %s", charset, err.Error())
@@ -125,9 +144,4 @@ func parsePom(reader io.Reader) (*gopom.Project, error) {
 		}
 		return enc.NewDecoder().Reader(reader), nil
 	}
-	var project gopom.Project
-	if e := decoder.Decode(&project); e != nil {
-		return nil, ErrParsePomFailed.Wrap(e)
-	}
-	return &project, nil
 }

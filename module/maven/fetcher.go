@@ -87,7 +87,7 @@ func (f *fetcher) _fetchPom(ctx context.Context, coordinate Coordinate) (*Unreso
 			lastErr = fmt.Errorf("fetch %s: %w", target, e)
 			continue
 		}
-		pom, e := parsePom(bytes.NewReader(data))
+		pom, e := parseUnresolvedPom(data)
 		if e != nil {
 			lastErr = fmt.Errorf("parse pom %s: %w", coordinate, e)
 			continue
@@ -95,7 +95,7 @@ func (f *fetcher) _fetchPom(ctx context.Context, coordinate Coordinate) (*Unreso
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		return &UnresolvedPom{Project: pom}, nil
+		return pom, nil
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err

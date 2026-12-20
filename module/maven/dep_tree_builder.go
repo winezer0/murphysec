@@ -39,11 +39,13 @@ func (d *depAnalyzer) analyze(coordinate Coordinate) *Dependency {
 	var logger = d.logger
 	type item struct {
 		Coordinate
-		Children  []*item
-		Exclusion *exclusionMap
-		Parent    *item
-		Scope     string
-		Identity  dependencyIdentity
+		Children      []*item
+		Exclusion     *exclusionMap
+		Parent        *item
+		Scope         string
+		Identity      dependencyIdentity
+		DeclaredScope string
+		Optional      bool
 	}
 
 	var _convToTree func(it *item) *Dependency
@@ -52,11 +54,13 @@ func (d *depAnalyzer) analyze(coordinate Coordinate) *Dependency {
 			return nil
 		}
 		d := &Dependency{
-			Coordinate: it.Coordinate,
-			Children:   []Dependency{},
-			Scope:      it.Scope,
-			Type:       it.Identity.typ,
-			Classifier: it.Identity.classifier,
+			Coordinate:    it.Coordinate,
+			Children:      []Dependency{},
+			Scope:         it.Scope,
+			Type:          it.Identity.typ,
+			Classifier:    it.Identity.classifier,
+			DeclaredScope: it.DeclaredScope,
+			Optional:      it.Optional,
 		}
 		if d.Coordinate.IsBad() && !strings.ContainsAny(d.Coordinate.Version, "[(") {
 			d.Coordinate.Version = ""
@@ -121,6 +125,7 @@ outer:
 		}
 		for _, dep := range pom.ListDependencies() {
 			identity := identityOf(dep)
+			declaredScope := dep.Scope
 			// Only the scanned project's effective management controls its
 			// transitive graph. Library management is already applied by its POM
 			// resolver and must not leak into unrelated descendant libraries.
@@ -146,11 +151,13 @@ outer:
 				continue
 			}
 			child := &item{
-				Coordinate: depCoordinate,
-				Exclusion:  newExclusionMap(cur.Exclusion, dep.Exclusions),
-				Parent:     cur,
-				Scope:      scope,
-				Identity:   identity,
+				Coordinate:    depCoordinate,
+				Exclusion:     newExclusionMap(cur.Exclusion, dep.Exclusions),
+				Parent:        cur,
+				Scope:         scope,
+				Identity:      identity,
+				DeclaredScope: declaredScope,
+				Optional:      dep.Optional == optionalTrue,
 			}
 			cur.Children = append(cur.Children, child)
 			// System artifacts are local files, not repository POM graphs.

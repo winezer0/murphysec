@@ -29,13 +29,15 @@ type depsElement struct {
 	coordinate   Coordinate
 	children     []Dependency
 	relativePath string
+	pom          *Pom
 }
 
-func (d *DepsMap) put(coordinate Coordinate, children []Dependency, path string) {
+func (d *DepsMap) put(coordinate Coordinate, children []Dependency, path string, pom *Pom) {
 	d.m[coordinate] = depsElement{
 		coordinate:   coordinate,
 		children:     children,
 		relativePath: path,
+		pom:          pom,
 	}
 }
 

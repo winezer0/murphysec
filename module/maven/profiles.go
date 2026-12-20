@@ -369,7 +369,7 @@ func mustUserHome() string {
 	return home
 }
 
-func reportUnsupportedProfileActivation(ctx context.Context, pomPath string, profile gopom.Profile) {
+func reportUnsupportedProfileActivation(ctx context.Context, pomPath string, profile gopom.Profile) bool {
 	var reasons []string
 	a := profile.Activation
 	if a.OS.Version != "" {
@@ -385,10 +385,11 @@ func reportUnsupportedProfileActivation(ctx context.Context, pomPath string, pro
 		}
 	}
 	if len(reasons) == 0 {
-		return
+		return false
 	}
 	scanerr.Add(ctx, scanerr.Param{
 		Kind:    scanerr.KindMavenProfileActivationUnknown,
 		Content: fmt.Sprintf("profile %q in %s has unresolved activation condition(s): %s", profile.ID, pomPath, strings.Join(reasons, ", ")),
 	})
+	return true
 }
