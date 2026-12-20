@@ -2,6 +2,7 @@ package maven
 
 import (
 	"context"
+	"fmt"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"go.uber.org/zap"
@@ -30,16 +31,33 @@ func BackupResolve(ctx context.Context, projectDir string) (*DepsMap, error) {
 		resolver.addPom(pom)
 	}
 	for _, pom := range poms {
-		coordinate := pom.Coordinate()
 		logger.Sugar().Infof("Build dependency tree: %s", pom.Coordinate())
-		tree := BuildDepTree(ctx, resolver, coordinate)
+		tree := buildProjectDepTree(ctx, resolver, pom)
 		relPath, e := filepath.Rel(projectDir, pom.Path)
 		if e != nil {
 			logger.Warn("Calculate relative-path failed", zap.Error(e), zap.Any("path", pom.Path))
 		}
-		rs.put(coordinate, tree.Children, relPath)
+		rs.put(tree.Coordinate, tree.Children, relPath)
 	}
 	return rs, nil
+}
+
+const invalidProjectVersion = "Maven project version is not a constant: %s; dependency facts are retained without a resolved project version"
+
+func buildProjectDepTree(ctx context.Context, resolver *PomResolver, source *UnresolvedPom) *Dependency {
+	ctx = resolver.resolutionContext(ctx)
+	resolution := newResolveContext(ctx)
+	resolution.resolver = resolver
+	project := resolution.resolveRawModel(ctx, source)
+	if project.Version == "" || project.Coordinate.IsBad() {
+		scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindMavenModelUnsupported, Content: fmt.Sprintf(invalidProjectVersion, source.Coordinate())})
+		project.Version = ""
+	}
+	mediation := &dependencyMediation{
+		versionSelector: &versionSelector{ctx: ctx, resolver: resolver, catalogs: map[pomCacheKey]versionCatalog{}},
+		project:         project,
+	}
+	return mediation.resolve(project.Coordinate)
 }
 
 func prepareResolver(ctx context.Context, projectDir string) (*PomResolver, error) {

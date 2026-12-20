@@ -18,6 +18,7 @@ const (
 
 type dependencyMediation struct {
 	*versionSelector
+	project *Pom
 }
 
 // resolve rebuilds from the root when the selected versions change. Every pass

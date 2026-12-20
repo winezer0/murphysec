@@ -8,6 +8,38 @@ import (
 	"github.com/winezer0/murphysec/v3/scanerr"
 )
 
+func TestSourceProjectVersionDoesNotDiscardDependencyFacts(t *testing.T) {
+	for _, test := range []struct {
+		name, parent, version string
+		warning               bool
+	}{
+		{"range inheritance", "[1,3)", "", true},
+		{"fixed inheritance", "2", "2", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := scanerr.WithCtx(context.Background())
+			resolver := mediationResolver(t, ctx, "", fixturePom("parent", "2", `<dependencyManagement><dependencies>`+fixtureDependency("target", "2", "")+`</dependencies></dependencyManagement>`), fixturePom("target", "2", `<dependencies>`+fixtureDependency("leaf", "1", "")+`</dependencies>`), fixturePom("leaf", "1", ""))
+			source, err := parseUnresolvedPom([]byte(`<project><parent><groupId>fixture</groupId><artifactId>parent</artifactId><version>` + test.parent + `</version></parent><artifactId>root</artifactId><dependencies>` + fixtureDependency("target", "", "") + `</dependencies></project>`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			resolver.addPom(source)
+			tree := buildProjectDepTree(ctx, resolver, source)
+			if tree.Version != test.version || len(tree.Children) != 1 || tree.Children[0].Version != "2" || len(tree.Children[0].Children) != 1 || tree.Children[0].Children[0].ArtifactId != "leaf" {
+				t.Fatalf("project or dependency facts incorrect: %+v", tree)
+			}
+			warnings := scanerr.GetAll(ctx)
+			if test.warning {
+				if len(warnings) != 1 || warnings[0].Kind != scanerr.KindMavenModelUnsupported {
+					t.Fatalf("missing model diagnostic: %+v", warnings)
+				}
+			} else if len(warnings) != 0 {
+				t.Fatalf("unexpected warnings: %+v", warnings)
+			}
+		})
+	}
+}
+
 func TestMavenModelRangeUpdatesParentProperties(t *testing.T) {
 	ctx := scanerr.WithCtx(context.Background())
 	root := `<parent><groupId>fixture</groupId><artifactId>parent</artifactId><version>[1,3)</version></parent><dependencies>` + fixtureDependency("target", "${project.parent.version}", "") + `</dependencies>`

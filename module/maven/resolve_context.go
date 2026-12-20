@@ -97,11 +97,17 @@ func (r *resolveContext) _resolve(ctx context.Context, coordinate Coordinate) (*
 		return nil, ErrPomCircularDependent.Detailed(coordinate.String())
 	}
 	defer r.visitExit(coordinate)
-	builder := newPomBuilder()
 	rawPom, e := r.resolver.fetchPom(ctx, coordinate)
 	if e != nil {
 		return nil, e
 	}
+	return r.resolveRawModel(ctx, rawPom), nil
+}
+
+// resolveRawModel evaluates a source model without treating its identity as a
+// repository reference. Invalid project versions do not prevent dependency audit.
+func (r *resolveContext) resolveRawModel(ctx context.Context, rawPom *UnresolvedPom) *Pom {
+	builder := newPomBuilder()
 	builder.pom = rawPom
 	builder.parentCoordinate = rawPom.ParentCoordinate()
 	r.resolveInheritance(ctx, builder)
@@ -114,7 +120,7 @@ func (r *resolveContext) _resolve(ctx context.Context, coordinate Coordinate) (*
 	r.resolveDependencyManagementImport(ctx, builder)
 	// merge dependencyManagement into dependencies
 	builder.deps.mergeAll(builder.depms.listAll(), false, true)
-	return builder.build(), nil
+	return builder.build()
 }
 
 func (r *resolveContext) resolveDependencyManagementImport(ctx context.Context, builder *pomBuilder) {
@@ -225,6 +231,11 @@ func (r *resolveContext) resolveCoordinate(builder *pomBuilder) error {
 	v := pf.Version
 	if v == "" && builder.parentCoordinate != nil {
 		v = builder.parentCoordinate.Version
+	}
+	// A range parent may supply management, but its selected version cannot
+	// manufacture a valid version for a project that inherits the range.
+	if hardVersionRequirement(builder.properties.Resolve(builder.pom.Coordinate().Version)) {
+		v = ""
 	}
 	coordinate := Coordinate{
 		GroupId:    builder.properties.Resolve(g),

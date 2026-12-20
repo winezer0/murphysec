@@ -33,7 +33,6 @@ type depAnalyzer struct {
 }
 
 func (d *depAnalyzer) analyze(coordinate Coordinate) *Dependency {
-	var logger = d.logger
 	type item struct {
 		Coordinate
 		Children        []*item
@@ -111,18 +110,11 @@ outer:
 			visited[key] = struct{}{}
 		}
 
-		if cur.Version == "" || hardVersionRequirement(cur.Version) {
-			continue
-		}
-		pom, e := d.resolver.ResolvePom(cur.ctx, cur.Coordinate)
-		if e != nil {
-			logger.Warn("Resolve dependency failed", zap.Error(e), zap.Any("coordinate", cur.Coordinate))
-			if d.Context.Err() == nil {
-				scanerr.Add(d.Context, scanerr.Param{Kind: scanerr.KindInspectorFailed, Content: fmt.Sprintf(missingPomMetadata, cur.Coordinate)})
-			}
-			continue
-		}
 		isRoot := cur == r
+		pom := d.resolveNodeModel(cur.ctx, cur.Coordinate, isRoot)
+		if pom == nil {
+			continue
+		}
 		if isRoot {
 			rootManagement = projectManagement(pom)
 		}
@@ -171,6 +163,24 @@ outer:
 		}
 	}
 	return _convToTree(r)
+}
+
+func (d *depAnalyzer) resolveNodeModel(ctx context.Context, coordinate Coordinate, isRoot bool) *Pom {
+	if isRoot && d.mediation.project != nil {
+		return d.mediation.project
+	}
+	if coordinate.Version == "" || hardVersionRequirement(coordinate.Version) {
+		return nil
+	}
+	pom, err := d.resolver.ResolvePom(ctx, coordinate)
+	if err == nil {
+		return pom
+	}
+	d.logger.Warn("Resolve dependency failed", zap.Error(err), zap.Any("coordinate", coordinate))
+	if d.Context.Err() == nil {
+		scanerr.Add(d.Context, scanerr.Param{Kind: scanerr.KindInspectorFailed, Content: fmt.Sprintf(missingPomMetadata, coordinate)})
+	}
+	return nil
 }
 
 func (d *depAnalyzer) selectDependency(identity dependencyIdentity, requirement versionRequirement) versionChoice {

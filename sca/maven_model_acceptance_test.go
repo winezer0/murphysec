@@ -104,6 +104,28 @@ func TestSDKMavenModelSettingsContract(t *testing.T) {
 	}
 }
 
+func TestSDKMavenInvalidInheritedRootPreservesFacts(t *testing.T) {
+	base := t.TempDir()
+	c := prepareModelProbe(t, base, "invalid-inherited-root")
+	body := `<parent><groupId>fixture</groupId><artifactId>parent</artifactId><version>[1,3)</version><relativePath/></parent><dependencies>` + modelProbeDependency("target", "") + `</dependencies>`
+	modelProbeWrite(t, filepath.Join(c.Project, "pom.xml"), modelProbeProject("root", "", body))
+	config := &toolver.Config{Maven: toolver.Maven{MavenSettingPath: c.UserSettings, MavenCommand: c.MavenCommand}}
+	result, err := sca.Scan(toolver.WithConfig(context.Background(), config), sca.Options{Path: c.Project, Build: model.BuildOff, SkipSkillScan: true})
+	if err != nil || result == nil || len(result.Modules) != 1 {
+		t.Fatalf("partial source model unavailable: result=%+v err=%v", result, err)
+	}
+	module := result.Modules[0]
+	if module.ModuleVersion != "" || len(module.Dependencies) != 1 || module.Dependencies[0].CompVersion != "2" || len(module.Dependencies[0].Dependencies) != 1 {
+		t.Fatalf("invented root version or lost dependency facts: %+v", module)
+	}
+	for _, warning := range result.Warnings {
+		if warning.Kind == scanerr.KindMavenModelUnsupported {
+			return
+		}
+	}
+	t.Fatalf("missing invalid-model diagnostic: %+v", result.Warnings)
+}
+
 func TestSDKMavenExplicitSemanticsOverridesWrapper(t *testing.T) {
 	base := t.TempDir()
 	c := prepareModelProbe(t, base, "explicit-semantics")
