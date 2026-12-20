@@ -28,7 +28,7 @@ func SbomScan() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&out, "out", "", "output file path, use \"-\" to output to stdout (default spdx.json)")
-	cmd.Flags().BoolVar(&noBuild, "no-build", false, "skip project building")
+	cmd.Flags().Var(&buildMode, "build", "external tools: off, auto (default), or on; independent of metadata networking")
 	cmd.Flags().BoolVar(&excludeDevDeps, "exclude-dev", false, "omit dev/test/provided dependencies from the SBOM")
 	cmd.Flags().BoolVar(&directOnlyDeps, "direct-only", false, "omit transitive dependencies from the SBOM")
 	return cmd

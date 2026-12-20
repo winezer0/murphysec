@@ -41,6 +41,7 @@ func GetAll(ctx context.Context) []Param {
 const KindMavenNotFound = "mvn_not_found"
 const KindMavenFailed = "mvn_failed"
 const KindBuildDisabled = "build_disabled"
+const KindBuildRequirementUnmet = "build_requirement_unmet"
 const KindMavenTimeout = "mvn_timeout_killed"
 const KindMavenProfileResolution = "mvn_profile_resolution"
 const KindMavenProfileActivationUnknown = "mvn_profile_activation_unknown"

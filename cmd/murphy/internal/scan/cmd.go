@@ -31,7 +31,7 @@ import (
 
 var jsonOutput bool
 var isDeep bool
-var noBuild bool
+var buildMode = model.BuildAuto
 var projectNameCli string
 var projectsNameCli string
 var onlyTaskId bool
@@ -65,7 +65,7 @@ func Cmd() *cobra.Command {
 	c.Run = scanRun
 	c.Flags().BoolVar(&jsonOutput, "json", false, "output in json format")
 	c.Flags().BoolVar(&isDeep, "deep", false, "enable enhanced deep insight, code features identification, vulnerability accessibility analysis")
-	c.Flags().BoolVar(&noBuild, "no-build", false, "skip project building")
+	c.Flags().Var(&buildMode, "build", "external tools: off, auto (default), or on; independent of metadata networking")
 	c.Flags().StringVar(&branch, "branch", "", "")
 	c.Flags().StringVar(&projectNameCli, "project-name", "", "specify project name")
 	c.Flags().StringVar(&projectsNameCli, "projects-name", "", "specify projects name(group)")
@@ -99,7 +99,7 @@ func DfCmd() *cobra.Command {
 	c.Short = "Detects open source vulnerabilities by scanning package management files"
 	c.Flags().BoolVar(&jsonOutput, "json", false, "output in json format")
 	c.Flags().BoolVar(&isDeep, "deep", false, "enable enhanced deep insight, code features identification, vulnerability accessibility analysis")
-	c.Flags().BoolVar(&noBuild, "no-build", false, "skip project building")
+	c.Flags().Var(&buildMode, "build", "external tools: off, auto (default), or on; independent of metadata networking")
 	c.Flags().StringVar(&branch, "branch", "", "")
 	c.Flags().StringArrayVar(&mavenModuleName, "maven-module-name", make([]string, 0), "retains module")
 	c.Flags().StringVar(&projectNameCli, "project-name", "", "specify project name")

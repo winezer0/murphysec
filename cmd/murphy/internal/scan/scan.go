@@ -144,11 +144,8 @@ func postScanHook(ctx context.Context) (a any, e error) {
 func scanSbomOnly(ctx context.Context, dir string) {
 	var task = &model.ScanTask{
 		ProjectPath: dir,
-		// --no-build has to reach the inspectors: maven, go_mod and nuget all
-		// consult IsNoBuild before shelling out. Without this the flag was
-		// accepted and ignored on the SBOM path, so an air-gapped run still
-		// tried to build (and took ~12x longer when mvn was on PATH).
-		IsNoBuild: noBuild,
+		// Carry the task build policy through the local SBOM path as well.
+		Build: buildMode,
 	}
 	ctx = model.WithScanTask(ctx, task)
 	err := sca.ScanTask(ctx, task)
@@ -179,7 +176,7 @@ func scan(ctx context.Context, dir string, accessType model.AccessType, mode mod
 	createSubtask.AccessType = accessType
 	createSubtask.ScanMode = mode
 	createSubtask.Dir = dir
-	createSubtask.IsBuild = !noBuild
+	createSubtask.IsBuild = buildMode != model.BuildOff
 	createSubtask.IsDeep = isDeep
 	createSubtask.TeamId = common.CliTeamIdOverride
 	createSubtask.ProjectName = projectNameCli
@@ -256,7 +253,7 @@ func scan(ctx context.Context, dir string, accessType model.AccessType, mode mod
 		SubtaskName:     createSubtask.ProjectName,
 		MavenSourceId:   privateSourceId,
 		MavenSourceName: privateSourceName,
-		IsNoBuild:       noBuild,
+		Build:           buildMode,
 		IsAutonomous:    scanCodeHash,
 		MavenModuleName: mavenModuleName,
 		MaxSbomVersion:  createTaskResp.MaxSbomVersion,
@@ -334,7 +331,7 @@ func auditSource(ctx context.Context, dir string, accessType model.AccessType) (
 		MavenSourceName:     privateSourceName,
 		MavenModuleNames:    mavenModuleName,
 		GradleProjectNames:  gradleProjectFilter.ProjectNames,
-		NoBuild:             noBuild,
+		Build:               buildMode,
 		Deep:                isDeep,
 		SkipSkillScan:       skipSkills,
 		ScanCodeHash:        scanCodeHash,

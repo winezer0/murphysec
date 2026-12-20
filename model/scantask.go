@@ -19,7 +19,7 @@ type ScanTask struct {
 	GitUrl          string
 	MavenSourceId   string
 	MavenSourceName string
-	IsNoBuild       bool
+	Build           BuildMode
 	IsInternalCmd   bool
 	IsAutonomous    bool
 	MavenModuleName []string

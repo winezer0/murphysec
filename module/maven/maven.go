@@ -49,7 +49,7 @@ func ScanMavenProject(ctx context.Context, task *model.InspectionTask) ([]model.
 	var useBackupResolver = false
 	var deps *DepsMap
 
-	registeredAutoBuild := task.RegisterAutoBuild()
+	registeredAutoBuild := task.RegisterAutoBuild(ctx)
 	// check maven version, skip maven scan if check fail
 	mvnCmdInfo, e := CheckMvnCommand(ctx, task.IsNoBuild())
 	if e != nil {
@@ -62,6 +62,9 @@ func ScanMavenProject(ctx context.Context, task *model.InspectionTask) ([]model.
 			log.Sugar().Warnf("Mvn command not found %v", e)
 		}
 		useBackupResolver = true
+		if !errors.Is(e, ErrMvnDisabled) {
+			registeredAutoBuild.MarkFailed()
+		}
 	} else {
 		log.Sugar().Infof("Mvn command found: %s", mvnCmdInfo)
 		var e error

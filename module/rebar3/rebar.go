@@ -2,7 +2,6 @@ package rebar3
 
 import (
 	"context"
-	"github.com/winezer0/murphysec/v3/env"
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/utils"
 	"path/filepath"
@@ -21,12 +20,14 @@ func (Inspector) CheckDir(ctx context.Context, dir string) bool {
 	return utils.IsFile(filepath.Join(dir, "rebar.config"))
 }
 func (Inspector) InspectProject(ctx context.Context) error {
-	if env.DoNotBuild {
+	task := model.UseInspectionTask(ctx)
+	if task.IsNoBuild() {
+		task.RecordBuildFailure(ctx, "rebar3 is disabled")
 		return nil
 	}
-	task := model.UseInspectionTask(ctx)
 	_, e := GetRebar3Version(ctx)
 	if e != nil {
+		task.RecordBuildFailure(ctx, e.Error())
 		return e
 	}
 	tree, e := EvaluateRebar3Tree(ctx, task.Dir())

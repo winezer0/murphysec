@@ -41,15 +41,22 @@ func (Inspector) InspectProject(ctx context.Context) error {
 	task := model.UseInspectionTask(ctx)
 	dir := task.Dir()
 	logger.Debugf("gradle inspect dir: %s", dir)
-	useGradle := true
-	gradleEnv, e := DetectGradleEnv(ctx, dir)
-	if e != nil {
-		logger.Infof("check gradle failed: %s", e.Error())
-		logger.Warnf("Gradle disabled")
-		useGradle = false
+	useGradle := !task.IsNoBuild()
+	if !useGradle {
+		task.RecordBuildFailure(ctx, "Gradle external resolution is disabled")
+	}
+	var gradleEnv *GradleEnv
+	var e error
+	if useGradle {
+		gradleEnv, e = DetectGradleEnv(ctx, dir)
+		if e != nil {
+			logger.Infof("check gradle failed: %s", e.Error())
+			task.RecordBuildFailure(ctx, e.Error())
+			useGradle = false
+		}
 	}
 	if useGradle {
-		registeredAutoBuild := task.RegisterAutoBuild()
+		registeredAutoBuild := task.RegisterAutoBuild(ctx)
 		logger.Info(gradleEnv.Version.String())
 		rs, e = evalGradleDependencies(ctx, dir, gradleEnv)
 		if e != nil {

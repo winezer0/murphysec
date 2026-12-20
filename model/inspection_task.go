@@ -3,6 +3,9 @@ package model
 import (
 	"context"
 	"path/filepath"
+
+	"github.com/winezer0/murphysec/v3/env"
+	"github.com/winezer0/murphysec/v3/scanerr"
 )
 
 type InspectionTask struct {
@@ -17,7 +20,17 @@ func (i *InspectionTask) MavenModuleName() []string {
 
 // IsNoBuild返回当前扫描器是否编译
 func (i *InspectionTask) IsNoBuild() bool {
-	return i.scanTask.IsNoBuild
+	return i.scanTask.Build == BuildOff || env.DoNotBuild
+}
+
+// BuildMode returns the requested policy before process-wide safety restrictions.
+func (i *InspectionTask) BuildMode() BuildMode { return i.scanTask.Build }
+
+// RecordBuildFailure marks an unmet explicit build requirement without losing data.
+func (i *InspectionTask) RecordBuildFailure(ctx context.Context, detail string) {
+	if i.scanTask.Build == BuildOn {
+		scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindBuildRequirementUnmet, Content: detail})
+	}
 }
 func (i *InspectionTask) IsInternalCmd() bool {
 	return i.scanTask.IsInternalCmd
@@ -67,6 +80,7 @@ func (i *InspectionTask) AddModule(module Module) {
 
 type RegisteredAutoBuild struct {
 	task   *ScanTask
+	ctx    context.Context
 	marked bool
 	noCopy
 }
@@ -77,14 +91,23 @@ func (r *RegisteredAutoBuild) MarkFailed() {
 	}
 	r.marked = true
 	r.task.AutoBuildFailedCount++
+	if r.task.Build == BuildOn {
+		scanerr.Add(r.ctx, scanerr.Param{Kind: scanerr.KindBuildRequirementUnmet})
+	}
 }
 
 func (r *RegisteredAutoBuild) MarkDisabled() {
+	if r.marked {
+		return
+	}
 	r.marked = true
 	r.task.AutoBuildCount--
+	if r.task.Build == BuildOn {
+		scanerr.Add(r.ctx, scanerr.Param{Kind: scanerr.KindBuildRequirementUnmet})
+	}
 }
 
-func (i *InspectionTask) RegisterAutoBuild() *RegisteredAutoBuild {
+func (i *InspectionTask) RegisterAutoBuild(ctx context.Context) *RegisteredAutoBuild {
 	i.scanTask.AutoBuildCount++
-	return &RegisteredAutoBuild{task: i.scanTask}
+	return &RegisteredAutoBuild{task: i.scanTask, ctx: ctx}
 }

@@ -31,7 +31,7 @@ func TestCollectDepsInfoRetainsVersionsFromNestedRequirements(t *testing.T) {
 		}
 	}
 
-	scanTask := &model.ScanTask{ProjectPath: root, IsNoBuild: true, IsInternalCmd: true}
+	scanTask := &model.ScanTask{ProjectPath: root, Build: model.BuildOff, IsInternalCmd: true}
 	ctx := logctx.With(context.Background(), zap.NewNop())
 	ctx = model.WithInspectionTask(ctx, scanTask.BuildInspectionTask(root))
 	got, err := collectDepsInfo(ctx, root, nil)
@@ -55,7 +55,7 @@ func TestCollectDepsInfoDoesNotProbeHostPipInNoBuildMode(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "main.py"), []byte("import flask\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	scanTask := &model.ScanTask{ProjectPath: root, IsNoBuild: true}
+	scanTask := &model.ScanTask{ProjectPath: root, Build: model.BuildOff}
 	ctx := logctx.With(context.Background(), zap.NewNop())
 	ctx = model.WithInspectionTask(ctx, scanTask.BuildInspectionTask(root))
 	called := false

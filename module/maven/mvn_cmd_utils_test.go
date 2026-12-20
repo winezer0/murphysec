@@ -14,6 +14,19 @@ func TestCheckMvnCommandNoBuild(t *testing.T) {
 	assert.ErrorIs(t, e, ErrMvnDisabled)
 }
 
+func TestBuildOffOverridesCachedMavenDiscovery(t *testing.T) {
+	previous := cachedMvnCommandResult
+	t.Cleanup(func() { cachedMvnCommandResult = previous })
+	cachedMvnCommandResult = &_MvnCommandResult{rs: &MvnCommandInfo{Path: "cached-maven"}}
+	_, err := CheckMvnCommand(context.Background(), true)
+	if !errors.Is(err, ErrMvnDisabled) {
+		t.Fatalf("cached tool bypassed off: %v", err)
+	}
+	if cachedMvnCommandResult.rs == nil || cachedMvnCommandResult.rs.Path != "cached-maven" {
+		t.Fatal("policy rejection modified tool cache")
+	}
+}
+
 func TestCheckMvnCommand(t *testing.T) {
 	cachedMvnCommandResult = nil
 	info, e := CheckMvnCommand(context.TODO(), false)

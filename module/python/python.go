@@ -78,6 +78,7 @@ func (i Inspector) InspectProject(ctx context.Context) error {
 				return err
 			}
 			canResolve = false
+			task.RecordBuildFailure(ctx, err.Error())
 			diagnostic := "Python environment resolution unavailable; using manifest-only dependencies: " + err.Error()
 			logger.Warn(diagnostic)
 			scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindPythonResolutionDegraded, Content: diagnostic})
@@ -119,6 +120,7 @@ func (i Inspector) InspectProject(ctx context.Context) error {
 	}
 	if canResolve {
 		if hasConflictingVersions(info) || hasRangeDeclarations(info) {
+			task.RecordBuildFailure(ctx, "Python manifests contain conflicting or unresolved version constraints")
 			logger.Warn("skip Python environment resolution because requirements manifests select multiple versions of the same package")
 			model.UseInspectionTask(ctx).AddModule(m)
 			return nil
@@ -126,6 +128,7 @@ func (i Inspector) InspectProject(ctx context.Context) error {
 		deps, err := resolver.BuildDependencyTree(ctx, pythonPath, dir, directVersions, logger)
 		if err != nil {
 			logger.Warn("construction failed, enable basic scanning")
+			task.RecordBuildFailure(ctx, err.Error())
 			model.UseInspectionTask(ctx).AddModule(m)
 			return err
 		} else {

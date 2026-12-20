@@ -56,7 +56,7 @@ func (Inspector) InspectProject(ctx context.Context) error {
 	task := model.UseInspectionTask(ctx)
 	allowFallback := !env.ScannerScan
 	doOld := false
-	registeredAutoBuild := task.RegisterAutoBuild()
+	registeredAutoBuild := task.RegisterAutoBuild(ctx)
 
 	var e error
 	if !task.IsNoBuild() {

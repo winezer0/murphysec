@@ -33,7 +33,7 @@ func TestScanRejectsNonDirectoryPath(t *testing.T) {
 
 func TestScanEmptyDirectory(t *testing.T) {
 	path := t.TempDir()
-	result, err := sca.Scan(nil, sca.Options{Path: path, NoBuild: true})
+	result, err := sca.Scan(nil, sca.Options{Path: path, Build: model.BuildOff})
 	if err != nil {
 		t.Fatalf("Scan() error = %v", err)
 	}
@@ -52,7 +52,7 @@ func TestScanGoModuleWithoutUI(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	result, err := sca.Scan(context.Background(), sca.Options{Path: path, NoBuild: true})
+	result, err := sca.Scan(context.Background(), sca.Options{Path: path, Build: model.BuildOff})
 	if err != nil {
 		t.Fatalf("Scan() error = %v", err)
 	}
@@ -111,7 +111,7 @@ func TestAuditRunsTheFullClientFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := client.Audit(context.Background(), sca.Options{Path: t.TempDir(), NoBuild: true})
+	result, err := client.Audit(context.Background(), sca.Options{Path: t.TempDir(), Build: model.BuildOff})
 	if err != nil {
 		t.Fatalf("Audit() error = %v", err)
 	}

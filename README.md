@@ -26,7 +26,7 @@
 | **[修改]** | 扩展多生态 PURL；补充 SPDX 文档元数据与告警 annotation，稳定关系输出顺序 | 包名不再混入版本；没有 PURL 映射的生态会被明确标记，避免把无法匹配误认为没有漏洞 |
 | **[修复]** | SPDX 依赖图以 `SPDXRef-DOCUMENT DEPENDS_ON` 标记直接依赖，并正确连接扫描到的传递依赖 | 消费方可区分项目直接依赖与包间传递关系，避免依赖链断开 |
 | **[新增]** | `scan` / `dfscan` 支持 `--maven-command` | 可指定 Maven 可执行文件路径；`sbom` 简化入口不提供此参数 |
-| **[修复]** | SBOM 路径正确传递 `--no-build`；仅指定 `--sbom-output` 时提前报错 | 跳过受此开关控制的构建；导出时必须明确指定 `--sbom-format`，避免意外进入平台扫描 |
+| **[修复]** | SBOM 路径正确传递 `--build off`；仅指定 `--sbom-output` 时提前报错 | 跳过受此开关控制的构建；导出时必须明确指定 `--sbom-format`，避免意外进入平台扫描 |
 | **[修复]** | inspector 失败不再被忽略，扫描策略按实际值序列化 | 本地扫描失败时输出 stderr 提示、非零退出码，并尽可能保留带告警的部分 SBOM；降级原因也写入输出 |
 | **[修改]** | 本地 SBOM 导出的退出码统一为 `0` 完整、`1` 有可用依赖的部分结果、`2` 失败、`3` 正常完成但没有识别到依赖 | 自动化可以区分完整、部分、失败和空结果；空清单不代表“无漏洞” |
 | **[修复]** | Maven 按 type/classifier 区分依赖，修正 scope 遍历、默认本地仓库与父 POM `relativePath` 解析 | 减少依赖合并错误、库的开发依赖误报和 runtime 传递依赖漏报；未配置 `localRepository` 时使用默认 `~/.m2/repository` |
@@ -72,12 +72,12 @@ go build -o murphysec.exe .
 ### 第一次本地导出
 
 ```bash
-murphysec sbom /path/to/project --no-build --out project.spdx.json
+murphysec sbom /path/to/project --build off --out project.spdx.json
 ```
 
 此命令无需 Token，不调用墨菲安全平台 API，也不上传项目。它生成依赖清单，**不会自行查询漏洞**。需要漏洞结果时，使用下面的 osv-scanner 示例或平台扫描。
 
-本地导出不调用平台 API，与完全断网是两个条件：默认可能执行包管理器；`--no-build` 跳过受支持的构建路径，但依赖解析仍可能读取缓存或访问包仓库。隔离网络使用前应准备好依赖数据并核对告警。
+本地导出不调用平台 API，与完全断网是两个条件：默认可能执行包管理器；`--build off` 跳过受支持的构建路径，但依赖解析仍可能读取缓存或访问包仓库。隔离网络使用前应准备好依赖数据并核对告警。
 
 ## 命令与参数
 
@@ -96,7 +96,7 @@ murphysec sbom /path/to/project --no-build --out project.spdx.json
 | `--out <FILE>` | `sbom` | 默认 `spdx.json`；`-` 表示 stdout |
 | `--sbom-format <FORMAT>` | `dfscan` | `spdx-json` / `spdx` / `msdx1.1+json`；显式开启本地 SBOM 路径 |
 | `--sbom-output <FILE>` | `dfscan` | 默认 `-`；必须搭配 `--sbom-format` |
-| `--no-build` | `sbom` / `dfscan` / `scan` | 跳过受支持的项目构建，完整性取决于现有依赖数据 |
+| `--build off` | `sbom` / `dfscan` / `scan` | 跳过受支持的项目构建，完整性取决于现有依赖数据 |
 | `--exclude-dev` **[新增]** | `sbom` / `dfscan` 的 SBOM 输出 | 排除被解析器标为非运行时的依赖，如 Maven test/provided/system、npm dev |
 | `--direct-only` **[新增]** | `sbom` / `dfscan` 的 SBOM 输出 | 仅保留直接依赖，可与 `--exclude-dev` 组合 |
 | `--maven-command <PATH>` **[新增]** | `dfscan` / `scan` | 指定 Maven 可执行文件 |
@@ -112,19 +112,19 @@ murphysec sbom /path/to/project --no-build --out project.spdx.json
 
 ```bash
 # 简化入口，与下一条共享 SPDX 输出流程
-murphysec sbom /path/to/project --no-build --out project.spdx.json
+murphysec sbom /path/to/project --build off --out project.spdx.json
 
 # 完整参数入口
-murphysec dfscan /path/to/project --no-build --sbom-format spdx-json --sbom-output project.spdx.json
+murphysec dfscan /path/to/project --build off --sbom-format spdx-json --sbom-output project.spdx.json
 
 # 原私有格式：modules、scan_warnings_codes 等字段
-murphysec dfscan /path/to/project --no-build --sbom-format msdx1.1+json --sbom-output project.msdx.json
+murphysec dfscan /path/to/project --build off --sbom-format msdx1.1+json --sbom-output project.msdx.json
 
 # stdout；也可使用 sbom --out -
-murphysec dfscan /path/to/project --no-build --sbom-format spdx-json --sbom-output -
+murphysec dfscan /path/to/project --build off --sbom-format spdx-json --sbom-output -
 
 # 只输出运行时直接依赖
-murphysec sbom /path/to/project --no-build --exclude-dev --direct-only --out runtime-direct.spdx.json
+murphysec sbom /path/to/project --build off --exclude-dev --direct-only --out runtime-direct.spdx.json
 ```
 
 ### SBOM-only 退出码
@@ -147,7 +147,7 @@ murphysec sbom /path/to/project --no-build --exclude-dev --direct-only --out run
 
 ```go
 func exportSPDX(ctx context.Context, projectDir string) error {
-    result, err := sca.Scan(ctx, sca.Options{Path: projectDir, NoBuild: true})
+    result, err := sca.Scan(ctx, sca.Options{Path: projectDir, Build: model.BuildOff})
     if err != nil {
         return err
     }
@@ -163,7 +163,7 @@ func auditProject(ctx context.Context, projectDir string) (*sca.Result, error) {
     if err != nil {
         return nil, err
     }
-    return client.Audit(ctx, sca.Options{Path: projectDir, NoBuild: true})
+    return client.Audit(ctx, sca.Options{Path: projectDir, Build: model.BuildOff})
 }
 ```
 
@@ -174,7 +174,7 @@ func auditProject(ctx context.Context, projectDir string) (*sca.Result, error) {
 murphysec dfscan /path/to/java-project --sbom-format spdx-json --sbom-output java.spdx.json --maven-command /opt/apache-maven/bin/mvn --maven-settings /path/to/settings.xml
 
 # [新增] 静态法：显式选择 prod profile，并提供属性
-murphysec dfscan /path/to/java-project --no-build --sbom-format spdx-json --sbom-output java-prod.spdx.json --maven-arg=-Pprod --maven-arg=-Denv=prod
+murphysec dfscan /path/to/java-project --build off --sbom-format spdx-json --sbom-output java-prod.spdx.json --maven-arg=-Pprod --maven-arg=-Denv=prod
 ```
 
 上述 Maven 专用参数应使用 `dfscan`；`sbom` 只提供简化的导出参数。**[新增]** 静态法会合并已激活项目 profile 的依赖、依赖管理及属性；无法解析的激活条件会产生告警。构建法的 profile 行为限制见下文。
@@ -184,8 +184,8 @@ murphysec dfscan /path/to/java-project --no-build --sbom-format spdx-json --sbom
 **[修复]** 扫描入口仍接收目录。npm 目录中可以只有 `package-lock.json`，不必补造 `package.json`。
 
 ```bash
-murphysec sbom /path/to/lockfile-directory --no-build --out npm.spdx.json
-murphysec sbom /path/to/vendored-go-project --no-build --out go.spdx.json
+murphysec sbom /path/to/lockfile-directory --build off --out npm.spdx.json
+murphysec sbom /path/to/vendored-go-project --build off --out go.spdx.json
 ```
 
 npm 支持 lockfileVersion 1/2/3；v2/v3 保留 workspace、安装位置和嵌套依赖信息。Go 在存在可读取的 `vendor/modules.txt` 时优先使用其中的模块清单，并结合 `go.mod` 判断直接/间接依赖。
@@ -195,7 +195,7 @@ npm 支持 lockfileVersion 1/2/3；v2/v3 保留 workspace、安装位置和嵌�
 MurphySec 负责依赖解析与 SBOM 导出，osv-scanner 负责漏洞匹配。安装 OSV-Scanner v2 后，可使用以下流程；文件名保留 `.spdx.json`，便于其识别为 SPDX。参见 [OSV 官方 SBOM 用法](https://google.github.io/osv-scanner/usage/scan-source)。
 
 ```bash
-murphysec sbom /path/to/project --no-build --out project.spdx.json
+murphysec sbom /path/to/project --build off --out project.spdx.json
 osv-scanner scan source --lockfile project.spdx.json --format json --output-file osv-results.json
 ```
 
@@ -238,7 +238,7 @@ murphysec scan /path/to/project --json
 | 用 `--json` 请求本地 SBOM | `--json` 是平台结果展示选项；本地导出使用 `sbom` 或 `dfscan --sbom-format ...` |
 | 本地扫描退出非零但仍有 SBOM 文件 | **[修改]** inspector 失败时可能保留部分结果；检查 stderr、SPDX `annotations` 或 msdx `scan_warnings_codes`，勿将文件存在视为成功 |
 | 降级扫描退出 0 | 仍可能包含 `mvn_not_found`、`mvn_failed`、`mvn_profile_activation_unknown` 等告警；自动化流程需同时检查输出中的告警 |
-| Maven 构建法 profile | 当前仍把收集到的全部 profile ID 传给 Maven `-P`，可能激活本不应生效的 profile；需按激活条件分析时可使用 `--no-build` 静态法，并检查结果 |
+| Maven 构建法 profile | 当前仍把收集到的全部 profile ID 传给 Maven `-P`，可能激活本不应生效的 profile；需按激活条件分析时可使用 `--build off` 静态法，并检查结果 |
 | Go 静态 / vendor 图 | 可识别直接/间接类别，但不能还原全部传递边；本地目录 `replace` 保留原 require 身份/版本，不能推断本地改动内容；静态法命中 `exclude` 会告警，不重算 MVS |
 | npm v1 仅锁文件输入 | 缺少原清单时，以锁内顶层项为起点，直接/传递关系不能保证完全还原 |
 | 开发依赖过滤 | 依赖解析器的标记；未标记的依赖不会自动当作开发依赖，不能据此证明最终部署包组成 |
@@ -254,3 +254,7 @@ go test ./...
 OSV 集成测试需要额外设置 `OSV_SCANNER`；未设置时跳过。运行方法、已验证输入和在线/离线测试区别见 [OSV_SCANNER_COMPATIBILITY.md](OSV_SCANNER_COMPATIBILITY.md)。
 
 遵循 [Apache License 2.0](LICENSE)，保留原项目的版权与许可证声明。
+
+## 外部构建模式
+
+`--build=off|auto|on` 与 SDK `Options.Build` 使用引擎自有 `model.BuildMode`。CLI/SDK 默认 `auto`，保留生态解析与回退策略；`off` 禁止外部依赖工具，元数据联网不受影响；`on` 优先外部工具，失败通过现有扫描警告中的 `build_requirement_unmet` 标明要求未满足，并保留已解析数据。TanSpec 显式传入 `off`。删除旧 no-build 参数和 SDK NoBuild 字段，不保留兼容别名。进程环境的禁用构建限制仍优先。本批不新增全局 offline 开关。

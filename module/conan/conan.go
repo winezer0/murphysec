@@ -31,8 +31,8 @@ func (Inspector) CheckDir(ctx context.Context, dir string) bool {
 }
 func (Inspector) InspectProject(ctx context.Context) error {
 	task := model.UseInspectionTask(ctx)
-	registeredAutoBuild := task.RegisterAutoBuild()
-	if env.DoNotBuild {
+	registeredAutoBuild := task.RegisterAutoBuild(ctx)
+	if task.IsNoBuild() {
 		scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindBuildDisabled})
 		registeredAutoBuild.MarkDisabled()
 		return nil

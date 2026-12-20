@@ -218,7 +218,7 @@ func TestManifestOnlyFallbackKeepsRangesUnresolvedAndAddsWarning(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	task := &model.ScanTask{ProjectPath: dir, IsNoBuild: true}
+	task := &model.ScanTask{ProjectPath: dir, Build: model.BuildOff}
 	ctx := scanerr.WithCtx(context.Background())
 	ctx = model.WithInspectionTask(ctx, task.BuildInspectionTask(dir))
 	ctx = context.WithValue(ctx, model.BasePathKey, filepath.Join(filepath.Dir(dir), "base"))

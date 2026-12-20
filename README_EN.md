@@ -26,7 +26,7 @@ This project is based on [murphysecurity/murphysec](https://github.com/murphysec
 | **[Changed]** | More ecosystem PURLs, additional SPDX metadata, warning annotations, and stable relationship ordering | Package names no longer include their versions; missing PURL mappings are reported explicitly so an identification gap is visible |
 | **[Fixed]** | SPDX marks direct dependencies with `SPDXRef-DOCUMENT DEPENDS_ON` and correctly links scanned transitive dependencies | Consumers can distinguish project dependencies from package-to-package dependency edges without broken chains |
 | **[Added]** | `--maven-command` on `scan` / `dfscan` | Select a Maven executable; this option is not available on the simplified `sbom` command |
-| **[Fixed]** | Forward `--no-build` to the SBOM scan task; reject `--sbom-output` without a format | Skip supported build paths; require an explicit SBOM format to avoid accidentally selecting a platform scan |
+| **[Fixed]** | Forward `--build off` to the SBOM scan task; reject `--sbom-output` without a format | Skip supported build paths; require an explicit SBOM format to avoid accidentally selecting a platform scan |
 | **[Fixed]** | Inspector failures are surfaced; scan strategies serialize their actual values | Local inspector failures produce stderr diagnostics and a nonzero exit code, while preserving a partial SBOM where possible; degradation warnings are included in the output |
 | **[Changed]** | Local SBOM export uses unified exit codes: `0` complete, `1` partial with usable dependencies, `2` failed, and `3` completed with no recognized dependencies | Automation can distinguish complete, partial, failed, and empty results; an empty inventory does not mean “no vulnerabilities” |
 | **[Fixed]** | Maven dependency identity includes type/classifier; corrected scope traversal, default local repository, and parent POM `relativePath` resolution | Reduce incorrect merges, library development dependencies, and missing runtime transitives; use `~/.m2/repository` when settings omit `localRepository` |
@@ -72,12 +72,12 @@ The examples below assume `murphysec` is on `PATH`; otherwise use `./murphysec` 
 ### Export your first local SBOM
 
 ```bash
-murphysec sbom /path/to/project --no-build --out project.spdx.json
+murphysec sbom /path/to/project --build off --out project.spdx.json
 ```
 
 This command needs no token, calls no MurphySec platform API, and does not upload the project. It produces a dependency inventory; **it does not query vulnerabilities itself**. Use osv-scanner or a platform scan for vulnerability results.
 
-Local export without platform API calls does not guarantee a disconnected run: package managers may run by default, and `--no-build` skips supported build paths but resolution can still read caches or contact package repositories. Prepare dependency data and inspect warnings before relying on a scan in an isolated network.
+Local export without platform API calls does not guarantee a disconnected run: package managers may run by default, and `--build off` skips supported build paths but resolution can still read caches or contact package repositories. Prepare dependency data and inspect warnings before relying on a scan in an isolated network.
 
 ## Commands and options
 
@@ -96,7 +96,7 @@ Common options for local export follow. Each command's `--help` is the full refe
 | `--out <FILE>` | `sbom` | Defaults to `spdx.json`; `-` selects stdout |
 | `--sbom-format <FORMAT>` | `dfscan` | `spdx-json` / `spdx` / `msdx1.1+json`; explicitly selects local SBOM export |
 | `--sbom-output <FILE>` | `dfscan` | Defaults to `-`; requires `--sbom-format` |
-| `--no-build` | `sbom` / `dfscan` / `scan` | Skip supported build paths; completeness depends on available dependency data |
+| `--build off` | `sbom` / `dfscan` / `scan` | Skip supported build paths; completeness depends on available dependency data |
 | `--exclude-dev` **[Added]** | `sbom` / SBOM output from `dfscan` | Remove dependencies marked as non-runtime, including Maven test/provided/system and npm dev |
 | `--direct-only` **[Added]** | `sbom` / SBOM output from `dfscan` | Keep only direct dependencies; can be combined with `--exclude-dev` |
 | `--maven-command <PATH>` **[Added]** | `dfscan` / `scan` | Select the Maven executable |
@@ -112,19 +112,19 @@ Create output directories first. Existing output files are overwritten. The two 
 
 ```bash
 # Simplified entry point; shares the SPDX pipeline with the next command
-murphysec sbom /path/to/project --no-build --out project.spdx.json
+murphysec sbom /path/to/project --build off --out project.spdx.json
 
 # Full option set
-murphysec dfscan /path/to/project --no-build --sbom-format spdx-json --sbom-output project.spdx.json
+murphysec dfscan /path/to/project --build off --sbom-format spdx-json --sbom-output project.spdx.json
 
 # Original private format: modules, scan_warnings_codes, etc.
-murphysec dfscan /path/to/project --no-build --sbom-format msdx1.1+json --sbom-output project.msdx.json
+murphysec dfscan /path/to/project --build off --sbom-format msdx1.1+json --sbom-output project.msdx.json
 
 # stdout; sbom --out - also works
-murphysec dfscan /path/to/project --no-build --sbom-format spdx-json --sbom-output -
+murphysec dfscan /path/to/project --build off --sbom-format spdx-json --sbom-output -
 
 # Runtime direct dependencies only
-murphysec sbom /path/to/project --no-build --exclude-dev --direct-only --out runtime-direct.spdx.json
+murphysec sbom /path/to/project --build off --exclude-dev --direct-only --out runtime-direct.spdx.json
 ```
 
 ### SBOM-only exit codes
@@ -147,7 +147,7 @@ The examples assume imports for the standard `context` and `os` packages and `gi
 
 ```go
 func exportSPDX(ctx context.Context, projectDir string) error {
-    result, err := sca.Scan(ctx, sca.Options{Path: projectDir, NoBuild: true})
+    result, err := sca.Scan(ctx, sca.Options{Path: projectDir, Build: model.BuildOff})
     if err != nil {
         return err
     }
@@ -163,7 +163,7 @@ func auditProject(ctx context.Context, projectDir string) (*sca.Result, error) {
     if err != nil {
         return nil, err
     }
-    return client.Audit(ctx, sca.Options{Path: projectDir, NoBuild: true})
+    return client.Audit(ctx, sca.Options{Path: projectDir, Build: model.BuildOff})
 }
 ```
 
@@ -174,7 +174,7 @@ func auditProject(ctx context.Context, projectDir string) (*sca.Result, error) {
 murphysec dfscan /path/to/java-project --sbom-format spdx-json --sbom-output java.spdx.json --maven-command /opt/apache-maven/bin/mvn --maven-settings /path/to/settings.xml
 
 # [Added] Static resolution: explicitly activate prod and supply a property
-murphysec dfscan /path/to/java-project --no-build --sbom-format spdx-json --sbom-output java-prod.spdx.json --maven-arg=-Pprod --maven-arg=-Denv=prod
+murphysec dfscan /path/to/java-project --build off --sbom-format spdx-json --sbom-output java-prod.spdx.json --maven-arg=-Pprod --maven-arg=-Denv=prod
 ```
 
 Use `dfscan` for these Maven-specific options; `sbom` exposes only the simplified export options. **[Added]** Static resolution merges dependencies, dependency management, and properties from active project profiles. Unresolved activation conditions generate warnings. See the build-based profile limitation below.
@@ -184,8 +184,8 @@ Use `dfscan` for these Maven-specific options; `sbom` exposes only the simplifie
 **[Fixed]** The scan argument remains a directory. An npm directory can contain only `package-lock.json`; there is no need to fabricate `package.json`.
 
 ```bash
-murphysec sbom /path/to/lockfile-directory --no-build --out npm.spdx.json
-murphysec sbom /path/to/vendored-go-project --no-build --out go.spdx.json
+murphysec sbom /path/to/lockfile-directory --build off --out npm.spdx.json
+murphysec sbom /path/to/vendored-go-project --build off --out go.spdx.json
 ```
 
 lockfileVersion 1/2/3 are supported; v2/v3 retain workspace, installation location, and nested dependency information. Go prefers a readable `vendor/modules.txt` inventory when present and uses `go.mod` to classify direct and indirect dependencies.
@@ -195,7 +195,7 @@ lockfileVersion 1/2/3 are supported; v2/v3 retain workspace, installation locati
 MurphySec resolves dependencies and exports the SBOM; osv-scanner matches vulnerabilities. With OSV-Scanner v2 installed, use the following flow. Keep the `.spdx.json` suffix for SPDX detection; see the [official OSV SBOM documentation](https://google.github.io/osv-scanner/usage/scan-source).
 
 ```bash
-murphysec sbom /path/to/project --no-build --out project.spdx.json
+murphysec sbom /path/to/project --build off --out project.spdx.json
 osv-scanner scan source --lockfile project.spdx.json --format json --output-file osv-results.json
 ```
 
@@ -238,7 +238,7 @@ Current inspectors include Maven, Gradle, Ivy, SBT, npm, Yarn, pnpm, Go, Python 
 | Expecting local SBOM output from `--json` | `--json` controls platform result presentation; use `sbom` or `dfscan --sbom-format ...` for local export |
 | Nonzero local scan exit with an existing SBOM | **[Changed]** Inspector failures may leave partial results; inspect stderr, SPDX `annotations`, or msdx `scan_warnings_codes` rather than treating file existence as success |
 | Exit code 0 after degraded resolution | Warnings such as `mvn_not_found`, `mvn_failed`, or `mvn_profile_activation_unknown` may still exist; automation should inspect output warnings too |
-| Maven build-based profiles | All collected profile IDs are still passed to Maven `-P`, potentially activating profiles that should be inactive; consider `--no-build` static resolution for activation-aware analysis and inspect the result |
+| Maven build-based profiles | All collected profile IDs are still passed to Maven `-P`, potentially activating profiles that should be inactive; consider `--build off` static resolution for activation-aware analysis and inspect the result |
 | Go static / vendor graphs | Direct/indirect classification is available, but not every transitive edge; local directory replacements retain the original require identity/version and cannot describe local edits; static `exclude` matches warn without recomputing MVS |
 | npm v1 standalone lockfile | Without the manifest, top-level lock entries are the starting points; original direct/transitive relationships cannot be guaranteed |
 | Development dependency filtering | Depends on inspector flags; unmarked dependencies are retained, so this cannot prove the exact contents of a deployment |
@@ -254,3 +254,7 @@ go test ./...
 OSV integration tests additionally require `OSV_SCANNER`; they are skipped when unset. See [OSV_SCANNER_COMPATIBILITY.md](OSV_SCANNER_COMPATIBILITY.md) for commands, verified inputs, and the distinction between online tests and offline fixtures.
 
 Licensed under the [Apache License 2.0](LICENSE), retaining the original project's copyright and license notices.
+
+## External build policy
+
+`--build=off|auto|on` and SDK `Options.Build` use engine-owned `model.BuildMode`. Both defaults are `auto`, preserving ecosystem resolution/fallback strategies. `off` prohibits external dependency tools without disabling metadata networking. `on` prefers tools and reports unmet requirements through existing warnings (`build_requirement_unmet`), retaining parsed data. TanSpec explicitly selects `off`. The old no-build flag and SDK NoBuild field are removed without aliases. Process-level build restrictions remain authoritative. No global offline flag is introduced in this batch.

@@ -1,5 +1,14 @@
 # Implementation notes
 
+## Explicit external build policy (2026-12-20)
+
+- Work is isolated in fix/build-policy-20261220 from main 48213a4. Existing staged/unstaged changes in murphysec-remediation are not adopted or modified.
+- Replace the CLI no-build flag and SDK Options.NoBuild with build=off/auto/on and engine-owned model.BuildMode; CLI/SDK default auto. The task stores one mode, with the existing IsNoBuild permission query deriving its result. Process-level build restrictions still take priority. No global offline switch is added in this batch; metadata networking remains separate.
+- Off gates Gradle, Conan, Sbt and Rebar3 as well as the previously controlled Maven/Go/Npm/NuGet/Python paths. Maven checks policy before process-wide tool-discovery cache reuse, preventing a cached tool from bypassing off and preventing off from poisoning discovery for subsequent tasks. Other preexisting tool-cache limitations are not claimed fixed.
+- On prefers tools over Go vendor and npm lockfile reuse; failed resolution retains available data and emits build_requirement_unmet in existing warnings. Registration failure/disabled reporting is idempotent. Auto retains each ecosystem's original selection/fallback behavior.
+- Targeted build flag/default/invalid-mode, SDK fallback, Maven cache-policy and no-build regression tests pass. Controlled executable evidence verifies that SDK off never executes external dependency tools for Maven/Gradle/Go/Npm/Python/Sbt/Rebar3/Conan fixtures. Initial focused coverage (not a project-wide threshold): model 11.1%, SDK 25.9%, CLI scan 11.3%, Maven 3.6%; legacy low coverage is reported rather than treated as compliance. No full/race suite is claimed.
+- Remote audit removal is a separate following commit: preserve local dependency/SBOM behavior, remove public remote CLI/SDK entries and their dedicated orchestration, without replacing the parsers or adding a compatibility protocol.
+
 ## Python requirements scan-version policy (2026-11-23)
 
 - Select an exact `==`/`===` version first, otherwise the greatest `>=` bound, otherwise the least `<=` bound. Ignore `!=`, `>` and `<` when selecting values and checking conflicts.

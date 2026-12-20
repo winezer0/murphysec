@@ -83,6 +83,7 @@ func ScanNpmProject(ctx context.Context) ([]model.Module, error) {
 	}
 	lockfilePath := filepath.Join(dir, LockFileName)
 	data, e := os.ReadFile(packagePath)
+	hasManifest := e == nil
 	var packageFile *pkgFile
 	if e != nil {
 		if !errors.Is(e, os.ErrNotExist) {
@@ -114,8 +115,12 @@ func ScanNpmProject(ctx context.Context) ([]model.Module, error) {
 		mergePackageJsonIntoModule(&module, packageFile)
 		return []model.Module{module}, nil
 	}
-	if !utils.IsPathExist(lockfilePath) {
+	task := model.UseInspectionTask(ctx)
+	if !utils.IsPathExist(lockfilePath) || (hasManifest && task.BuildMode() == model.BuildOn) {
 		e = doNpmInstallInDir(ctx, dir)
+		if e != nil {
+			task.RecordBuildFailure(ctx, e.Error())
+		}
 		if errors.Is(e, autoBuildDisabled) {
 			return fallbackToManifest()
 		}

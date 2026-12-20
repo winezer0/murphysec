@@ -61,7 +61,7 @@ func scannerScanRun(cmd *cobra.Command, args []string) {
 		SubtaskId:     "",
 		Modules:       nil,
 		Result:        nil,
-		IsNoBuild:     env.DoNotBuild,
+		Build:         model.BuildAuto,
 		IsInternalCmd: true,
 	}
 	ctx = model.WithScanTask(ctx, scantask)

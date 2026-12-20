@@ -3,7 +3,7 @@
 //
 // Offline callers can scan a project and write SPDX without creating files:
 //
-//	result, err := sca.Scan(ctx, sca.Options{Path: projectDir, NoBuild: true})
+//	result, err := sca.Scan(ctx, sca.Options{Path: projectDir, Build: model.BuildOff})
 //	if err != nil {
 //		return err
 //	}
@@ -63,7 +63,7 @@ type Options struct {
 	MavenSourceName     string
 	MavenModuleNames    []string
 	GradleProjectNames  []string
-	NoBuild             bool
+	Build               model.BuildMode
 	Deep                bool
 	SkipSkillScan       bool
 	ScanCodeHash        bool
@@ -135,6 +135,9 @@ func NewClientWithAPI(client *api.Client) (*Client, error) {
 // Scan analyzes a local project and returns its dependency modules. It does
 // not contact the audit service and can be used to produce an SBOM offline.
 func Scan(ctx context.Context, options Options) (*Result, error) {
+	if err := options.Build.Validate(); err != nil {
+		return nil, err
+	}
 	ctx = normalizedContext(ctx)
 	path, err := projectPath(options.Path)
 	if err != nil {
@@ -155,6 +158,12 @@ func ScanTask(ctx context.Context, task *model.ScanTask) error {
 	if task == nil {
 		return errors.New("sca: scan task is nil")
 	}
+	if err := task.Build.Validate(); err != nil {
+		return err
+	}
+	if task.Build == "" {
+		task.Build = model.BuildAuto
+	}
 	ctx = normalizedContext(ctx)
 	ctx = model.WithScanTask(ctx, task)
 	return inspect(ctx)
@@ -168,7 +177,7 @@ func ScanTask(ctx context.Context, task *model.ScanTask) error {
 //	if err != nil {
 //		return err
 //	}
-//	result, err := client.Audit(ctx, sca.Options{Path: projectDir, NoBuild: true})
+//	result, err := client.Audit(ctx, sca.Options{Path: projectDir, Build: model.BuildOff})
 //	if err != nil {
 //		return err
 //	}
@@ -177,6 +186,9 @@ func ScanTask(ctx context.Context, task *model.ScanTask) error {
 //		_ = vulnerability
 //	}
 func (c *Client) Audit(ctx context.Context, options Options) (*Result, error) {
+	if err := options.Build.Validate(); err != nil {
+		return nil, err
+	}
 	if c == nil || c.apiClient == nil {
 		return nil, errors.New("sca: client is nil")
 	}
@@ -200,7 +212,7 @@ func (c *Client) Audit(ctx context.Context, options Options) (*Result, error) {
 		AccessType:         accessType,
 		ScanMode:           model.ScanModeSource,
 		Dir:                path,
-		IsBuild:            !options.NoBuild,
+		IsBuild:            options.Build != model.BuildOff,
 		IsDeep:             options.Deep,
 		ProjectName:        options.ProjectName,
 		ProjectsName:       options.ProjectsName,
@@ -350,7 +362,7 @@ func newScanTask(path string, options Options) *model.ScanTask {
 		ProjectPath:     path,
 		AccessType:      accessType,
 		Mode:            model.ScanModeSource,
-		IsNoBuild:       options.NoBuild,
+		Build:           options.Build,
 		IsAutonomous:    options.ScanCodeHash,
 		SkipSkillScan:   options.SkipSkillScan,
 		MavenModuleName: append([]string(nil), options.MavenModuleNames...),

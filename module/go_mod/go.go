@@ -30,7 +30,7 @@ func (Inspector) InspectProject(ctx context.Context) error {
 	// 已经把 replace、MVS 和 exclude 算完，还标出哪些模块被主模块直接 require。
 	// 只读 go.mod 拿到的是输入而不是结果，两者在 replace 过的项目上版本会不同。
 	// 这条路径也不依赖 go 命令，内网工程可以照常离线使用。
-	if mods, ok := readVendorModules(filepath.Join(task.Dir(), "vendor", "modules.txt")); ok {
+	if mods, ok := readVendorModules(filepath.Join(task.Dir(), "vendor", "modules.txt")); ok && task.BuildMode() != model.BuildOn {
 		addVendorModule(ctx, mods)
 		return nil
 	}
@@ -44,6 +44,11 @@ func (Inspector) InspectProject(ctx context.Context) error {
 			}
 		} else {
 			if err := buildScan(ctx); err != nil {
+				task.RecordBuildFailure(ctx, err.Error())
+				if mods, ok := readVendorModules(filepath.Join(task.Dir(), "vendor", "modules.txt")); ok {
+					addVendorModule(ctx, mods)
+					return nil
+				}
 				ui.Use(ctx).Display(ui.MsgWarn, "通过 go build获取依赖信息失败，可能会导致检测结果不完整或失败，访问 https://murphysec.com/docs/faqs/quick-start-for-beginners/programming-language-supported.html 了解详情")
 				if err := baseScan(ctx); err != nil {
 					return err

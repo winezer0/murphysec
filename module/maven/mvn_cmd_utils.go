@@ -60,6 +60,16 @@ type _MvnCommandResult struct {
 }
 
 func CheckMvnCommand(ctx context.Context, isNoBuild bool) (info *MvnCommandInfo, err error) {
+	// Execution policy must be checked before reusing process-wide tool discovery.
+	if isNoBuild {
+		return nil, ErrMvnDisabled
+	}
+	if env.DisableMvnCommand {
+		return nil, ErrMvnDisabled.Detailed("environment variable NO_MVN set")
+	}
+	if env.DoNotBuild {
+		return nil, ErrMvnDisabled.Detailed("environment variable DO_NOT_BUILD set")
+	}
 	var toolVer = toolver.Get(ctx)
 	var logger = logctx.Use(ctx)
 	if cachedMvnCommandResult != nil {
@@ -77,15 +87,6 @@ func CheckMvnCommand(ctx context.Context, isNoBuild bool) (info *MvnCommandInfo,
 			e:  err,
 		}
 	}()
-	if isNoBuild {
-		return nil, ErrMvnDisabled
-	}
-	if env.DisableMvnCommand {
-		return nil, ErrMvnDisabled.Detailed("environment variable NO_MVN set")
-	}
-	if env.DoNotBuild {
-		return nil, ErrMvnDisabled.Detailed("environment variable DO_NOT_BUILD set")
-	}
 
 	info = &MvnCommandInfo{}
 	info.Path = toolVer.Maven.MavenCommand

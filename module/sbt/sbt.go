@@ -3,7 +3,6 @@ package sbt
 import (
 	"context"
 	"fmt"
-	"github.com/winezer0/murphysec/v3/env"
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/utils"
 	"path/filepath"
@@ -20,12 +19,14 @@ func (i Inspector) CheckDir(ctx context.Context, dir string) bool {
 }
 
 func (i Inspector) InspectProject(ctx context.Context) error {
-	if env.DoNotBuild {
+	task := model.UseInspectionTask(ctx)
+	if task.IsNoBuild() {
+		task.RecordBuildFailure(ctx, "sbt is disabled")
 		return nil
 	}
-	task := model.UseInspectionTask(ctx)
 	dep, e := sbtDependencyTree(ctx, task.Dir())
 	if e != nil {
+		task.RecordBuildFailure(ctx, e.Error())
 		return fmt.Errorf("sbt command: %w", e)
 	}
 	module := model.Module{
