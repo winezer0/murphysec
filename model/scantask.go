@@ -7,21 +7,10 @@ import (
 // ScanTask 表示当前扫描任务
 type ScanTask struct {
 	ProjectPath     string
-	AccessType      AccessType
-	Mode            ScanMode
-	TaskId          string
-	SubtaskId       string
 	SkipSkillScan   bool
 	Modules         []Module
 	CodeFragments   []ComponentCodeFragment
-	Result          *ScanResultResponse
-	SubtaskName     string
-	GitUrl          string
-	MavenSourceId   string
-	MavenSourceName string
 	Build           BuildMode
-	IsInternalCmd   bool
-	IsAutonomous    bool
 	MavenModuleName []string
 
 	AutoBuildCount int
@@ -29,8 +18,6 @@ type ScanTask struct {
 	AutoBuildFailedCount int
 
 	ProjectLicense ProjectLicense
-
-	MaxSbomVersion string
 }
 
 func (s *ScanTask) BuildInspectionTask(dir string) *InspectionTask {

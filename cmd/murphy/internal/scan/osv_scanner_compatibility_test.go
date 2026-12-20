@@ -47,8 +47,8 @@ func TestOSVScannerSBOMCompatibility(t *testing.T) {
 
 	missingProject := filepath.Join(t.TempDir(), "missing-project")
 	missingSBOM := filepath.Join(t.TempDir(), "missing.spdx.json")
-	invalidPath := exec.CommandContext(ctx, cli, "--no-log-file", "dfscan", missingProject,
-		"--build", "off", "--sbom-format", "spdx-json", "--sbom-output", missingSBOM)
+	invalidPath := exec.CommandContext(ctx, cli, "--no-log-file", "sbom", missingProject,
+		"--build", "off", "--format", "spdx-json", "--out", missingSBOM)
 	invalidPathOutput, invalidPathErr := invalidPath.CombinedOutput()
 	var invalidPathExit *exec.ExitError
 	if !errors.As(invalidPathErr, &invalidPathExit) || invalidPathExit.ExitCode() != sbomExitFailure {
@@ -210,8 +210,8 @@ func TestOSVScannerSBOMCompatibility(t *testing.T) {
 			}
 
 			sbom := filepath.Join(t.TempDir(), "bom.spdx.json")
-			generate := exec.CommandContext(ctx, cli, "--no-log-file", "dfscan", project,
-				"--build", "off", "--sbom-format", "spdx-json", "--sbom-output", sbom)
+			generate := exec.CommandContext(ctx, cli, "--no-log-file", "sbom", project,
+				"--build", "off", "--format", "spdx-json", "--out", sbom)
 			generateOutput, generateErr := generate.CombinedOutput()
 			if fixture.incomplete {
 				var exitErr *exec.ExitError
@@ -361,8 +361,8 @@ func TestOSVScannerSBOMCompatibility(t *testing.T) {
 					t.Fatal(err)
 				}
 				sbom := filepath.Join(t.TempDir(), "fixture.spdx.json")
-				generate := exec.CommandContext(ctx, cli, "--no-log-file", "dfscan", project,
-					"--build", "off", "--sbom-format", "spdx-json", "--sbom-output", sbom)
+				generate := exec.CommandContext(ctx, cli, "--no-log-file", "sbom", project,
+					"--build", "off", "--format", "spdx-json", "--out", sbom)
 				if output, err := generate.CombinedOutput(); err != nil {
 					t.Fatalf("generate fixture SBOM: %v\n%s", err, output)
 				}

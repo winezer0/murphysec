@@ -32,9 +32,6 @@ func (i *InspectionTask) RecordBuildFailure(ctx context.Context, detail string) 
 		scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindBuildRequirementUnmet, Content: detail})
 	}
 }
-func (i *InspectionTask) IsInternalCmd() bool {
-	return i.scanTask.IsInternalCmd
-}
 
 // Dir 返回当前扫描器扫描的路径，绝对路径
 func (i *InspectionTask) Dir() string {

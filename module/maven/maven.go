@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/winezer0/murphysec/v3/env"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/infra/ui"
 	"github.com/winezer0/murphysec/v3/model"
@@ -77,18 +76,12 @@ func ScanMavenProject(ctx context.Context, task *model.InspectionTask) ([]model.
 	}
 
 	// analyze pom file
-	env.ScannerShouldEnableMavenBackupScan = useBackupResolver || deps == nil || deps.allEmpty()
 	if useBackupResolver {
-		if env.ScannerScan {
-			return nil, nil
-		} else {
-			ui.Use(ctx).Display(ui.MsgWarn, "通过 Maven获取依赖信息失败，可能会导致检测结果不完整或失败，访问 https://murphysec.com/docs/faqs/quick-start-for-beginners/programming-language-supported.html 了解详情")
-			var e error
-			deps, e = BackupResolve(ctx, dir)
-			if e != nil {
-				log.Error("Use backup resolver failed", zap.Error(e))
-				scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindMavenProfileResolution, Content: e.Error()})
-			}
+		ui.Use(ctx).Display(ui.MsgWarn, "通过 Maven获取依赖信息失败，可能会导致检测结果不完整或失败，访问 https://murphysec.com/docs/faqs/quick-start-for-beginners/programming-language-supported.html 了解详情")
+		deps, e = BackupResolve(ctx, dir)
+		if e != nil {
+			log.Error("Use backup resolver failed", zap.Error(e))
+			scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindMavenProfileResolution, Content: e.Error()})
 		}
 	}
 	if deps == nil {

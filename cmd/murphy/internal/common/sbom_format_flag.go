@@ -22,28 +22,20 @@ const (
 )
 
 type SBOMFormatFlag struct {
-	// Valid reports that the user asked for SBOM-only output. It also puts
-	// the scan into offline mode (no API calls, no terminal UI).
-	Valid bool
-	// Format is the requested format; empty means SBOMFormatMSDX.
+	// Format is the requested local export format, independent of networking.
 	Format string
 }
 
 func (t *SBOMFormatFlag) String() string {
-	// Returning "" when unset keeps pflag from advertising a bogus
-	// "(default invalid)" in the help output.
-	if !t.Valid {
-		return ""
-	}
 	if t.Format == "" {
-		return SBOMFormatMSDX
+		return SBOMFormatSPDX
 	}
 	return t.Format
 }
 
 func (t *SBOMFormatFlag) Set(s string) error {
 	switch s {
-	case "", SBOMFormatMSDX:
+	case SBOMFormatMSDX:
 		t.Format = SBOMFormatMSDX
 	case SBOMFormatSPDX, "spdx":
 		// "spdx" is accepted as a shorthand; the document written out is
@@ -52,7 +44,6 @@ func (t *SBOMFormatFlag) Set(s string) error {
 	default:
 		return fmt.Errorf("unsupported format: %s (supported: %s, %s)", s, SBOMFormatMSDX, SBOMFormatSPDX)
 	}
-	t.Valid = true
 	return nil
 }
 

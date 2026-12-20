@@ -2,7 +2,6 @@ package conan
 
 import (
 	"context"
-	"github.com/winezer0/murphysec/v3/env"
 	"github.com/winezer0/murphysec/v3/errors"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/model"
@@ -60,10 +59,8 @@ func (Inspector) InspectProject(ctx context.Context) error {
 			Kind:    scanerr.KindConanFailed,
 			Content: conanErr.Error(),
 		})
-		if !env.ScannerScan {
-			badConanView(ctx)
-			printConanError(ctx, &conanErr)
-		}
+		badConanView(ctx)
+		printConanError(ctx, &conanErr)
 		return e
 	}
 	if e != nil {

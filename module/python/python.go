@@ -259,7 +259,7 @@ func collectDepsInfo(ctx context.Context, dir string, hostVersionLookup func(con
 			delete(unknownVersionComps, s)
 		}
 	}
-	if hostVersionLookup != nil && !task.IsNoBuild() && !task.IsInternalCmd() && len(unknownVersionComps) != 0 {
+	if hostVersionLookup != nil && !task.IsNoBuild() && len(unknownVersionComps) != 0 {
 		// try to resolve version from pip list
 		m, e := hostVersionLookup(ctx)
 		if e != nil {

@@ -12,33 +12,36 @@ import (
 	"time"
 )
 
-var loggerInitialized = false
-
-var (
-	NoLogFile       bool
-	LogFileOverride string
-	LogLevel        = LogLevelFlag{
-		Level: logger.LevelSilent,
-		Valid: true,
-	}
-)
-
-func InitLogger(ctx context.Context) (context.Context, error) {
-	return InitLogger0(ctx, false)
+type LogOptions struct {
+	NoFile bool
+	File   string
+	Level  LogLevelFlag
 }
 
-func InitLogger0(ctx context.Context, mergeToStdout bool) (context.Context, error) {
-	if loggerInitialized {
-		panic("loggerInitialized == true")
-	}
+type logOptionsKey struct{}
 
+// DefaultLogOptions returns independent CLI logging defaults.
+func DefaultLogOptions() LogOptions {
+	return LogOptions{Level: LogLevelFlag{Level: logger.LevelSilent, Valid: true}}
+}
+
+// WithLogOptions binds logging to one command execution.
+func WithLogOptions(ctx context.Context, options LogOptions) context.Context {
+	return context.WithValue(ctx, logOptionsKey{}, options)
+}
+
+func InitLogger(ctx context.Context) (context.Context, error) {
+	options, ok := ctx.Value(logOptionsKey{}).(LogOptions)
+	if !ok {
+		options = DefaultLogOptions()
+	}
 	consoleCore := zapcore.NewNopCore()
 	jsonCore := zapcore.NewNopCore()
 
 	// 如果日志文件没被禁用
-	if !NoLogFile {
+	if !options.NoFile {
 		// 创建日志文件
-		logFile, e := logger.CreateLogFile(LogFileOverride)
+		logFile, e := logger.CreateLogFile(options.File)
 		if e != nil {
 			return ctx, e
 		}
@@ -47,14 +50,9 @@ func InitLogger0(ctx context.Context, mergeToStdout bool) (context.Context, erro
 	}
 
 	// 有关标准错误流的日志输出
-	var stderr zapcore.WriteSyncer
-	if mergeToStdout {
-		stderr = zapcore.Lock(os.Stdout)
-	} else {
-		stderr = zapcore.Lock(os.Stderr)
-	}
-	if LogLevel.Level > logger.LevelSilent {
-		consoleCore = zapcore.NewCore(logger.ZapConsoleEncoder, stderr, LogLevel.Level.ZapLevel())
+	stderr := zapcore.Lock(os.Stderr)
+	if options.Level.Level > logger.LevelSilent {
+		consoleCore = zapcore.NewCore(logger.ZapConsoleEncoder, stderr, options.Level.Level.ZapLevel())
 	}
 
 	loggerCore := zapcore.NewTee(consoleCore, jsonCore)
@@ -65,8 +63,6 @@ func InitLogger0(ctx context.Context, mergeToStdout bool) (context.Context, erro
 	for _, s := range os.Environ() {
 		_logger.Sugar().Debugf("Env: %s", s)
 	}
-	_logger.Sugar().Infof("Machine id: %s", version.MachineId())
 
-	loggerInitialized = true
 	return logctx.With(ctx, _logger), nil
 }

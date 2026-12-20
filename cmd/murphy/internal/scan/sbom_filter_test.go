@@ -11,14 +11,6 @@ import (
 )
 
 func TestFilterModulesForSBOM_ExcludeDevOnlyUsesExplicitClassification(t *testing.T) {
-	previousExcludeDevDeps := excludeDevDeps
-	previousDirectOnlyDeps := directOnlyDeps
-	excludeDevDeps = true
-	directOnlyDeps = false
-	defer func() {
-		excludeDevDeps = previousExcludeDevDeps
-		directOnlyDeps = previousDirectOnlyDeps
-	}()
 
 	modules := []model.Module{{Dependencies: []model.DependencyItem{
 		{
@@ -38,7 +30,7 @@ func TestFilterModulesForSBOM_ExcludeDevOnlyUsesExplicitClassification(t *testin
 		},
 	}}}
 
-	filterModulesForSBOM(modules)
+	(outputFilters{excludeDevDeps: true}).apply(modules)
 	dependencies := modules[0].Dependencies
 	if len(dependencies) != 2 {
 		t.Fatalf("filtered roots = %d, want 2", len(dependencies))
@@ -77,15 +69,7 @@ func TestNpmLockfileDevDependenciesAreExcludedFromSBOM(t *testing.T) {
 		t.Fatalf("modules=%d, want 1", len(modules))
 	}
 
-	previousExcludeDevDeps := excludeDevDeps
-	previousDirectOnlyDeps := directOnlyDeps
-	excludeDevDeps = true
-	directOnlyDeps = false
-	defer func() {
-		excludeDevDeps = previousExcludeDevDeps
-		directOnlyDeps = previousDirectOnlyDeps
-	}()
-	filterModulesForSBOM(modules)
+	(outputFilters{excludeDevDeps: true}).apply(modules)
 
 	dependencies := modules[0].Dependencies
 	if len(dependencies) != 1 {
@@ -96,5 +80,29 @@ func TestNpmLockfileDevDependenciesAreExcludedFromSBOM(t *testing.T) {
 	}
 	if len(dependencies[0].Dependencies) != 1 || dependencies[0].Dependencies[0].CompName != "shared" {
 		t.Fatalf("production transitive dependencies = %#v, want shared", dependencies[0].Dependencies)
+	}
+}
+
+func TestOutputFilterCombinations(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		filters         outputFilters
+		roots, children int
+	}{
+		{"all", outputFilters{}, 2, 1},
+		{"production", outputFilters{excludeDevDeps: true}, 1, 1},
+		{"direct", outputFilters{directOnlyDeps: true}, 2, 0},
+		{"production-direct", outputFilters{excludeDevDeps: true, directOnlyDeps: true}, 1, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			modules := []model.Module{{Dependencies: []model.DependencyItem{
+				{Component: model.Component{CompName: "runtime"}, DependencyRelation: model.DependencyRelationDirect, Dependencies: []model.DependencyItem{{Component: model.Component{CompName: "transitive"}, DependencyRelation: model.DependencyRelationTransitive}}},
+				{Component: model.Component{CompName: "dev"}, DependencyRelation: model.DependencyRelationDirect, DevOnly: true},
+			}}}
+			tc.filters.apply(modules)
+			if len(modules[0].Dependencies) != tc.roots || len(modules[0].Dependencies[0].Dependencies) != tc.children {
+				t.Fatalf("unexpected projection: %+v", modules)
+			}
+		})
 	}
 }

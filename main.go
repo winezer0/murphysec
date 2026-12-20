@@ -10,6 +10,9 @@ import (
 func main() {
 	if e := murphy.Execute(); e != nil {
 		fmt.Fprintln(os.Stderr, e.Error())
+		if exitcode.Get() != 0 {
+			exitcode.Exit()
+		}
 		os.Exit(1)
 	}
 	exitcode.Exit()

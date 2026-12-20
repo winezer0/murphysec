@@ -1,43 +1,53 @@
 package scan
 
 import (
-	"testing"
-
-	"github.com/spf13/cobra"
 	"github.com/winezer0/murphysec/v3/model"
+	"testing"
 )
 
 func TestBuildCLIContract(t *testing.T) {
-	previous := buildMode
-	t.Cleanup(func() { buildMode = previous })
-	for _, factory := range []struct {
-		name    string
-		command func() *cobra.Command
-	}{
-		{"dfscan", DfCmd}, {"sbom", SbomScan},
-	} {
-		t.Run(factory.name, func(t *testing.T) {
-			for _, value := range []string{"off", "auto", "on"} {
-				buildMode = model.BuildAuto
-				command := factory.command()
-				if command.Flags().Lookup("no-build") != nil {
-					t.Fatal("obsolete flag retained")
-				}
-				if err := command.ParseFlags([]string{"--build=" + value}); err != nil {
-					t.Fatal(err)
-				}
-				if buildMode.String() != value {
-					t.Fatal(buildMode)
-				}
+	for _, value := range []string{"off", "auto", "on"} {
+		t.Run(value, func(t *testing.T) {
+			cmd := SbomScan()
+			if cmd.Flags().Lookup("no-build") != nil {
+				t.Fatal("obsolete flag retained")
 			}
-			buildMode = model.BuildAuto
-			command := factory.command()
-			if err := command.ParseFlags(nil); err != nil || buildMode != model.BuildAuto {
-				t.Fatalf("default=%s err=%v", buildMode, err)
+			if err := cmd.ParseFlags([]string{"--build=" + value}); err != nil {
+				t.Fatal(err)
 			}
-			if err := command.ParseFlags([]string{"--build=invalid"}); err == nil {
-				t.Fatal("invalid mode accepted")
+			if got := cmd.Flags().Lookup("build").Value.String(); got != value {
+				t.Fatalf("build=%s", got)
 			}
 		})
+	}
+	cmd := SbomScan()
+	if got := cmd.Flags().Lookup("build").Value.String(); got != string(model.BuildAuto) {
+		t.Fatalf("default=%s", got)
+	}
+	if err := cmd.ParseFlags([]string{"--build=invalid"}); err == nil {
+		t.Fatal("invalid mode accepted")
+	}
+}
+
+func TestCommandOptionsAreIndependent(t *testing.T) {
+	first, second, environment := SbomScan(), SbomScan(), EnvCmd()
+	if err := first.ParseFlags([]string{"--build=off", "--out=changed.json", "--format=msdx1.1+json", "--exclude-dev", "--maven-settings=private.xml"}); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"build": "auto", "out": "spdx.json", "format": "spdx-json", "exclude-dev": "false", "maven-settings": ""} {
+		if got := second.Flags().Lookup(name).Value.String(); got != want {
+			t.Fatalf("%s=%s want %s", name, got, want)
+		}
+	}
+	if got := environment.Flags().Lookup("format").Value.String(); got != "spdx-json" {
+		t.Fatal(got)
+	}
+	if environment.Flags().Lookup("build") != nil {
+		t.Fatal("environment scan exposes source build policy")
+	}
+	for _, name := range []string{"sbom-format", "sbom-output"} {
+		if first.Flags().Lookup(name) != nil {
+			t.Fatalf("obsolete flag %s", name)
+		}
 	}
 }

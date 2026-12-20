@@ -2,43 +2,34 @@ package scan
 
 import "github.com/winezer0/murphysec/v3/model"
 
-// SBOM output filters.
-//
-// They exist because the dependency graph murphysec builds is the full
-// declared graph, while an SBOM is usually consumed to answer "what ships".
-// Keeping the filtering here rather than in a downstream converter means the
-// emitted document is already the one the scanner should act on.
+type outputFilters struct {
+	excludeDevDeps bool
+	directOnlyDeps bool
+}
 
-// excludeDevDeps drops dependencies flagged as dev-only: test, provided and
-// system scope in Maven, dev dependencies in npm and so on.
-var excludeDevDeps bool
-
-// directOnlyDeps keeps only the dependencies the project itself declares.
-var directOnlyDeps bool
-
-// filterModulesForSBOM applies the requested output filters in place.
-func filterModulesForSBOM(modules []model.Module) {
-	if !excludeDevDeps && !directOnlyDeps {
+// apply filters only this invocation's output tree.
+func (f outputFilters) apply(modules []model.Module) {
+	if !f.excludeDevDeps && !f.directOnlyDeps {
 		return
 	}
 	for i := range modules {
-		modules[i].Dependencies = filterDependencyItems(modules[i].Dependencies)
+		modules[i].Dependencies = f.filterDependencyItems(modules[i].Dependencies)
 	}
 }
 
-func filterDependencyItems(in []model.DependencyItem) []model.DependencyItem {
+func (f outputFilters) filterDependencyItems(in []model.DependencyItem) []model.DependencyItem {
 	if len(in) == 0 {
 		return in
 	}
 	out := in[:0]
 	for _, dep := range in {
-		if excludeDevDeps && dep.DevOnly {
+		if f.excludeDevDeps && dep.DevOnly {
 			continue
 		}
-		if directOnlyDeps && dep.DependencyRelation != model.DependencyRelationDirect {
+		if f.directOnlyDeps && dep.DependencyRelation != model.DependencyRelationDirect {
 			continue
 		}
-		dep.Dependencies = filterDependencyItems(dep.Dependencies)
+		dep.Dependencies = f.filterDependencyItems(dep.Dependencies)
 		out = append(out, dep)
 	}
 	return out

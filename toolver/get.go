@@ -9,6 +9,25 @@ var Default Config
 var postprocessors []func(context.Context, *Config)
 
 type mavenCommandOverrideKey struct{}
+type configKey struct{}
+
+// WithConfig binds a private configuration snapshot to a scan invocation.
+func WithConfig(ctx context.Context, config *Config) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if config == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, configKey{}, cloneConfig(config))
+}
+
+func cloneConfig(config *Config) *Config {
+	copy := *config
+	copy.Maven.AdditionalArgs = append([]string(nil), config.Maven.AdditionalArgs...)
+	copy.Maven.AdditionalPrependArgs = append([]string(nil), config.Maven.AdditionalPrependArgs...)
+	return &copy
+}
 
 func WithMavenCommandOverride(ctx context.Context, command string) context.Context {
 	if ctx == nil {
@@ -19,6 +38,11 @@ func WithMavenCommandOverride(ctx context.Context, command string) context.Conte
 
 func Get(ctx context.Context) *Config {
 	var r = mergeConfig(mergeConfig(&Default, getIntellijConfig()), getFromEnv())
+	if ctx != nil {
+		if config, ok := ctx.Value(configKey{}).(*Config); ok {
+			r = cloneConfig(config)
+		}
+	}
 	for _, it := range postprocessors {
 		it(ctx, r)
 	}

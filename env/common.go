@@ -14,18 +14,9 @@ func envi(name string, defaultValue int) int {
 	}
 }
 
-var ServerURLOverride = os.Getenv("MPS_CLI_SERVER")
-var APITokenOverride = os.Getenv("API_TOKEN")
-var ScannerScan = false
-var ScannerShouldEnableMavenBackupScan = false
-var ScannerShouldEnableGradleBackupScan = false
 var CommandTimeout time.Duration
-var NoWait bool
 var envTlsAllowInsecure bool
-var CliTlsAllowInsecure bool
 var DoNotBuild bool
-var WaitAfterScannerScan bool
-var StorageUploadSBom string
 var DoNotNpmInstall bool
 
 func init() {
@@ -43,10 +34,9 @@ func init() {
 	DoNotBuild, _ = strconv.ParseBool(os.Getenv("DO_NOT_BUILD"))
 	DoNotBuild2, _ := strconv.ParseBool(os.Getenv("MPS_DO_NOT_BUILD"))
 	DoNotBuild = DoNotBuild || DoNotBuild2
-	WaitAfterScannerScan, _ = strconv.ParseBool(os.Getenv("WAIT_AFTER_SCANNER_SCAN"))
 	DoNotNpmInstall, _ = strconv.ParseBool(os.Getenv("DO_NOT_NPM_INSTALL"))
 }
 
 func TlsAllowInsecure() bool {
-	return CliTlsAllowInsecure || envTlsAllowInsecure
+	return envTlsAllowInsecure
 }

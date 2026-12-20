@@ -31,7 +31,7 @@ func TestCollectDepsInfoRetainsVersionsFromNestedRequirements(t *testing.T) {
 		}
 	}
 
-	scanTask := &model.ScanTask{ProjectPath: root, Build: model.BuildOff, IsInternalCmd: true}
+	scanTask := &model.ScanTask{ProjectPath: root, Build: model.BuildOff}
 	ctx := logctx.With(context.Background(), zap.NewNop())
 	ctx = model.WithInspectionTask(ctx, scanTask.BuildInspectionTask(root))
 	got, err := collectDepsInfo(ctx, root, nil)

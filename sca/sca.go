@@ -24,7 +24,6 @@ var ErrInvalidPath = errors.New("sca: project path must be an existing directory
 // Options controls local dependency scanning. Build defaults to auto.
 type Options struct {
 	Path               string
-	AccessType         model.AccessType
 	MavenModuleNames   []string
 	GradleProjectNames []string
 	Build              model.BuildMode
@@ -112,14 +111,8 @@ func inspect(ctx context.Context) error {
 }
 
 func newScanTask(path string, options Options) *model.ScanTask {
-	accessType := options.AccessType
-	if accessType == "" {
-		accessType = model.AccessTypeCli
-	}
 	return &model.ScanTask{
 		ProjectPath:     path,
-		AccessType:      accessType,
-		Mode:            model.ScanModeSource,
 		Build:           options.Build,
 		SkipSkillScan:   options.SkipSkillScan,
 		MavenModuleName: append([]string(nil), options.MavenModuleNames...),

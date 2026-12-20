@@ -1,5 +1,15 @@
 # MurphySec CLI · winezer0 分支
 
+## 本地入口清理（待发布）
+
+仅保留两个业务命令：`sbom <DIR>` 解析源码依赖，`envscan` 采集已安装环境。
+两者使用 `--format spdx-json|msdx1.1+json` 和 `--out <PATH>`，默认格式为 SPDX。
+源码默认写 `spdx.json`，环境默认写 stdout；`--out -` 可显式写 stdout。
+已删除 `dfscan`、`internal scanner_scan`、两处 `machine-id` 命令及旧远程支持 API，不提供兼容别名。SDK Options.AccessType 和仅服务远程协议的 ScanTask 字段也已删除。
+`sbom` 支持所有现有 Maven/Gradle 选择参数，`--build=off|auto|on` 默认 auto，与元数据联网独立。
+旧 `--sbom-format`、`--sbom-output` 参数不再支持。
+
+
 中文 | [English](README_EN.md) | [原项目中文 README](https://github.com/murphysecurity/murphysec/blob/v3/README_ZH.md) | [Original upstream English README](https://github.com/murphysecurity/murphysec/blob/v3/README.md)
 
 本项目基于 [murphysecurity/murphysec](https://github.com/murphysecurity/murphysec)，重点增强本地依赖解析、SPDX 2.3 SBOM 导出及与 osv-scanner 的衔接，仅提供本地解析和导出入口。
@@ -20,13 +30,12 @@
 
 | 类型 | 改动 | 对用户的影响 / 新用法 |
 | --- | --- | --- |
-| **[新增]** | `dfscan` 支持 `--sbom-format spdx-json`，也接受简写 `spdx` | 可在本地导出带 PURL 的 SPDX 2.3，交给第三方漏洞扫描器；原有 `msdx1.1+json` 格式继续支持 |
-| **[修改]** | 原有 `sbom` 命令复用 `dfscan --sbom-format spdx-json` 的处理流程 | 两个入口共享过滤、告警和错误处理；`sbom --out -` 支持标准输出 |
+| **[新增]** | `sbom` 支持 `--format spdx-json`，也接受简写 `spdx` | 可在本地导出带 PURL 的 SPDX 2.3，交给第三方漏洞扫描器；原有 `msdx1.1+json` 格式继续支持 |
 | **[新增]** | `--exclude-dev`、`--direct-only` | 在两种 SBOM 输出格式中按需排除开发依赖、仅保留直接依赖，同时过滤依赖关系 |
 | **[修改]** | 扩展多生态 PURL；补充 SPDX 文档元数据与告警 annotation，稳定关系输出顺序 | 包名不再混入版本；没有 PURL 映射的生态会被明确标记，避免把无法匹配误认为没有漏洞 |
 | **[修复]** | SPDX 依赖图以 `SPDXRef-DOCUMENT DEPENDS_ON` 标记直接依赖，并正确连接扫描到的传递依赖 | 消费方可区分项目直接依赖与包间传递关系，避免依赖链断开 |
-| **[新增]** | `sbom` / `dfscan` 支持 `--maven-command` | 可指定 Maven 可执行文件路径；`sbom` 与 `dfscan` 共用此参数 |
-| **[修复]** | SBOM 路径正确传递 `--build off`；仅指定 `--sbom-output` 时提前报错 | 跳过受此开关控制的构建；导出时必须明确指定 `--sbom-format`，避免意外进入平台扫描 |
+| **[新增]** | `sbom` 支持 `--maven-command` | 可指定 Maven 可执行文件路径；`sbom` 与 `sbom` 共用此参数 |
+| **[修复]** | SBOM 路径正确传递 `--build off`；仅指定 `--out` 时提前报错 | 跳过受此开关控制的构建；导出时必须明确指定 `--format`，避免意外进入平台扫描 |
 | **[修复]** | inspector 失败不再被忽略，扫描策略按实际值序列化 | 本地扫描失败时输出 stderr 提示、非零退出码，并尽可能保留带告警的部分 SBOM；降级原因也写入输出 |
 | **[修改]** | 本地 SBOM 导出的退出码统一为 `0` 完整、`1` 有可用依赖的部分结果、`2` 失败、`3` 正常完成但没有识别到依赖 | 自动化可以区分完整、部分、失败和空结果；空清单不代表“无漏洞” |
 | **[修复]** | Maven 按 type/classifier 区分依赖，修正 scope 遍历、默认本地仓库与父 POM `relativePath` 解析 | 减少依赖合并错误、库的开发依赖误报和 runtime 传递依赖漏报；未配置 `localRepository` 时使用默认 `~/.m2/repository` |
@@ -84,22 +93,22 @@ murphysec sbom /path/to/project --build off --out project.spdx.json
 | 命令 | 用途 | 墨菲平台 API / Token |
 | --- | --- | --- |
 | `sbom <DIR>` | 本地导出 SPDX 2.3；默认写当前工作目录的 `spdx.json` | 不调用 / 不需要 |
-| `dfscan <DIR> --sbom-format spdx-json` | 本地导出 SPDX，提供更多 Maven 等参数；默认写 stdout | 不调用 / 不需要 |
-| `dfscan <DIR> --sbom-format msdx1.1+json` | 本地导出原有私有格式；默认写 stdout | 不调用 / 不需要 |
+| `sbom <DIR> --format spdx-json` | 本地导出 SPDX，提供更多 Maven 等参数；默认写 `spdx.json` | 不调用 / 不需要 |
+| `sbom <DIR> --format msdx1.1+json` | 本地导出原有私有格式；默认写 `spdx.json` | 不调用 / 不需要 |
+| `envscan --format spdx-json --out -` | 导出已安装环境；默认 stdout | 不调用 / 不需要 |
 
 以下是与本地导出相关的常用参数，完整列表以各命令 `--help` 为准。
 
 | 参数 | 适用命令 | 含义 |
 | --- | --- | --- |
 | `--out <FILE>` | `sbom` | 默认 `spdx.json`；`-` 表示 stdout |
-| `--sbom-format <FORMAT>` | `dfscan` | `spdx-json` / `spdx` / `msdx1.1+json`；显式开启本地 SBOM 路径 |
-| `--sbom-output <FILE>` | `dfscan` | 默认 `-`；必须搭配 `--sbom-format` |
-| `--build off` | `sbom` / `sbom` / `dfscan` | 跳过受支持的项目构建，完整性取决于现有依赖数据 |
-| `--exclude-dev` **[新增]** | `sbom` / `dfscan` 的 SBOM 输出 | 排除被解析器标为非运行时的依赖，如 Maven test/provided/system、npm dev |
-| `--direct-only` **[新增]** | `sbom` / `dfscan` 的 SBOM 输出 | 仅保留直接依赖，可与 `--exclude-dev` 组合 |
-| `--maven-command <PATH>` **[新增]** | `sbom` / `dfscan` | 指定 Maven 可执行文件 |
-| `--maven-settings <FILE>` | `dfscan` | 指定 Maven settings 文件 |
-| `--maven-arg=<ARG>` / `--maven-prepend-arg=<ARG>` | `sbom` / `dfscan` | 追加 / 前置一个 Maven 参数，可重复；以 `-` 开头的值建议使用 `=` 传入 |
+| `--format <FORMAT>` | `sbom` | `spdx-json` / `spdx` / `msdx1.1+json`；默认 spdx-json |
+| `--build off` | `sbom` | 跳过受支持的项目构建，完整性取决于现有依赖数据 |
+| `--exclude-dev` **[新增]** | `sbom` 的 SBOM 输出 | 排除被解析器标为非运行时的依赖，如 Maven test/provided/system、npm dev |
+| `--direct-only` **[新增]** | `sbom` 的 SBOM 输出 | 仅保留直接依赖，可与 `--exclude-dev` 组合 |
+| `--maven-command <PATH>` **[新增]** | `sbom` | 指定 Maven 可执行文件 |
+| `--maven-settings <FILE>` | `sbom` | 指定 Maven settings 文件 |
+| `--maven-arg=<ARG>` / `--maven-prepend-arg=<ARG>` | `sbom` | 追加 / 前置一个 Maven 参数，可重复；以 `-` 开头的值建议使用 `=` 传入 |
 | `--no-log-file` / `--log-level debug` | 全局 | 禁止写日志文件 / 输出排查日志 |
 
 输出目录需预先存在；同名输出文件会被覆盖。两个过滤参数控制导出的依赖树，不是文件目录排除规则。
@@ -109,17 +118,17 @@ murphysec sbom /path/to/project --build off --out project.spdx.json
 ### 本地 SPDX 与原格式
 
 ```bash
-# 简化入口，与下一条共享 SPDX 输出流程
+# 默认 SPDX 输出
 murphysec sbom /path/to/project --build off --out project.spdx.json
 
-# 完整参数入口
-murphysec dfscan /path/to/project --build off --sbom-format spdx-json --sbom-output project.spdx.json
+# 显式选择格式
+murphysec sbom /path/to/project --build off --format spdx-json --out project.spdx.json
 
 # 原私有格式：modules、scan_warnings_codes 等字段
-murphysec dfscan /path/to/project --build off --sbom-format msdx1.1+json --sbom-output project.msdx.json
+murphysec sbom /path/to/project --build off --format msdx1.1+json --out project.msdx.json
 
 # stdout；也可使用 sbom --out -
-murphysec dfscan /path/to/project --build off --sbom-format spdx-json --sbom-output -
+murphysec sbom /path/to/project --build off --format spdx-json --out -
 
 # 只输出运行时直接依赖
 murphysec sbom /path/to/project --build off --exclude-dev --direct-only --out runtime-direct.spdx.json
@@ -127,7 +136,7 @@ murphysec sbom /path/to/project --build off --exclude-dev --direct-only --out ru
 
 ### SBOM-only 退出码
 
-以下退出码只适用于 `sbom` 和带 `--sbom-format` 的 `dfscan` 本地导出模式；在线平台扫描命令不在此范围内。
+以下退出码适用于 `sbom` 和 `envscan` 本地导出。参数解析错误会返回非零；扫描和输出错误使用下表状态。
 
 | 退出码 | 含义 |
 | --- | --- |
@@ -157,13 +166,12 @@ func exportSPDX(ctx context.Context, projectDir string) error {
 
 ```bash
 # 构建法：自定义 Maven 路径和 settings，可能下载插件/依赖
-murphysec dfscan /path/to/java-project --sbom-format spdx-json --sbom-output java.spdx.json --maven-command /opt/apache-maven/bin/mvn --maven-settings /path/to/settings.xml
+murphysec sbom /path/to/java-project --format spdx-json --out java.spdx.json --maven-command /opt/apache-maven/bin/mvn --maven-settings /path/to/settings.xml
 
 # [新增] 静态法：显式选择 prod profile，并提供属性
-murphysec dfscan /path/to/java-project --build off --sbom-format spdx-json --sbom-output java-prod.spdx.json --maven-arg=-Pprod --maven-arg=-Denv=prod
+murphysec sbom /path/to/java-project --build off --format spdx-json --out java-prod.spdx.json --maven-arg=-Pprod --maven-arg=-Denv=prod
 ```
 
-上述 Maven 专用参数应使用 `dfscan`；`sbom` 只提供简化的导出参数。**[新增]** 静态法会合并已激活项目 profile 的依赖、依赖管理及属性；无法解析的激活条件会产生告警。构建法的 profile 行为限制见下文。
 
 ### npm 独立锁文件、Go vendor
 
@@ -191,7 +199,7 @@ osv-scanner scan source --lockfile project.spdx.json --format json --output-file
 
 ### 远程审计入口移除
 
-本分支仅提供本地依赖解析和 SBOM 导出。已删除 CLI 平台审计命令及认证参数，以及 SDK `Audit`、`NewClient`、`NewClientWithAPI`。未指定格式的 `dfscan` 会报错，不再转入远程审计。依赖仓库元数据下载仍可联网。
+CLI 平台命令、SDK Audit/NewClient、低层 api/codehash/chunkupload 上报包、token 文件和旧远程结果模型已删除。依赖元数据下载、本地许可证与代码片段扫描保留。
 
 ## 生态与 PURL
 
@@ -212,10 +220,9 @@ osv-scanner scan source --lockfile project.spdx.json --format json --output-file
 
 | 旧用法 / 场景 | 当前行为与建议 |
 | --- | --- |
-| `dfscan DIR --sbom-output out.json` | **[修改]** 缺少 `--sbom-format` 会报错；改为 `--sbom-format spdx-json --sbom-output out.spdx.json`，或显式选择原 msdx 格式 |
 | `sbom DIR --out out.json` | 命令保留；**[修改]** 复用统一导出流程，可增加过滤参数；交给 OSV 时建议改用 `.spdx.json` 后缀 |
-| `sbom --type ...` | 旧命令隐藏的 `--type` 参数已移除；格式固定为 SPDX JSON，无需传入 |
-| 用 `--json` 请求本地 SBOM | `--json` 已随平台审计入口删除；本地导出使用 `sbom` 或 `dfscan --sbom-format ...` |
+| `sbom --type ...` | 旧命令隐藏的 `--type` 参数已移除；使用 `--format` 选择格式，默认 SPDX JSON |
+| 用 `--json` 请求本地 SBOM | `--json` 已随平台审计入口删除；本地导出使用 `sbom` 或 `sbom --format ...` |
 | 本地扫描退出非零但仍有 SBOM 文件 | **[修改]** inspector 失败时可能保留部分结果；检查 stderr、SPDX `annotations` 或 msdx `scan_warnings_codes`，勿将文件存在视为成功 |
 | 降级扫描退出 0 | 仍可能包含 `mvn_not_found`、`mvn_failed`、`mvn_profile_activation_unknown` 等告警；自动化流程需同时检查输出中的告警 |
 | Maven 构建法 profile | 当前仍把收集到的全部 profile ID 传给 Maven `-P`，可能激活本不应生效的 profile；需按激活条件分析时可使用 `--build off` 静态法，并检查结果 |

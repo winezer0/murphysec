@@ -1,5 +1,15 @@
 # MurphySec CLI · winezer0 fork
 
+## Local entry-point cleanup (unreleased)
+
+The two business commands are `sbom <DIR>` for source dependencies and `envscan` for installed components.
+Both accept `--format spdx-json|msdx1.1+json` and `--out <PATH>`, defaulting to SPDX.
+Source output defaults to `spdx.json`; environment output defaults to stdout. Use `--out -` explicitly for stdout.
+`dfscan`, `internal scanner_scan`, both `machine-id` commands and the old remote support APIs are removed without aliases. SDK Options.AccessType and remote-only ScanTask fields are also removed.
+`sbom` accepts the existing Maven/Gradle selection options. `--build=off|auto|on` defaults to auto, independently of metadata networking.
+The old `--sbom-format` and `--sbom-output` flags are removed.
+
+
 [中文](README.md) | English | [Original upstream Chinese README](https://github.com/murphysecurity/murphysec/blob/v3/README_ZH.md) | [Original upstream English README](https://github.com/murphysecurity/murphysec/blob/v3/README.md)
 
 This project is based on [murphysecurity/murphysec](https://github.com/murphysecurity/murphysec). This fork focuses on local dependency resolution, SPDX 2.3 SBOM export, and integration with osv-scanner, providing local resolution and export entry points.
@@ -20,13 +30,12 @@ This project is based on [murphysecurity/murphysec](https://github.com/murphysec
 
 | Type | Change | Effect / usage |
 | --- | --- | --- |
-| **[Added]** | `dfscan --sbom-format spdx-json`, with `spdx` as a shorthand | Export local SPDX 2.3 with PURLs for external vulnerability scanners; the existing `msdx1.1+json` format remains supported |
-| **[Changed]** | The existing `sbom` command delegates to the `dfscan --sbom-format spdx-json` pipeline | Both commands share filters, warnings, and error handling; `sbom --out -` writes to stdout |
+| **[Added]** | `sbom --format spdx-json`, with `spdx` as a shorthand | Export local SPDX 2.3 with PURLs for external vulnerability scanners; the existing `msdx1.1+json` format remains supported |
 | **[Added]** | `--exclude-dev` and `--direct-only` | Filter packages and relationships in either SBOM output format |
 | **[Changed]** | More ecosystem PURLs, additional SPDX metadata, warning annotations, and stable relationship ordering | Package names no longer include their versions; missing PURL mappings are reported explicitly so an identification gap is visible |
 | **[Fixed]** | SPDX marks direct dependencies with `SPDXRef-DOCUMENT DEPENDS_ON` and correctly links scanned transitive dependencies | Consumers can distinguish project dependencies from package-to-package dependency edges without broken chains |
-| **[Added]** | `--maven-command` on `sbom` / `dfscan` | Select a Maven executable; both local source commands accept this option |
-| **[Fixed]** | Forward `--build off` to the SBOM scan task; reject `--sbom-output` without a format | Skip supported build paths; require an explicit SBOM format to avoid accidentally selecting a platform scan |
+| **[Added]** | `--maven-command` on `sbom` | Select a Maven executable; both local source commands accept this option |
+| **[Fixed]** | Forward `--build off` to the SBOM scan task; reject `--out` without a format | Skip supported build paths; require an explicit SBOM format to avoid accidentally selecting a platform scan |
 | **[Fixed]** | Inspector failures are surfaced; scan strategies serialize their actual values | Local inspector failures produce stderr diagnostics and a nonzero exit code, while preserving a partial SBOM where possible; degradation warnings are included in the output |
 | **[Changed]** | Local SBOM export uses unified exit codes: `0` complete, `1` partial with usable dependencies, `2` failed, and `3` completed with no recognized dependencies | Automation can distinguish complete, partial, failed, and empty results; an empty inventory does not mean “no vulnerabilities” |
 | **[Fixed]** | Maven dependency identity includes type/classifier; corrected scope traversal, default local repository, and parent POM `relativePath` resolution | Reduce incorrect merges, library development dependencies, and missing runtime transitives; use `~/.m2/repository` when settings omit `localRepository` |
@@ -84,22 +93,22 @@ Local export without platform API calls does not guarantee a disconnected run: p
 | Command | Purpose | MurphySec platform API / token |
 | --- | --- | --- |
 | `sbom <DIR>` | Export local SPDX 2.3; default output is `spdx.json` in the working directory | No / not required |
-| `dfscan <DIR> --sbom-format spdx-json` | Export local SPDX with additional Maven options; default output is stdout | No / not required |
-| `dfscan <DIR> --sbom-format msdx1.1+json` | Export the existing private format locally; default output is stdout | No / not required |
+| `sbom <DIR> --format spdx-json` | Export local SPDX with additional Maven options; default output is `spdx.json` | No / not required |
+| `sbom <DIR> --format msdx1.1+json` | Export the existing private format locally; default output is `spdx.json` | No / not required |
+| `envscan --format spdx-json --out -` | Export installed components; default stdout | No / not required |
 
 Common options for local export follow. Each command's `--help` is the full reference.
 
 | Option | Commands | Meaning |
 | --- | --- | --- |
 | `--out <FILE>` | `sbom` | Defaults to `spdx.json`; `-` selects stdout |
-| `--sbom-format <FORMAT>` | `dfscan` | `spdx-json` / `spdx` / `msdx1.1+json`; explicitly selects local SBOM export |
-| `--sbom-output <FILE>` | `dfscan` | Defaults to `-`; requires `--sbom-format` |
-| `--build off` | `sbom` / `sbom` / `dfscan` | Skip supported build paths; completeness depends on available dependency data |
-| `--exclude-dev` **[Added]** | `sbom` / SBOM output from `dfscan` | Remove dependencies marked as non-runtime, including Maven test/provided/system and npm dev |
-| `--direct-only` **[Added]** | `sbom` / SBOM output from `dfscan` | Keep only direct dependencies; can be combined with `--exclude-dev` |
-| `--maven-command <PATH>` **[Added]** | `sbom` / `dfscan` | Select the Maven executable |
-| `--maven-settings <FILE>` | `dfscan` | Select a Maven settings file |
-| `--maven-arg=<ARG>` / `--maven-prepend-arg=<ARG>` | `sbom` / `dfscan` | Append / prepend one Maven argument; repeat as needed and use `=` for values starting with `-` |
+| `--format <FORMAT>` | `sbom` | `spdx-json` / `spdx` / `msdx1.1+json`; defaults to spdx-json |
+| `--build off` | `sbom` | Skip supported build paths; completeness depends on available dependency data |
+| `--exclude-dev` **[Added]** | `sbom` | Remove dependencies marked as non-runtime, including Maven test/provided/system and npm dev |
+| `--direct-only` **[Added]** | `sbom` | Keep only direct dependencies; can be combined with `--exclude-dev` |
+| `--maven-command <PATH>` **[Added]** | `sbom` | Select the Maven executable |
+| `--maven-settings <FILE>` | `sbom` | Select a Maven settings file |
+| `--maven-arg=<ARG>` / `--maven-prepend-arg=<ARG>` | `sbom` | Append / prepend one Maven argument; repeat as needed and use `=` for values starting with `-` |
 | `--no-log-file` / `--log-level debug` | Global | Disable log files / enable diagnostic logging |
 
 Create output directories first. Existing output files are overwritten. The two dependency filters affect the exported graph; they do not exclude filesystem directories.
@@ -109,17 +118,17 @@ Create output directories first. Existing output files are overwritten. The two 
 ### Local SPDX and the original format
 
 ```bash
-# Simplified entry point; shares the SPDX pipeline with the next command
+# Default SPDX output
 murphysec sbom /path/to/project --build off --out project.spdx.json
 
-# Full option set
-murphysec dfscan /path/to/project --build off --sbom-format spdx-json --sbom-output project.spdx.json
+# Explicit format selection
+murphysec sbom /path/to/project --build off --format spdx-json --out project.spdx.json
 
 # Original private format: modules, scan_warnings_codes, etc.
-murphysec dfscan /path/to/project --build off --sbom-format msdx1.1+json --sbom-output project.msdx.json
+murphysec sbom /path/to/project --build off --format msdx1.1+json --out project.msdx.json
 
 # stdout; sbom --out - also works
-murphysec dfscan /path/to/project --build off --sbom-format spdx-json --sbom-output -
+murphysec sbom /path/to/project --build off --format spdx-json --out -
 
 # Runtime direct dependencies only
 murphysec sbom /path/to/project --build off --exclude-dev --direct-only --out runtime-direct.spdx.json
@@ -127,7 +136,7 @@ murphysec sbom /path/to/project --build off --exclude-dev --direct-only --out ru
 
 ### SBOM-only exit codes
 
-These exit codes apply only to local export through `sbom` and `dfscan --sbom-format`.
+These exit codes apply to local export through `sbom` and `envscan`. Argument parsing fails nonzero; scan and output errors use the statuses below.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -157,13 +166,12 @@ func exportSPDX(ctx context.Context, projectDir string) error {
 
 ```bash
 # Build-based scan: custom Maven and settings; may download plugins/dependencies
-murphysec dfscan /path/to/java-project --sbom-format spdx-json --sbom-output java.spdx.json --maven-command /opt/apache-maven/bin/mvn --maven-settings /path/to/settings.xml
+murphysec sbom /path/to/java-project --format spdx-json --out java.spdx.json --maven-command /opt/apache-maven/bin/mvn --maven-settings /path/to/settings.xml
 
 # [Added] Static resolution: explicitly activate prod and supply a property
-murphysec dfscan /path/to/java-project --build off --sbom-format spdx-json --sbom-output java-prod.spdx.json --maven-arg=-Pprod --maven-arg=-Denv=prod
+murphysec sbom /path/to/java-project --build off --format spdx-json --out java-prod.spdx.json --maven-arg=-Pprod --maven-arg=-Denv=prod
 ```
 
-Use `dfscan` for these Maven-specific options; `sbom` exposes only the simplified export options. **[Added]** Static resolution merges dependencies, dependency management, and properties from active project profiles. Unresolved activation conditions generate warnings. See the build-based profile limitation below.
 
 ### Standalone npm lockfiles and Go vendor projects
 
@@ -191,7 +199,7 @@ The repository includes parser compatibility tests and fixed offline vulnerabili
 
 ### Remote audit entry points removed
 
-This fork provides local dependency resolution and SBOM export. CLI platform audit commands and authentication flags, and SDK `Audit`, `NewClient`, and `NewClientWithAPI`, have been removed. `dfscan` without a format fails instead of selecting a remote audit. Dependency metadata resolution can still use the network.
+Platform commands, SDK Audit/NewClient, low-level api/codehash/chunkupload packages, token files and remote result models are removed. Dependency metadata networking, local license and code-fragment inspection remain.
 
 ## Ecosystems and PURLs
 
@@ -212,10 +220,9 @@ Current inspectors include Maven, Gradle, Ivy, SBT, npm, Yarn, pnpm, Go, Python 
 
 | Previous usage / scenario | Current behavior and guidance |
 | --- | --- |
-| `dfscan DIR --sbom-output out.json` | **[Changed]** Fails without `--sbom-format`; use `--sbom-format spdx-json --sbom-output out.spdx.json` or explicitly choose msdx |
 | `sbom DIR --out out.json` | Still supported; **[Changed]** uses the shared pipeline and accepts filters; prefer `.spdx.json` when passing output to OSV |
-| `sbom --type ...` | The old hidden `--type` option has been removed; the format is fixed to SPDX JSON |
-| Expecting local SBOM output from `--json` | `--json` was removed with platform audit entry points; use `sbom` or `dfscan --sbom-format ...` for local export |
+| `sbom --type ...` | The old hidden `--type` option has been removed; use `--format`, defaulting to SPDX JSON |
+| Expecting local SBOM output from `--json` | `--json` was removed with platform audit entry points; use `sbom` or `sbom --format ...` for local export |
 | Nonzero local scan exit with an existing SBOM | **[Changed]** Inspector failures may leave partial results; inspect stderr, SPDX `annotations`, or msdx `scan_warnings_codes` rather than treating file existence as success |
 | Exit code 0 after degraded resolution | Warnings such as `mvn_not_found`, `mvn_failed`, or `mvn_profile_activation_unknown` may still exist; automation should inspect output warnings too |
 | Maven build-based profiles | All collected profile IDs are still passed to Maven `-P`, potentially activating profiles that should be inactive; consider `--build off` static resolution for activation-aware analysis and inspect the result |

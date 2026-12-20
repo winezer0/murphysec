@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/murphysec/v3/env"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/infra/ui"
 	"github.com/winezer0/murphysec/v3/model"
@@ -54,7 +53,6 @@ func (Inspector) CheckDir(ctx context.Context, dir string) bool {
 func (Inspector) InspectProject(ctx context.Context) error {
 	logger := logctx.Use(ctx)
 	task := model.UseInspectionTask(ctx)
-	allowFallback := !env.ScannerScan
 	doOld := false
 	registeredAutoBuild := task.RegisterAutoBuild(ctx)
 
@@ -72,24 +70,17 @@ func (Inspector) InspectProject(ctx context.Context) error {
 			})
 			logger.Warn("multipleBuilds no build")
 			ui.Use(ctx).Display(ui.MsgWarn, "通过 Nuget获取依赖信息失败，可能会导致检测结果不完整或失败，访问 https://murphysec.com/docs/faqs/quick-start-for-beginners/programming-language-supported.html 了解详情")
-			if allowFallback {
-				e = noBuildEntrance(ctx, task, &doOld)
-			}
-		} else if allowFallback {
-			e = noBuildEntrance(ctx, task, &doOld)
 		}
 	} else {
 		registeredAutoBuild.MarkDisabled()
 		scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindBuildDisabled})
 		logger.Warn("multipleBuilds no build")
-		if allowFallback {
-			e = noBuildEntrance(ctx, task, &doOld)
-		}
 	}
+	e = noBuildEntrance(ctx, task, &doOld)
 	if e != nil {
 		logger.Sugar().Error(e)
 	}
-	if doOld && allowFallback {
+	if doOld {
 		packagesFilePath := filepath.Join(task.Dir(), "packages.config")
 		if checkPackagesIsExistence(packagesFilePath) {
 			return scanPackage(task, packagesFilePath)

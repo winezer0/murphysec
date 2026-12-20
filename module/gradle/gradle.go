@@ -14,7 +14,6 @@ import (
 	"sync"
 
 	"github.com/repeale/fp-go"
-	"github.com/winezer0/murphysec/v3/env"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/infra/sl"
 	"github.com/winezer0/murphysec/v3/model"
@@ -68,19 +67,12 @@ func (Inspector) InspectProject(ctx context.Context) error {
 			logger.Warnf("gradle failed: %s", e)
 		}
 	}
-	if len(rs) == 0 && !env.ScannerScan {
+	if len(rs) == 0 {
 		// if no module found, use a backup solution
 		if m := backupParser(ctx, dir); m != nil {
 			tm := m.BaseModule(dir)
 			tm.ScanStrategy = model.ScanStrategyBackup
 			rs = append(rs, tm)
-		}
-	}
-	env.ScannerShouldEnableGradleBackupScan = true
-	for _, i := range rs {
-		if len(i.Dependencies) != 0 {
-			env.ScannerShouldEnableGradleBackupScan = false
-			break
 		}
 	}
 	for _, it := range rs {
