@@ -170,6 +170,23 @@ SDK 显式注入的 `http.DefaultClient.Transport` 或替换后的 `http.Default
 
 普通模块和依赖不要求配置 Profile。静态解析中，未知激活条件按启用处理并保留诊断，显式禁用优先；构建模式保留 Maven 原生激活行为。
 
+仓库超时、404、认证失败或 POM 无效后，会尝试下一个独立配置的仓库；任务取消后停止。镜像会替换匹配仓库，不会因失败自动绕过镜像访问原站。可在 settings 的激活 Profile 中按顺序声明主仓库和不同 ID 的备用仓库，例如：
+
+```xml
+<profiles>
+  <profile>
+    <id>sca-repositories</id>
+    <repositories>
+      <repository><id>central</id><url>https://repo1.maven.org/maven2/</url></repository>
+      <repository><id>central-backup</id><url>https://repo1.maven.org/maven2/</url></repository>
+    </repositories>
+  </profile>
+</profiles>
+<activeProfiles><activeProfile>sca-repositories</activeProfile></activeProfiles>
+```
+
+以上为 `<settings>` 内的片段。当现有镜像仅匹配 `central` 时，先请求其镜像，再请求 `central-backup`；若使用 `mirrorOf=*`，备用项也会被镜像替换，需按实际策略明确排除，例如 `*,!central-backup`。每个仓库只使用其自身 ID 对应的凭据；全部失败时保留已知组件并报告解析不完整。SDK 每次按当前扫描配置探测 Maven，不再跨扫描缓存命令、settings、JavaHome、参数或探测失败。
+
 ```bash
 # 构建法：自定义 Maven 路径和 settings，可能下载插件/依赖
 murphysec sbom /path/to/java-project --format spdx-json --out java.spdx.json --maven-command /opt/apache-maven/bin/mvn --maven-settings /path/to/settings.xml

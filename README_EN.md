@@ -170,6 +170,23 @@ An explicitly injected `http.DefaultClient.Transport` or replaced `http.DefaultT
 
 Regular modules and dependencies do not require profiles. Static resolution conservatively enables unknown activation conditions with diagnostics; explicit disable takes precedence. Build mode retains Maven's native activation behavior.
 
+Repository timeouts, 404s, authentication failures and invalid POMs advance to the next independently configured repository; cancellation stops lookup. Mirrors replace matched repositories and are never bypassed automatically. To configure failover, declare primary and backup repositories with distinct IDs in an active settings profile:
+
+```xml
+<profiles>
+  <profile>
+    <id>sca-repositories</id>
+    <repositories>
+      <repository><id>central</id><url>https://repo1.maven.org/maven2/</url></repository>
+      <repository><id>central-backup</id><url>https://repo1.maven.org/maven2/</url></repository>
+    </repositories>
+  </profile>
+</profiles>
+<activeProfiles><activeProfile>sca-repositories</activeProfile></activeProfiles>
+```
+
+This is a fragment inside `<settings>`. If the existing mirror matches only `central`, its mirror is tried before `central-backup`. A `mirrorOf=*` rule also replaces the backup; explicitly exclude it when intended, for example `*,!central-backup`. Credentials remain scoped to each repository ID. Complete lookup failure retains known components with incomplete-coverage diagnostics. The SDK probes Maven using each scan's current configuration without caching commands, settings, JavaHome, arguments or probe failures across scans.
+
 ```bash
 # Build-based scan: custom Maven and settings; may download plugins/dependencies
 murphysec sbom /path/to/java-project --format spdx-json --out java.spdx.json --maven-command /opt/apache-maven/bin/mvn --maven-settings /path/to/settings.xml
