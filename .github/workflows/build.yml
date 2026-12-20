@@ -75,7 +75,7 @@ jobs:
         run: go mod download
 
       - name: Test local version audit, inspectors and parsers
-        run: go test -mod=readonly ./internal/versionaudit ./inspector ./module/... ./cmd/murphy/internal/scan
+        run: go test -mod=readonly ./internal/versionaudit ./inspector ./module/... ./cmd/murphy/internal/scan ./sca ./cmd/murphy
 
   build:
     needs: [resolve-version, test]

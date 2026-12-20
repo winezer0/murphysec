@@ -1,5 +1,12 @@
 # Implementation notes
 
+## Reviewed Maven repository failure handling (2026-12-20)
+
+- Adopt only fetcher/resolver failure handling and its tests from the frozen remediation worktree. Leave that worktree, its index and graph/HTTP-client API proposals unchanged. No cross-repository package or SDK client injection is added.
+- Try the next repository after a transport/status/parse failure, preserve the final cause when none succeeds, reset SNAPSHOT filename selection per repository, stop immediately on caller cancellation, and avoid caching cancellation/deadline errors in either fetcher or resolver caches.
+- Each Maven HTTP request has a 10-second deadline covering headers and body, without imposing a total source-download deadline. Preserve http.DefaultClient and its environment-proxy behavior. Enforce the existing 4 MiB body limit for both declared-length and chunked responses.
+- Regression checks cover failed-first/successful-second repositories, in-flight cancellation followed by a fresh resolve, an earlier caller deadline, a stalled request followed by successful fallback, and exact/oversized/chunked bodies. The release test scope (local version policy, inspectors, all parser packages, local SDK and CLI) and targeted vet pass. Real-project acceptance is recorded in the consuming TanSpec repository; unit checks alone do not establish complete Maven repository/settings semantics.
+
 ## Local-only public scan entry points (2026-12-20)
 
 - Remove CLI platform audit commands, authentication flags and dedicated upload/polling/webhook orchestration. Keep source SBOM, explicit-format dfscan, environment SBOM and internal local inspection commands. Remove SDK Client/Config/NewClient/NewClientWithAPI/Audit and remote-only Options/Result fields directly, without aliases.

@@ -2,6 +2,7 @@ package maven
 
 import (
 	"context"
+	"errors"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"go.uber.org/zap"
 )
@@ -25,6 +26,12 @@ func (r *PomResolver) fetchPom(ctx context.Context, coordinate Coordinate) (*Unr
 }
 
 func (r *PomResolver) ResolvePom(ctx context.Context, coordinate Coordinate) (*Pom, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if pom, e := r.resolvedCache.get(coordinate); pom != nil || e != nil {
 		return pom, e
 	}
@@ -32,7 +39,9 @@ func (r *PomResolver) ResolvePom(ctx context.Context, coordinate Coordinate) (*P
 	c.resolver = r
 	pom, err := c._resolve(ctx, coordinate)
 	if err != nil {
-		r.resolvedCache.storeErr(coordinate, err)
+		if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+			r.resolvedCache.storeErr(coordinate, err)
+		}
 	} else {
 		r.resolvedCache.storePom(coordinate, pom)
 	}

@@ -7,9 +7,14 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"time"
 )
 
-const httpRemoteMaxBody = 4 * 1024 * 1024
+const (
+	httpRemoteMaxBody  = 4 * 1024 * 1024
+	httpRemoteTimeout  = 10 * time.Second
+	remoteBodyTooLarge = "Maven repository response body too large"
+)
 
 func newHttpRemote(baseURL url.URL) *httpRemote {
 	return &httpRemote{baseURL: baseURL}
@@ -20,6 +25,11 @@ type httpRemote struct {
 }
 
 func (h *httpRemote) GetPath(ctx context.Context, _path string) ([]byte, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(ctx, httpRemoteTimeout)
+	defer cancel()
 	u := h.baseURL
 	u.Path = path.Join(u.Path, _path)
 	request, e := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
@@ -40,9 +50,16 @@ func (h *httpRemote) GetPath(ctx context.Context, _path string) ([]byte, error) 
 		return nil, fmt.Errorf("http status %d - %s", resp.StatusCode, resp.Status)
 	}
 	if resp.ContentLength > httpRemoteMaxBody {
-		return nil, fmt.Errorf("response body too large")
+		return nil, fmt.Errorf(remoteBodyTooLarge)
 	}
-	return io.ReadAll(resp.Body)
+	data, err := io.ReadAll(io.LimitReader(resp.Body, httpRemoteMaxBody+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > httpRemoteMaxBody {
+		return nil, fmt.Errorf(remoteBodyTooLarge)
+	}
+	return data, nil
 }
 
 func (h *httpRemote) String() string {
