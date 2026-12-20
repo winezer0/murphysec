@@ -164,7 +164,9 @@ func exportSPDX(ctx context.Context, projectDir string) error {
 
 ### Maven 专用参数与 profile
 
-静态解析会合并 Maven 安装目录的 `conf/settings.xml` 与用户的 `~/.m2/settings.xml`，用户配置优先；`--maven-settings` 替换默认用户文件。显式文件缺失或已有文件无法读取、XML 无效时会报错，不再静默回退。安装目录可来自指定 Maven 命令、`MAVEN_HOME`、`M2_HOME` 或 PATH，读取配置不执行 Maven。
+静态解析会合并 Maven 安装目录的 `conf/settings.xml` 与用户的 `~/.m2/settings.xml`，用户配置优先；`--maven-settings` 替换默认用户文件。通过 Maven 参数入口传入的 `-gs`/`--global-settings`、`-is`/`--install-settings`、`-s`/`--settings` 也会选择对应配置层，支持独立参数及 `=` 写法，相对路径按项目目录解释；优先级与命令一致，为前置参数、显式用户配置、追加参数。文件缺失、不可读或 XML 无效时保留独立有效配置及本地依赖事实，并输出不完整诊断；不会使用被替换的默认文件，也不会因此启用隐式公共仓库。安装目录可来自指定 Maven 命令、`MAVEN_HOME`、`M2_HOME` 或 PATH，读取配置不执行 Maven。
+
+原生解析暂不加载 Maven 4 项目级 `.mvn/settings.xml`，会检测并明确诊断；`-ps`/`--project-settings` 指定的文件也一样处理。不会导入项目文件中的凭据或本地仓库路径。父 POM 和导入 BOM 的范围在模型继承/导入前选定具体版本，复用原生版本目录和仓库策略；模型失败后，已知但无法确定版本的依赖仍保留为无版本组件，并标记审计覆盖不足。
 
 SDK 显式注入的 `http.DefaultClient.Transport` 或替换后的 `http.DefaultTransport` 优先，其次使用 settings 中首个启用且 host 非空的代理，否则保留 Go 的环境代理行为。空代理不修改网络行为；支持代理认证及 `nonProxyHosts` 的 `|` 分隔和 `*` 匹配。代理失败不会转为直连。加密 server/代理密码会报告不支持，不进行解密或发送密文；可改用明文或环境变量。以上优先级用于原生静态解析；启用构建时由 Maven 自身处理网络。
 

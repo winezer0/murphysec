@@ -56,7 +56,7 @@ func TestGetMvnConfigLocalRepository(t *testing.T) {
 				config.Maven.MavenSettingPath = settings
 			}
 			ctx := toolver.WithConfig(context.Background(), config)
-			got, err := GetMvnConfig(ctx)
+			got, err := GetMvnConfig(ctx, "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -87,7 +87,7 @@ func TestDefaultLocalRepositoryResolvesTransitivePom(t *testing.T) {
 		}
 	}
 	ctx := toolver.WithConfig(context.Background(), &toolver.Config{})
-	resolver, err := prepareResolver(ctx)
+	resolver, err := prepareResolver(ctx, "")
 	if err != nil {
 		t.Fatal(err)
 	}

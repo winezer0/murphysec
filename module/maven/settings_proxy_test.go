@@ -25,7 +25,7 @@ func settingsProxyRemote(t *testing.T, settings, location string) (context.Conte
 	path := filepath.Join(home, "settings.xml")
 	writeProfilePom(t, path, `<settings>`+settings+`</settings>`)
 	ctx := scanerr.WithCtx(toolver.WithConfig(context.Background(), &toolver.Config{Maven: toolver.Maven{MavenSettingPath: path}}))
-	config, err := GetMvnConfig(ctx)
+	config, err := GetMvnConfig(ctx, "")
 	if err != nil {
 		t.Fatal(err)
 	}

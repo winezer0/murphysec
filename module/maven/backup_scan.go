@@ -3,6 +3,7 @@ package maven
 import (
 	"context"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/scanerr"
 	"go.uber.org/zap"
 	"path/filepath"
 )
@@ -15,7 +16,7 @@ func BackupResolve(ctx context.Context, projectDir string) (*DepsMap, error) {
 	var rs = newDepsMap()
 	var logger = logctx.Use(ctx)
 	logger.Sugar().Infof("Backup scan: %s", projectDir)
-	resolver, e := prepareResolver(ctx)
+	resolver, e := prepareResolver(ctx, projectDir)
 	if e != nil {
 		return nil, e
 	}
@@ -41,11 +42,20 @@ func BackupResolve(ctx context.Context, projectDir string) (*DepsMap, error) {
 	return rs, nil
 }
 
-func prepareResolver(ctx context.Context) (*PomResolver, error) {
+func prepareResolver(ctx context.Context, projectDir string) (*PomResolver, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	logger := logctx.Use(ctx)
-	userConfig, e := GetMvnConfig(ctx)
-	if e != nil {
+	userConfig, e := GetMvnConfig(ctx, projectDir)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if userConfig == nil {
 		return nil, e
+	}
+	if e != nil {
+		scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindMavenSettingsResolution, Content: e.Error()})
 	}
 	logger.Sugar().Infof("User maven config: %s", userConfig.String())
 	var remotes []M2Remote

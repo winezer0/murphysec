@@ -20,7 +20,7 @@ func settingsProfileResolver(t *testing.T, settings string, args []string) (cont
 		t.Fatal(err)
 	}
 	ctx := toolver.WithConfig(scanerr.WithCtx(context.Background()), &toolver.Config{Maven: toolver.Maven{MavenSettingPath: path, AdditionalArgs: args}})
-	resolver, err := prepareResolver(ctx)
+	resolver, err := prepareResolver(ctx, "")
 	if err != nil {
 		t.Fatal(err)
 	}

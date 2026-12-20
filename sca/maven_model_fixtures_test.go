@@ -4,9 +4,10 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/winezer0/murphysec/v3/scanerr"
 )
 
-// The expected-contract probes are opt-in while model/settings gaps remain open.
 // One manifest supplies the SDK probes and the external CLI/Maven comparison.
 type mavenModelCase struct {
 	Name            string            `json:"name"`
@@ -17,6 +18,8 @@ type mavenModelCase struct {
 	GlobalSettings  string            `json:"global_settings"`
 	Args            []string          `json:"args"`
 	Want            map[string]string `json:"want"`
+	NativeWant      map[string]string `json:"native_want,omitempty"`
+	WantDiagnostic  string            `json:"want_diagnostic,omitempty"`
 	MavenModelError bool              `json:"maven_model_error"`
 }
 
@@ -122,6 +125,8 @@ func modelSettingsProbes(t *testing.T, base string) []mavenModelCase {
 		case "":
 			modelProbeWrite(t, c.GlobalSettings, `<settings>`+modelProbeProfile("2")+`</settings>`)
 		case "project", "project-over-installation", "user-over-project":
+			c.NativeWant = map[string]string{"target": "1", "leaf1": "1"}
+			c.WantDiagnostic = scanerr.KindMavenSettingsUnsupported
 			modelProbeWrite(t, filepath.Join(c.Project, ".mvn", "settings.xml"), `<settings><localRepository>`+filepath.ToSlash(filepath.Join(c.Project, "must-not-use"))+`</localRepository><servers><server><id>project-secret</id><username>synthetic-only</username><password>synthetic-only</password></server></servers>`+modelProbeProfile("2")+`</settings>`)
 			if test.flag != "project" {
 				modelProbeWrite(t, c.GlobalSettings, `<settings>`+modelProbeProfile("1")+`</settings>`)
@@ -141,6 +146,8 @@ func modelSettingsProbes(t *testing.T, base string) []mavenModelCase {
 				c.Args = []string{"-gs", "missing-global.xml"}
 				c.MavenModelError = true
 				c.Want = nil
+				c.NativeWant = map[string]string{"target": "1", "leaf1": "1"}
+				c.WantDiagnostic = scanerr.KindMavenSettingsResolution
 			} else {
 				modelProbeWrite(t, alternate, `<settings>`+modelProbeProfile("2")+`</settings>`)
 				c.Args = []string{test.flag, "alternate global.xml"}

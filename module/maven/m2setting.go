@@ -3,6 +3,7 @@ package maven
 import (
 	"context"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -56,31 +57,36 @@ func defaultUserConfig() (*UserConfig, error) {
 }
 
 // GetMvnConfig merges global and user settings with user entries dominant.
-// An explicit settings path replaces the default user file. Missing optional
-// files are ignored; unreadable or malformed existing files return an error.
-func GetMvnConfig(ctx context.Context) (*UserConfig, error) {
+// Explicit paths replace their corresponding defaults. projectDir is the Maven
+// working directory (empty uses the current directory). On settings errors the
+// returned config retains independent valid layers and local evidence; callers
+// must report the error without treating the configuration as complete.
+func GetMvnConfig(ctx context.Context, projectDir string) (*UserConfig, error) {
 	if ctx == nil {
 		ctx = context.TODO()
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	paths := mavenSettingsPaths(ctx)
-	global, err := readMavenSettings(paths[0], false)
-	if err != nil {
-		return nil, err
-	}
-	user, err := readMavenSettings(paths[1], toolver.Get(ctx).Maven.MavenSettingPath != "")
-	if err != nil {
-		return nil, err
-	}
-	settings := mergeMavenSettings(user, global)
 	uc, err := defaultUserConfig()
 	if err != nil {
 		return nil, err
 	}
+	inputs, err := selectMavenSettingsInputs(ctx, projectDir)
+	if err != nil {
+		return nil, err
+	}
+	global, globalErr := readMavenSettings(inputs.global.path, inputs.global.required)
+	user, userErr := readMavenSettings(inputs.user.path, inputs.user.required)
+	loadErr := errors.Join(globalErr, userErr)
+	settings := mergeMavenSettings(user, global)
+	if loadErr != nil || inputs.projectUnsupported {
+		// A failed layer may have contained a mirror or network policy. Never
+		// introduce the implicit public registry as a recovery destination.
+		uc.Remotes = nil
+	}
 	if settings == nil {
-		return uc, nil
+		return uc, loadErr
 	}
 
 	// Seed the local repository with Maven's default before parsing. A
@@ -93,7 +99,7 @@ func GetMvnConfig(ctx context.Context) (*UserConfig, error) {
 		uc.Repo = settingsValue(settings.LocalRepository)
 	}
 	uc.configureRepositories(ctx, settings)
-	return uc, nil
+	return uc, loadErr
 }
 
 const (
@@ -103,6 +109,9 @@ const (
 
 func readMavenSettings(path string, required bool) (*mavenSettings, error) {
 	if path == "" {
+		if required {
+			return nil, fmt.Errorf("%s: empty path", unreadableMavenSettings)
+		}
 		return nil, nil
 	}
 	data, err := os.ReadFile(path)

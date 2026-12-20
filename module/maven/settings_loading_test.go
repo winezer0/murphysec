@@ -27,7 +27,7 @@ func TestMavenSettingsLayersAndHomePaths(t *testing.T) {
 			writeProfilePom(t, filepath.Join(install, "settings.xml"), `<settings><localRepository>wrong-install-root</localRepository></settings>`)
 			writeProfilePom(t, filepath.Join(install, "conf", "settings.xml"), `<settings><localRepository>global-repository</localRepository><servers><server><id>inherited</id><username>global-user</username></server><server><id>overridden</id><username>global-overridden</username><password>global-secret</password></server></servers><mirrors><mirror><id>global</id><mirrorOf>global-repo</mirrorOf><url>https://global.invalid</url></mirror></mirrors><profiles><profile><id>global-profile</id><properties><inherited>global</inherited></properties></profile><profile><id>shared</id><properties><origin>global</origin><globalOnly>discarded</globalOnly></properties></profile></profiles><activeProfiles><activeProfile>global-profile</activeProfile><activeProfile>shared</activeProfile></activeProfiles></settings>`)
 			writeProfilePom(t, filepath.Join(home, ".m2", "settings.xml"), `<settings><servers><server><id>overridden</id><username>user</username></server></servers><profiles><profile><id>shared</id><properties><origin>user</origin></properties></profile></profiles><activeProfiles><activeProfile>shared</activeProfile></activeProfiles></settings>`)
-			got, err := GetMvnConfig(toolver.WithConfig(context.Background(), config))
+			got, err := GetMvnConfig(toolver.WithConfig(context.Background(), config), "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -50,7 +50,7 @@ func TestMavenExplicitSettingsReplaceOnlyUserLayer(t *testing.T) {
 	custom := filepath.Join(home, "custom.xml")
 	writeProfilePom(t, custom, `<settings><localRepository>${user.home}/custom</localRepository></settings>`)
 	ctx := toolver.WithConfig(context.Background(), &toolver.Config{Maven: toolver.Maven{MavenSettingPath: custom}})
-	got, err := GetMvnConfig(ctx)
+	got, err := GetMvnConfig(ctx, "")
 	if err != nil || filepath.Clean(got.Repo) != filepath.Join(home, "custom") || got.servers["global"].Username != "inherited" {
 		t.Fatalf("explicit settings did not replace user layer: config=%v err=%v", got, err)
 	}
@@ -78,8 +78,8 @@ func TestMavenSettingsErrorsNeverFallBack(t *testing.T) {
 				writeProfilePom(t, path, `<settings><servers><server><password>PRIVATE-SENTINEL</password></server></servers><broken></settings>`)
 			}
 			ctx := toolver.WithConfig(context.Background(), config)
-			got, err := GetMvnConfig(ctx)
-			if got != nil || err == nil || strings.Contains(err.Error(), "PRIVATE-SENTINEL") {
+			got, err := GetMvnConfig(ctx, "")
+			if got == nil || err == nil || len(got.Remotes) != 0 || strings.Contains(err.Error(), "PRIVATE-SENTINEL") {
 				t.Fatalf("invalid settings silently accepted or leaked: config=%v err=%v", got, err)
 			}
 		})

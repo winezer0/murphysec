@@ -13,7 +13,7 @@ import (
 )
 
 func ReadLocalProject(ctx context.Context, dir string) ([]*UnresolvedPom, error) {
-	resolver, err := prepareResolver(ctx)
+	resolver, err := prepareResolver(ctx, dir)
 	if err != nil {
 		return nil, err
 	}

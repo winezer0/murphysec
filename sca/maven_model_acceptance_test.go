@@ -17,7 +17,6 @@ import (
 )
 
 func TestSDKMavenModelSettingsContract(t *testing.T) {
-	includeKnownGaps := os.Getenv("MURPHY_MAVEN_MODEL_ACCEPTANCE") == "1"
 	base := os.Getenv("MURPHY_MAVEN_MODEL_EVIDENCE")
 	if base == "" {
 		base = t.TempDir()
@@ -41,9 +40,6 @@ func TestSDKMavenModelSettingsContract(t *testing.T) {
 	modelProbeWrite(t, filepath.Join(base, "manifest.json"), string(manifest))
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
-			if !includeKnownGaps && !modelProbeControl(c.Name) {
-				t.Skip("tracked model/settings gap: set MURPHY_MAVEN_MODEL_ACCEPTANCE=1 to assert the expected contract")
-			}
 			t.Chdir(c.Project)
 			config := &toolver.Config{Maven: toolver.Maven{MavenCommand: c.MavenCommand, MavenSettingPath: c.UserSettings, AdditionalArgs: c.Args}}
 			ctx := toolver.WithConfig(context.Background(), config)
@@ -85,25 +81,25 @@ func TestSDKMavenModelSettingsContract(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(base, c.Name, "unexpected-build.txt")); !os.IsNotExist(err) {
 				t.Fatal("build-off scan executed the configured Maven command")
 			}
-			if c.Want != nil && !reflect.DeepEqual(got, c.Want) {
-				t.Errorf("components = %v; want %v", got, c.Want)
+			want := c.Want
+			if c.NativeWant != nil {
+				want = c.NativeWant
+			}
+			if want != nil && !reflect.DeepEqual(got, want) {
+				t.Errorf("components = %v; want %v", got, want)
 			}
 			hasModelDiagnostic := scanErr != nil
+			hasExpectedDiagnostic := c.WantDiagnostic == ""
 			for _, warning := range result.Warnings {
 				hasModelDiagnostic = hasModelDiagnostic || warning.Kind != scanerr.KindBuildDisabled
+				hasExpectedDiagnostic = hasExpectedDiagnostic || warning.Kind == c.WantDiagnostic
+			}
+			if !hasExpectedDiagnostic {
+				t.Errorf("expected diagnostic %q missing: %+v", c.WantDiagnostic, result.Warnings)
 			}
 			if c.MavenModelError && !hasModelDiagnostic {
 				t.Error("invalid model/settings lacks a specific coverage or failure diagnostic")
 			}
 		})
-	}
-}
-
-func modelProbeControl(name string) bool {
-	switch name {
-	case "parent-fixed", "bom-fixed", "global-default", "user-over-project":
-		return true
-	default:
-		return false
 	}
 }

@@ -64,7 +64,7 @@ func TestMavenPrivateRepositoryRetainsDownstreamComponents(t *testing.T) {
 				t.Fatal(err)
 			}
 			ctx := toolver.WithConfig(context.Background(), &toolver.Config{Maven: toolver.Maven{MavenSettingPath: path}})
-			resolver, err := prepareResolver(ctx)
+			resolver, err := prepareResolver(ctx, "")
 			if err != nil {
 				t.Fatal(err)
 			}
