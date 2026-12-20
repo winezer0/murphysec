@@ -62,7 +62,7 @@ func bootPropertyArtifacts(name, value string) (packagingNode, bool) {
 }
 
 func knownBootConfiguration(config packagingNode) bool {
-	for _, name := range []string{"skip", "includeOptional", "includeSystemScope", "excludeDevtools", "excludeDockerCompose"} {
+	for _, name := range []string{"skip", bootIncludeOptional, "includeSystemScope", "excludeDevtools", "excludeDockerCompose"} {
 		value := config.child(name).Value
 		if value != "" && value != valueTrue && value != valueFalse {
 			return false

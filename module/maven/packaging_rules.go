@@ -2,16 +2,10 @@ package maven
 
 import (
 	"path"
-	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/winezer0/murphysec/v3/model"
 )
-
-var stableBootVersion = regexp.MustCompile(`^[234]\.[0-9]+\.[0-9]+$`)
-
-func knownBootVersion(version string) bool { return stableBootVersion.MatchString(version) }
 
 func packagingDependencyState(plan model.MavenPackagingPlan, config packagingNode, dep model.DependencyItem) string {
 	if dep.CompVersion == "" || strings.Contains(dep.CompVersion, "${") || strings.ContainsAny(dep.CompVersion, "[(") {
@@ -21,7 +15,7 @@ func packagingDependencyState(plan model.MavenPackagingPlan, config packagingNod
 		return model.PackagingExpectedExcluded
 	}
 	if plan.Plugin == bootPlugin {
-		return bootDependencyState(plan.Version, config, dep)
+		return bootDependencyState(plan, config, dep)
 	}
 	if dep.MavenScope == scopeProvided || dep.MavenScope == scopeSystem {
 		return model.PackagingExpectedExcluded
@@ -38,16 +32,16 @@ func packagingDependencyState(plan model.MavenPackagingPlan, config packagingNod
 	return model.PackagingExpectedIncluded
 }
 
-func bootDependencyState(version string, config packagingNode, dep model.DependencyItem) string {
+func bootDependencyState(plan model.MavenPackagingPlan, config packagingNode, dep model.DependencyItem) string {
 	if dep.MavenScope == scopeSystem && config.child("includeSystemScope").Value != valueTrue {
 		return model.PackagingExpectedExcluded
 	}
 	if dep.MavenOptional {
-		included, known := bootOptionalIncluded(version, config.child("includeOptional").Value)
-		if !known {
+		optional := bootOptionalValue(plan)
+		if optional == "" {
 			return model.PackagingUnknown
 		}
-		if !included {
+		if optional == valueFalse {
 			return model.PackagingExpectedExcluded
 		}
 	}
@@ -69,42 +63,6 @@ func bootDependencyState(version string, config packagingNode, dep model.Depende
 		return model.PackagingExpectedExcluded
 	}
 	return model.PackagingExpectedIncluded
-}
-
-func bootOptionalIncluded(version, configured string) (bool, bool) {
-	if !knownBootVersion(version) {
-		return false, false
-	}
-	parts := strings.Split(version, ".")
-	if len(parts) < 3 {
-		return false, false
-	}
-	major, err := strconv.Atoi(parts[0])
-	if err != nil || major < 2 || major > 4 {
-		return false, false
-	}
-	if configured == "" {
-		return major < 4, true
-	}
-	if configured != valueTrue && configured != valueFalse {
-		return false, false
-	}
-	// includeOptional was introduced in 3.5.7. Older versions always include
-	// own optional artifacts and cannot honor a false configuration value.
-	if major == 2 {
-		return true, configured == valueTrue
-	}
-	if major == 3 {
-		minor, minorErr := strconv.Atoi(parts[1])
-		patch, patchErr := strconv.Atoi(parts[2])
-		if minorErr != nil || patchErr != nil {
-			return false, false
-		}
-		if minor < 5 || (minor == 5 && patch < 7) {
-			return true, configured == valueTrue
-		}
-	}
-	return configured == valueTrue, true
 }
 
 func bootArtifactMatches(list packagingNode, component model.Component) bool {

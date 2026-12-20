@@ -68,6 +68,9 @@ func (p *Pom) packagingPlans(plugin packagingPlugin, dependencies []model.Depend
 		config := resolvePackagingNode(mergePackagingConfig(plugin.Configuration, execution.Configuration), p.properties)
 		config = p.applyPackagingProperties(plugin.key(), config)
 		plan := model.MavenPackagingPlan{Plugin: plugin.key(), Version: p.properties.Resolve(plugin.Version), Goal: goal, Classifier: config.child("classifier").Value, State: model.PackagingConfigured}
+		if plugin.key() == bootPlugin {
+			plan = applyBootPackagingRule(plan, config, dependencies)
+		}
 		if config.child("skip").Value == valueTrue || (plugin.key() == assemblyPlugin && config.child("skipAssembly").Value == valueTrue) || execution.Phase == "none" {
 			plan.State = model.PackagingSkipped
 			plans = append(plans, plan)
@@ -80,7 +83,7 @@ func (p *Pom) packagingPlans(plugin packagingPlugin, dependencies []model.Depend
 			plan.State = model.PackagingUnknown
 			plan.Notes = append(plan.Notes, packagingUnknownNote)
 		}
-		if plugin.key() == bootPlugin && (config.child("layoutFactory").XMLName.Local != "" || !knownBootVersion(plan.Version)) {
+		if plugin.key() == bootPlugin && config.child("layoutFactory").XMLName.Local != "" {
 			plan.State = model.PackagingUnknown
 			plan.Notes = append(plan.Notes, packagingVersionNote)
 		}

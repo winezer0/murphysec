@@ -2,6 +2,7 @@ package inspector
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -164,7 +165,8 @@ func TestSPDXPreservesMavenVariants(t *testing.T) {
 }
 
 func TestSPDXPreservesPackagingAssessmentWithoutCoverageWarning(t *testing.T) {
-	assessment := &model.MavenPackaging{Basis: model.PackagingBasisPOM, Packaging: "jar", Plans: []model.MavenPackagingPlan{{Plugin: "fixture:custom", State: model.PackagingUnknown}}}
+	configured := "true"
+	assessment := &model.MavenPackaging{Basis: model.PackagingBasisPOM, Packaging: "jar", Plans: []model.MavenPackagingPlan{{Plugin: "org.springframework.boot:spring-boot-maven-plugin", Version: "4.0.6", State: model.PackagingUnknown, Parameters: []model.MavenPackagingParameter{{Name: "includeOptional", ConfiguredValue: &configured, Value: "true", Source: model.PackagingParameterExplicit, Rule: "boot-repackage-4.0.0..4.0.10", Reference: "https://docs.spring.io/spring-boot/4.0/maven-plugin/packaging.html#includeOptional"}}}}}
 	data := BuildSpdx(&model.ScanTask{Modules: []model.Module{{ModuleName: "fixture:root", ModuleVersion: "1", PackageManager: "maven", MavenPackaging: assessment}}})
 	var document struct {
 		Annotations []struct {
@@ -184,7 +186,7 @@ func TestSPDXPreservesPackagingAssessmentWithoutCoverageWarning(t *testing.T) {
 	if err := json.Unmarshal([]byte(strings.TrimPrefix(document.Annotations[0].Comment, model.MavenPackagingAnnotation)), &evidence); err != nil {
 		t.Fatal(err)
 	}
-	if evidence.Module != "fixture:root" || evidence.Assessment.Plans[0].State != model.PackagingUnknown {
+	if evidence.Module != "fixture:root" || !reflect.DeepEqual(evidence.Assessment, *assessment) {
 		t.Fatalf("packaging evidence lost: %+v", evidence)
 	}
 }
