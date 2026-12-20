@@ -1,3 +1,8 @@
+## Approved local main integration (2026-12-20, unreleased)
+
+- User approved merging after acceptance. Local main fast-forwarded from 14931e1 to 24ef1a2, including the reviewed Maven identity/mediation/scope fixes, repository/charset fixes and settings profile propagation; packaging assessment remains removed. The merged code tree is identical to the accepted candidate, so no new test run is claimed for the fast-forward itself.
+- Frozen worktrees and remediation branches remain intact. No push, tag, release or formal TanSpec SDK/asset update was performed. Acceptance evidence and remaining capability boundaries below still apply.
+
 ## Propagate settings profile selection through Maven resolution (2026-12-20, unreleased)
 
 - Root cause: configureRepositories consumed settings.activeProfiles and settings profile properties only while choosing repository URLs. POM activation, parent/BOM inheritance, dependency versions and activation diagnostics saw only CLI arguments. Valid settings-selected dependencies disappeared, default POM profiles were selected instead, and inherited/managed versions stayed unresolved.
