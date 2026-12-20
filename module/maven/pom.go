@@ -13,9 +13,11 @@ import (
 )
 
 type UnresolvedPom struct {
-	Project      *gopom.Project
-	Path         string
-	sourceParent *sourceParent
+	Project           *gopom.Project
+	Path              string
+	sourceParent      *sourceParent
+	inferredVersions  map[dependencyIdentity]string
+	versionExpression string
 }
 
 func (u UnresolvedPom) Coordinate() Coordinate {
@@ -53,8 +55,9 @@ type Pom struct {
 	// dependencyManagement
 	depmSet *pomDependencySet
 	Coordinate
-	properties   *properties
-	repositories []gopom.Repository
+	properties       *properties
+	repositories     []gopom.Repository
+	inferredVersions map[dependencyIdentity]string
 }
 
 // ListDependencies 返回全部已解析属性的依赖
@@ -128,7 +131,7 @@ func parseUnresolvedPom(data []byte) (*UnresolvedPom, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &UnresolvedPom{Project: &project.Project, sourceParent: project.Parent}, nil
+	return &UnresolvedPom{Project: &project.Project, sourceParent: project.Parent, versionExpression: project.Project.Version}, nil
 }
 
 // sourceProject retains Maven 4 declarations omitted by the dependency's model.

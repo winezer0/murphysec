@@ -8,6 +8,7 @@ import (
 
 	list "github.com/bahlo/generic-list-go"
 	"github.com/vifraa/gopom"
+	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"go.uber.org/zap"
 )
@@ -139,6 +140,10 @@ outer:
 			childCtx := withRepositories(cur.ctx, pom.repositories)
 			requirement := versionRequirement{version: dep.Version, ctx: childCtx}
 			choice := d.selectDependency(verKey, requirement)
+			declaredVersion, versionSource := dep.Version, choice.source()
+			if inferred := pom.inferredVersions[identity]; versionSource == "" && inferred != "" && inferred == dep.Version {
+				declaredVersion, versionSource = "", model.VersionSourceResolved
+			}
 			depCoordinate.Version = choice.version
 			child := &item{
 				Coordinate:      depCoordinate,
@@ -148,8 +153,8 @@ outer:
 				Identity:        identity,
 				DeclaredScope:   declaredScope,
 				Optional:        dep.Optional == optionalTrue,
-				DeclaredVersion: dep.Version,
-				VersionSource:   choice.source(),
+				DeclaredVersion: declaredVersion,
+				VersionSource:   versionSource,
 				ctx:             childCtx,
 			}
 			cur.Children = append(cur.Children, child)

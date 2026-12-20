@@ -5,12 +5,17 @@ import (
 )
 
 type DepsMap struct {
-	m map[Coordinate]depsElement
+	m map[moduleIdentity]depsElement
+}
+
+type moduleIdentity struct {
+	coordinate Coordinate
+	path       string
 }
 
 func newDepsMap() *DepsMap {
 	return &DepsMap{
-		m: map[Coordinate]depsElement{},
+		m: map[moduleIdentity]depsElement{},
 	}
 }
 
@@ -20,7 +25,10 @@ func (d *DepsMap) ListAllEntries() []depsElement {
 		rs = append(rs, it)
 	}
 	sort.Slice(rs, func(i, j int) bool {
-		return rs[i].coordinate.Compare(rs[j].coordinate) < 0
+		if comparison := rs[i].coordinate.Compare(rs[j].coordinate); comparison != 0 {
+			return comparison < 0
+		}
+		return rs[i].relativePath < rs[j].relativePath
 	})
 	return rs
 }
@@ -32,7 +40,7 @@ type depsElement struct {
 }
 
 func (d *DepsMap) put(coordinate Coordinate, children []Dependency, path string) {
-	d.m[coordinate] = depsElement{
+	d.m[moduleIdentity{coordinate, path}] = depsElement{
 		coordinate:   coordinate,
 		children:     children,
 		relativePath: path,

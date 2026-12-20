@@ -175,7 +175,7 @@ var EcoRepo = model.EcoRepo{
 // preserveDeclarations labels static POM evidence before endpoint selection.
 func preserveDeclarations(deps []model.DependencyItem) {
 	for i := range deps {
-		if deps[i].DeclaredVersion == "" {
+		if deps[i].DeclaredVersion == "" && deps[i].VersionSource == "" {
 			deps[i].DeclaredVersion = deps[i].CompVersion
 		}
 		preserveDeclarations(deps[i].Dependencies)

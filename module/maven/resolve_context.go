@@ -3,8 +3,6 @@ package maven
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 
 	"github.com/vifraa/gopom"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
@@ -21,13 +19,15 @@ type pomBuilder struct {
 	depms            *pomDependencySet
 	pom              *UnresolvedPom
 	repositories     []gopom.Repository
+	inferredVersions map[dependencyIdentity]string
 }
 
 func newPomBuilder() *pomBuilder {
 	return &pomBuilder{
-		properties: newProperties(),
-		deps:       newPomDependencySet(),
-		depms:      newPomDependencySet(),
+		properties:       newProperties(),
+		deps:             newPomDependencySet(),
+		depms:            newPomDependencySet(),
+		inferredVersions: map[dependencyIdentity]string{},
 	}
 }
 
@@ -53,14 +53,38 @@ func (p *pomBuilder) listDependencyManagements() []gopom.Dependency {
 
 func (p *pomBuilder) build() *Pom {
 	return &Pom{
-		dir:          "",
-		project:      p.pom.Project,
-		depSet:       p.deps,
-		depmSet:      p.depms,
-		Coordinate:   p.coordinate,
-		properties:   p.properties,
-		repositories: p.repositories,
+		dir:              "",
+		project:          p.pom.Project,
+		depSet:           p.deps,
+		depmSet:          p.depms,
+		Coordinate:       p.coordinate,
+		properties:       p.properties,
+		repositories:     p.repositories,
+		inferredVersions: p.resolvedInferredVersions(),
 	}
+}
+
+func (p *pomBuilder) mergeSourceDependencies(deps []gopom.Dependency, inferred map[dependencyIdentity]string) {
+	p.deps.mergeAll(deps, true, false)
+	for _, dep := range deps {
+		identity := identityOf(dep)
+		if version := inferred[identity]; version != "" && dep.Version == version {
+			p.inferredVersions[identity] = version
+			continue
+		}
+		if dep.Version != "" {
+			delete(p.inferredVersions, identity)
+		}
+	}
+}
+
+func (p *pomBuilder) resolvedInferredVersions() map[dependencyIdentity]string {
+	resolved := map[dependencyIdentity]string{}
+	for identity, version := range p.inferredVersions {
+		key := dependencyIdentity{p.properties.Resolve(identity.group), p.properties.Resolve(identity.artifact), p.properties.Resolve(identity.typ), p.properties.Resolve(identity.classifier)}
+		resolved[key] = version
+	}
+	return resolved
 }
 
 type resolveContext struct {
@@ -154,6 +178,7 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 	ctx = withRepositories(ctx, declaredRepositories(ctx, from, builder.properties))
 	for coordinate != nil {
 		if _, ok := visitedParents[*coordinate]; ok {
+			scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindMavenModelUnsupported, Content: fmt.Sprintf(mavenParentInferenceFailed, from.Path, mavenParentInferenceCycle)})
 			break
 		}
 		visitedParents[*coordinate] = struct{}{}
@@ -193,9 +218,9 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 		}
 
 		// merge dependencies
-		builder.deps.mergeAll(project.Dependencies, true, false)
+		builder.mergeSourceDependencies(project.Dependencies, pom.inferredVersions)
 		for _, profile := range profiles {
-			builder.deps.mergeAll(profile.Dependencies, true, false)
+			builder.mergeSourceDependencies(profile.Dependencies, nil)
 		}
 	}
 
@@ -291,37 +316,35 @@ func (r *resolvedPomCache) get(coordinate pomCacheKey) (*Pom, error) {
 // skipping it made every multi-module project with an unpublished parent
 // resolve no properties at all.
 func (r *resolveContext) fetchParent(ctx context.Context, c Coordinate, from *UnresolvedPom) (*UnresolvedPom, error) {
-	if from != nil && from.Path != "" && !(from.sourceParent != nil && from.sourceParent.RelativePath != nil && *from.sourceParent.RelativePath == "") {
-		rel := from.Project.Parent.RelativePath
-		var candidate string
-		if rel == "" {
-			candidate = filepath.Join(filepath.Dir(from.Path), "..", "pom.xml")
-		} else {
-			candidate = filepath.Join(filepath.Dir(from.Path), rel)
-		}
-		// relativePath may point at a directory, in which case Maven looks for
-		// pom.xml inside it.
-		if fi, e := os.Stat(candidate); e == nil {
-			if fi.IsDir() {
-				candidate = filepath.Join(candidate, "pom.xml")
-			}
-			if project, e := readUnresolvedPomFile(ctx, candidate); e == nil {
-				// Guard against a pointing-at-the-wrong-file mistake: a pom
-				// whose artifactId disagrees is not the parent we asked for,
-				// and Maven falls back to the repository in that case.
-				if modelMatchesReference(localSourceCoordinate(ctx, project), c) {
-					return project, nil
-				}
-				r.logger.Warn("relativePath points at a different pom, falling back to repository",
-					zap.String("path", candidate),
-					zap.String("want", c.ArtifactId),
-					zap.String("got", project.Project.ArtifactID))
-			}
-		}
+	if parent := r.fetchLocalParent(ctx, c, from); parent != nil {
+		return parent, nil
 	}
 	selected, err := r.resolver.selectModelCoordinate(ctx, c)
 	if err != nil {
 		return nil, err
 	}
 	return r.resolver.fetchPom(ctx, selected)
+}
+
+func (r *resolveContext) fetchLocalParent(ctx context.Context, c Coordinate, from *UnresolvedPom) *UnresolvedPom {
+	if from == nil || from.Path == "" {
+		return nil
+	}
+	candidate, err := sourceParentPath(from)
+	if err != nil {
+		return nil
+	}
+	project, err := r.resolver.readSourcePom(ctx, candidate)
+	if err != nil {
+		return nil
+	}
+	// An incomplete ancestor does not discard this parent's independent facts;
+	// inference reports that boundary before the identity guard below.
+	r.resolver.inferSourceParent(ctx, project, map[string]bool{})
+	if modelMatchesReference(localSourceCoordinate(ctx, project), c) {
+		return project
+	}
+	// A relative path must match GAV (or its declared range), not artifactId alone.
+	r.logger.Warn("relativePath points at a different pom, falling back to repository", zap.String("path", candidate), zap.String("want", c.ArtifactId), zap.String("got", project.Project.ArtifactID))
+	return nil
 }

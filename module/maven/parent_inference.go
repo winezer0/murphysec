@@ -28,11 +28,13 @@ func (r *PomResolver) readSourceProjects(ctx context.Context, directory string) 
 		return poms, err
 	}
 	for _, pom := range poms {
-		r.inferSourceParent(ctx, pom, map[string]bool{})
+		r.sourcePoms[sourcePathIdentity(pom.Path)] = pom
 	}
 	for _, pom := range poms {
-		r.addPom(pom)
+		r.inferSourceParent(ctx, pom, map[string]bool{})
 	}
+	r.registerSourceProjects(ctx, poms)
+	r.inferReactorVersions(ctx, poms)
 	return poms, ctx.Err()
 }
 
@@ -52,13 +54,7 @@ func (r *PomResolver) inferSourceParent(ctx context.Context, source *UnresolvedP
 	if semantics, _ := ctx.Value(mavenSemanticsKey{}).(mavenSemantics); semantics != mavenSemantics4 {
 		return fail(mavenParentInferenceEvidence)
 	}
-	key := source.Path
-	if resolved, err := filepath.EvalSymlinks(key); err == nil {
-		key = resolved
-	}
-	if runtime.GOOS == "windows" {
-		key = strings.ToLower(key)
-	}
+	key := sourcePathIdentity(source.Path)
 	if visiting[key] {
 		return fail(mavenParentInferenceCycle)
 	}
@@ -68,7 +64,7 @@ func (r *PomResolver) inferSourceParent(ctx context.Context, source *UnresolvedP
 	if err != nil {
 		return fail(err.Error())
 	}
-	parent, err := readUnresolvedPomFile(ctx, path)
+	parent, err := r.readSourcePom(ctx, path)
 	if err != nil {
 		return fail(err.Error())
 	}
@@ -98,6 +94,37 @@ func (r *PomResolver) inferSourceParent(ctx context.Context, source *UnresolvedP
 	}
 	source.Project.Parent = requested
 	return true
+}
+
+func sourcePathIdentity(path string) string {
+	if absolute, err := filepath.Abs(path); err == nil {
+		path = absolute
+	}
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		path = resolved
+	}
+	if runtime.GOOS == "windows" {
+		path = strings.ToLower(path)
+	}
+	return path
+}
+
+// readSourcePom retains normalized source facts for this resolver's snapshot.
+// It is not shared between scans or with repository metadata caches.
+func (r *PomResolver) readSourcePom(ctx context.Context, path string) (*UnresolvedPom, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	key := sourcePathIdentity(path)
+	if source := r.sourcePoms[key]; source != nil {
+		return source, nil
+	}
+	source, err := readUnresolvedPomFile(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	r.sourcePoms[key] = source
+	return source, nil
 }
 
 func sourceModelProperties(ctx context.Context, source *UnresolvedPom) *properties {

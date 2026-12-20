@@ -25,6 +25,7 @@ func parentInferenceCases(t *testing.T, base string) []mavenModelCase {
 		{"parent-directory", `<parent><relativePath>..</relativePath></parent>`, false, false},
 		{"parent-file", `<parent><relativePath>../pom.xml</relativePath></parent>`, false, false},
 		{"parent-legacy", `<parent/>`, true, false},
+		{"parent-chain", `<parent/>`, false, false},
 		{"parent-disabled", `<parent><relativePath/></parent>`, false, true},
 		{"parent-missing", `<parent><relativePath>../absent.xml</relativePath></parent>`, false, true},
 		{"parent-mismatch", `<parent><groupId>other</groupId></parent>`, false, true},
@@ -33,6 +34,12 @@ func parentInferenceCases(t *testing.T, base string) []mavenModelCase {
 		c := prepareModelProbe(t, base, test.name)
 		root := `<packaging>pom</packaging><subprojects><subproject>child</subproject></subprojects><dependencyManagement><dependencies>` + modelProbeDependency("target", "2") + `</dependencies></dependencyManagement>`
 		modelProbeWrite(t, filepath.Join(c.Project, "pom.xml"), strings.ReplaceAll(modelProbeProject("root", "1", root), "4.0.0", "4.1.0"))
+		childDir := filepath.Join(c.Project, "child")
+		if test.name == "parent-chain" {
+			modelProbeWrite(t, filepath.Join(c.Project, "pom.xml"), strings.ReplaceAll(modelProbeProject("root", "1", strings.Replace(root, "<subproject>child</subproject>", "<subproject>mid</subproject>", 1)), "4.0.0", "4.1.0"))
+			modelProbeWrite(t, filepath.Join(c.Project, "mid", "pom.xml"), `<project xmlns="http://maven.apache.org/POM/4.1.0"><modelVersion>4.1.0</modelVersion><parent/><artifactId>mid</artifactId><packaging>pom</packaging><subprojects><subproject>child</subproject></subprojects></project>`)
+			childDir = filepath.Join(c.Project, "mid", "child")
+		}
 		identity := `<artifactId>child</artifactId>`
 		if test.bad {
 			identity = `<groupId>fixture</groupId><artifactId>child</artifactId><version>1</version>`
@@ -41,7 +48,7 @@ func parentInferenceCases(t *testing.T, base string) []mavenModelCase {
 		if test.legacy {
 			body = strings.ReplaceAll(body, "4.1.0", "4.0.0")
 		}
-		modelProbeWrite(t, filepath.Join(c.Project, "child", "pom.xml"), body)
+		modelProbeWrite(t, filepath.Join(childDir, "pom.xml"), body)
 		if test.name == "parent-cycle" {
 			modelProbeWrite(t, filepath.Join(c.Project, "loop", "pom.xml"), `<project xmlns="http://maven.apache.org/POM/4.1.0"><modelVersion>4.1.0</modelVersion><parent><relativePath>../child/pom.xml</relativePath></parent><groupId>fixture</groupId><artifactId>loop</artifactId><version>1</version></project>`)
 		}
@@ -70,7 +77,11 @@ func TestSDKMavenParentInference(t *testing.T) {
 		t.Run(c.Name, func(t *testing.T) {
 			config := &toolver.Config{Maven: toolver.Maven{MavenCommand: c.MavenCommand, MavenSettingPath: c.UserSettings}}
 			result, err := sca.Scan(toolver.WithConfig(context.Background(), config), sca.Options{Path: c.Project, Build: model.BuildOff, SkipSkillScan: true})
-			if result == nil || err != nil || len(result.Modules) != 2 {
+			count := 2
+			if c.Name == "parent-chain" {
+				count = 3
+			}
+			if result == nil || err != nil || len(result.Modules) != count {
 				t.Fatalf("partial module facts lost: result=%+v err=%v", result, err)
 			}
 			found := false
