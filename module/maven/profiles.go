@@ -18,59 +18,6 @@ import (
 	"github.com/winezer0/murphysec/v3/toolver"
 )
 
-// findPomProfiles walks the reactor using both regular and profile-declared
-// modules. Any malformed POM is an error so Maven is not run with an
-// incomplete -P list.
-func findPomProfiles(ctx context.Context, rootPomPath string) ([]string, error) {
-	queue := []string{rootPomPath}
-	visited := map[string]bool{}
-	seenProfiles := map[string]bool{}
-	var profiles []string
-
-	for len(queue) > 0 {
-		pomPath := filepath.Clean(queue[0])
-		queue = queue[1:]
-		key, err := filepath.Abs(pomPath)
-		if err != nil {
-			return nil, err
-		}
-		key = filepath.Clean(key)
-		if runtime.GOOS == "windows" {
-			key = strings.ToLower(key)
-		}
-		if visited[key] {
-			continue
-		}
-		visited[key] = true
-
-		project, err := readPomFile(ctx, pomPath)
-		if err != nil {
-			return nil, fmt.Errorf("read Maven POM %s: %w", pomPath, err)
-		}
-		for _, profile := range project.Profiles {
-			id := strings.TrimSpace(profile.ID)
-			if id != "" && !seenProfiles[id] {
-				profiles = append(profiles, id)
-				seenProfiles[id] = true
-			}
-		}
-
-		modules := append([]string(nil), project.Modules...)
-		for _, profile := range project.Profiles {
-			modules = append(modules, profile.Modules...)
-		}
-		for _, module := range modules {
-			modulePath := filepath.Join(filepath.Dir(pomPath), module)
-			if filepath.Ext(modulePath) == ".xml" {
-				queue = append(queue, modulePath)
-			} else {
-				queue = append(queue, filepath.Join(modulePath, "pom.xml"))
-			}
-		}
-	}
-	return profiles, nil
-}
-
 type mavenProfileSettingsKey struct{}
 
 // Settings are frozen for one resolver and never written into global tool config.
@@ -118,7 +65,9 @@ func selectMavenProfiles(ctx context.Context, project *gopom.Project, pomPath st
 		if disabled[profile.ID] {
 			continue
 		}
-		if explicit[profile.ID] || profileActivationMatches(ctx, profile.Activation, baseDir, systemProperties) {
+		// Unknown activation is conservatively enabled, unless explicitly disabled.
+		unknown := reportUnsupportedProfileActivation(ctx, pomPath, profile)
+		if explicit[profile.ID] || unknown || profileActivationMatches(ctx, profile.Activation, baseDir, systemProperties) {
 			active = append(active, profile)
 		} else if profile.Activation.ActiveByDefault {
 			defaults = append(defaults, profile)
@@ -388,6 +337,11 @@ func activationPropertyValue(name string, properties map[string]string) (string,
 }
 
 func activationFileExists(spec, baseDir string) bool {
+	_, err := os.Stat(activationFilePath(spec, baseDir))
+	return err == nil
+}
+
+func activationFilePath(spec, baseDir string) string {
 	path := strings.ReplaceAll(spec, "${basedir}", baseDir)
 	path = strings.ReplaceAll(path, "${user.home}", mustUserHome())
 	path = os.Expand(path, func(key string) string {
@@ -399,8 +353,7 @@ func activationFileExists(spec, baseDir string) bool {
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(baseDir, path)
 	}
-	_, err := os.Stat(path)
-	return err == nil
+	return path
 }
 
 func mustUserHome() string {
@@ -421,10 +374,10 @@ func reportUnsupportedProfileActivation(ctx context.Context, pomPath string, pro
 	if a.JDK != "" && configuredJavaVersion(ctx) == "" {
 		reasons = append(reasons, "JDK version (Java runtime not detected)")
 	}
-	if (a.File.Exists != "" || a.File.Missing != "") && strings.ContainsAny(a.File.Exists+a.File.Missing, "${") {
-		path := a.File.Exists + a.File.Missing
-		if strings.Contains(path, "${") && !strings.Contains(path, "${basedir}") && !strings.Contains(path, "${user.home}") && !strings.Contains(path, "${env.") {
+	for _, path := range []string{a.File.Exists, a.File.Missing} {
+		if path != "" && strings.Contains(activationFilePath(path, filepath.Dir(pomPath)), "${") {
 			reasons = append(reasons, "unresolved file path")
+			break
 		}
 	}
 	if len(reasons) == 0 {

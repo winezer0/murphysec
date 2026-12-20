@@ -3,6 +3,7 @@ package maven
 import (
 	"context"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	list "github.com/bahlo/generic-list-go"
@@ -12,27 +13,44 @@ import (
 )
 
 func ReadLocalProject(ctx context.Context, dir string) ([]*UnresolvedPom, error) {
+	resolver, err := prepareResolver(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return readLocalProject(resolver.resolutionContext(ctx), dir)
+}
+
+func readLocalProject(ctx context.Context, dir string) ([]*UnresolvedPom, error) {
 	logger := logctx.Use(ctx)
 
 	// Workaround for Maven CI Friendly Versions: https://maven.apache.org/maven-ci-friendly.html
 	var revisionMap = map[string]string{}
 
 	var moduleQ = list.New[string]()
-	moduleQ.PushBack(dir)
+	moduleQ.PushBack(filepath.Join(dir, "pom.xml"))
 
 	var projectPomList []*UnresolvedPom
 
 	var visitedPath = make(map[string]bool)
 	for moduleQ.Len() > 0 {
-		current := moduleQ.Front().Value
+		if err := ctx.Err(); err != nil {
+			return projectPomList, err
+		}
+		pomPath, err := filepath.Abs(moduleQ.Front().Value)
+		if err != nil {
+			return projectPomList, err
+		}
 		moduleQ.Remove(moduleQ.Front())
-
-		if visitedPath[current] {
+		key := pomPath
+		if runtime.GOOS == "windows" {
+			key = strings.ToLower(key)
+		}
+		if visitedPath[key] {
 			continue
 		}
-		visitedPath[current] = true
+		visitedPath[key] = true
 
-		pomPath := filepath.Join(current, "pom.xml")
+		current := filepath.Dir(pomPath)
 		unresolved, e := readUnresolvedPomFile(ctx, pomPath)
 		if e != nil {
 			logger.Warn("Read pom failed", zap.String("path", current), zap.Error(e))
@@ -61,14 +79,16 @@ func ReadLocalProject(ctx context.Context, dir string) ([]*UnresolvedPom, error)
 			}
 		}
 
-		for _, module := range pom.Modules {
-			moduleQ.PushBack(filepath.Join(current, module))
+		modules := append([]string(nil), pom.Modules...)
+		for _, profile := range activeMavenProfiles(ctx, pom, pomPath) {
+			modules = append(modules, profile.Modules...)
 		}
-
-		for _, profile := range pom.Profiles {
-			for _, module := range profile.Modules {
-				moduleQ.PushBack(filepath.Join(current, module))
+		for _, module := range modules {
+			modulePath := filepath.Join(current, module)
+			if filepath.Ext(modulePath) != ".xml" {
+				modulePath = filepath.Join(modulePath, "pom.xml")
 			}
+			moduleQ.PushBack(modulePath)
 		}
 
 		projectPomList = append(projectPomList, unresolved)

@@ -167,9 +167,6 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 		// merge property
 		builder.properties.PutMap(project.Properties.Entries)
 		profiles := activeMavenProfiles(ctx, project, pom.Path)
-		for _, profile := range project.Profiles {
-			reportUnsupportedProfileActivation(ctx, pom.Path, profile)
-		}
 		for _, profile := range profiles {
 			builder.properties.PutMap(profile.Properties.Entries)
 		}

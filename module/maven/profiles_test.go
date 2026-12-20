@@ -22,42 +22,6 @@ func writeProfilePom(t *testing.T, path, body string) {
 	}
 }
 
-func TestFindPomProfilesAndPassesThemToMaven(t *testing.T) {
-	ctx := context.Background()
-	pomPath := filepath.Join(t.TempDir(), "pom.xml")
-	writeProfilePom(t, pomPath, `
-<project>
-  <modelVersion>4.0.0</modelVersion>
-  <groupId>example</groupId><artifactId>root</artifactId><version>1</version>
-  <profiles>
-    <profile><id>linux-build</id></profile>
-    <profile><id>with-extra-deps</id></profile>
-  </profiles>
-</project>`)
-
-	profiles, err := findPomProfiles(ctx, pomPath)
-	if err != nil {
-		t.Fatalf("findPomProfiles returned error: %v", err)
-	}
-	if want := []string{"linux-build", "with-extra-deps"}; !reflect.DeepEqual(profiles, want) {
-		t.Fatalf("profiles = %v, want %v", profiles, want)
-	}
-
-	args := appendMavenProfileArgs([]string{"dependency:tree"}, profiles)
-	wantArgs := []string{"dependency:tree", "-P", "linux-build,with-extra-deps"}
-	if !reflect.DeepEqual(args, wantArgs) {
-		t.Fatalf("Maven args = %v, want %v", args, wantArgs)
-	}
-}
-
-func TestFindPomProfilesReturnsParseError(t *testing.T) {
-	pomPath := filepath.Join(t.TempDir(), "pom.xml")
-	writeProfilePom(t, pomPath, `<project><profiles><profile><id>broken</profiles></project>`)
-	if _, err := findPomProfiles(context.Background(), pomPath); err == nil {
-		t.Fatal("findPomProfiles should return an error for malformed XML")
-	}
-}
-
 func TestScanDepsByPluginCommandReportsMalformedReactorPOM(t *testing.T) {
 	ctx := scanerr.WithCtx(context.Background())
 	root := t.TempDir()
@@ -72,38 +36,6 @@ func TestScanDepsByPluginCommandReportsMalformedReactorPOM(t *testing.T) {
 		}
 	}
 	t.Fatal("expected profile resolution diagnostic for malformed POM")
-}
-
-func TestFindPomProfilesIncludesReactorModuleProfiles(t *testing.T) {
-	root := t.TempDir()
-	writeProfilePom(t, filepath.Join(root, "pom.xml"), `
-<project>
-  <modelVersion>4.0.0</modelVersion>
-  <groupId>example</groupId><artifactId>root</artifactId><version>1</version>
-  <modules><module>child</module></modules>
-  <profiles>
-    <profile><id>root-profile</id><modules><module>extra</module></modules></profile>
-  </profiles>
-</project>`)
-	writeProfilePom(t, filepath.Join(root, "extra", "pom.xml"), `
-<project><modelVersion>4.0.0</modelVersion><groupId>example</groupId><artifactId>extra</artifactId><version>1</version>
-  <profiles><profile><id>profile-module-profile</id></profile></profiles>
-</project>`)
-	writeProfilePom(t, filepath.Join(root, "child", "pom.xml"), `
-<project>
-  <modelVersion>4.0.0</modelVersion>
-  <parent><groupId>example</groupId><artifactId>root</artifactId><version>1</version></parent>
-  <artifactId>child</artifactId>
-  <profiles><profile><id>child-profile</id></profile></profiles>
-</project>`)
-
-	profiles, err := findPomProfiles(context.Background(), filepath.Join(root, "pom.xml"))
-	if err != nil {
-		t.Fatalf("findPomProfiles returned error: %v", err)
-	}
-	if want := []string{"root-profile", "child-profile", "profile-module-profile"}; !reflect.DeepEqual(profiles, want) {
-		t.Fatalf("profiles = %v, want reactor profiles %v", profiles, want)
-	}
 }
 
 func TestStaticResolverIncludesProfileDependencies(t *testing.T) {

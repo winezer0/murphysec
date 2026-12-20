@@ -37,7 +37,7 @@ func TestPluginGraphAmbiguityReachesFallbackBoundary(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "target", "dependency-graph.json"), data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if result, err := collectPluginResultFile(context.Background(), root); err == nil || result != nil {
+	if result, err := collectPluginResultFile(context.Background(), root, []string{filepath.Join(root, "target", "dependency-graph.json")}); err == nil || result != nil {
 		t.Fatalf("ambiguous graph silently accepted: %v, %v", result, err)
 	}
 }

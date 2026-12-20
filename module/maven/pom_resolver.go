@@ -27,16 +27,21 @@ func (r *PomResolver) fetchPom(ctx context.Context, coordinate Coordinate) (*Unr
 	return r.fetcher.FetchPom(ctx, coordinate)
 }
 
-func (r *PomResolver) ResolvePom(ctx context.Context, coordinate Coordinate) (*Pom, error) {
+func (r *PomResolver) resolutionContext(ctx context.Context) context.Context {
 	if ctx == nil {
 		ctx = context.Background()
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
 	}
 	ctx = context.WithValue(ctx, javaEnvironmentKey{}, r.environment)
 	if r.fetcher.settings != nil {
 		ctx = context.WithValue(ctx, mavenProfileSettingsKey{}, &r.fetcher.settings.profiles)
+	}
+	return ctx
+}
+
+func (r *PomResolver) ResolvePom(ctx context.Context, coordinate Coordinate) (*Pom, error) {
+	ctx = r.resolutionContext(ctx)
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	key := cacheKey(ctx, coordinate)
 	if pom, e := r.resolvedCache.get(key); pom != nil || e != nil {

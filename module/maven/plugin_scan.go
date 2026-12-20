@@ -7,27 +7,41 @@ import (
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"go.uber.org/zap"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"time"
 )
 
+const pluginGraphRunPrefix = "murphy-maven-graph-"
+
 func ScanDepsByPluginCommand(ctx context.Context, projectDir string, mvnCmdInfo *MvnCommandInfo) (*DepsMap, error) {
 	var logger = logctx.Use(ctx)
-	var profiles, e = findPomProfiles(ctx, filepath.Join(projectDir, "pom.xml"))
-	if e != nil {
-		logger.Warn("Error during find project profiles", zap.Error(e))
-		scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindMavenProfileResolution, Content: e.Error()})
-		return nil, e
-	} else {
-		logger.Sugar().Infof("Found %d profiles", len(profiles))
+	if _, err := readPomFile(ctx, filepath.Join(projectDir, "pom.xml")); err != nil {
+		scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindMavenProfileResolution, Content: err.Error()})
+		return nil, err
 	}
+	// Reserve a unique name outside the source tree. Only this invocation's
+	// per-module outputs may be consumed; inactive modules can contain old graphs.
+	runDir, err := os.MkdirTemp("", pluginGraphRunPrefix)
+	if err != nil {
+		return nil, err
+	}
+	defer removePluginArtifact(ctx, runDir)
+	fileName := filepath.Base(runDir) + ".json"
 	c := PluginGraphCmd{
-		MavenCmdInfo: mvnCmdInfo,
-		Profiles:     profiles,
-		Timeout:      time.Duration(env.MvnCommandTimeout) * time.Second,
-		ScanDir:      projectDir,
+		MavenCmdInfo:   mvnCmdInfo,
+		OutputFileName: fileName,
+		Timeout:        time.Duration(env.MvnCommandTimeout) * time.Second,
+		ScanDir:        projectDir,
 	}
-	if e := c.RunC(ctx); e != nil {
+	runErr := c.RunC(ctx)
+	graphPaths, collectErr := findPluginGraphFiles(projectDir, fileName)
+	defer func() {
+		for _, path := range graphPaths {
+			removePluginArtifact(ctx, path)
+		}
+	}()
+	if runErr != nil {
 		logger.Sugar().Warnf("error text recorded, size: %d", len(c.ErrText))
 		var scanerrKind string
 		if c.TimeoutKilled {
@@ -39,29 +53,38 @@ func ScanDepsByPluginCommand(ctx context.Context, projectDir string, mvnCmdInfo 
 			Kind:    scanerrKind,
 			Content: c.ErrText,
 		})
-		logger.Sugar().Error("Maven graph command execution failed", zap.Error(e))
-		return nil, e
+		logger.Sugar().Error("Maven graph command execution failed", zap.Error(runErr))
+		return nil, runErr
+	}
+	if collectErr != nil {
+		return nil, collectErr
 	}
 	logger.Sugar().Infof("Maven graph command succeeded, collecting graph file...")
-	return collectPluginResultFile(ctx, projectDir)
+	return collectPluginResultFile(ctx, projectDir, graphPaths)
 }
 
-func collectPluginResultFile(ctx context.Context, projectDir string) (*DepsMap, error) {
-	var logger = logctx.Use(ctx)
+func removePluginArtifact(ctx context.Context, path string) {
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		logctx.Use(ctx).Warn("Remove Maven invocation artifact failed", zap.String("path", path), zap.Error(err))
+	}
+}
+
+func findPluginGraphFiles(projectDir, fileName string) ([]string, error) {
 	var graphPaths []string
-	if e := filepath.Walk(projectDir, func(path string, info fs.FileInfo, err error) error {
-		if err != nil || info == nil {
+	err := filepath.WalkDir(projectDir, func(path string, info fs.DirEntry, err error) error {
+		if err != nil {
 			return err
 		}
-		if info.Name() == "dependency-graph.json" {
-			logger.Sugar().Debugf("Found graph file: %s", path)
+		if !info.IsDir() && info.Name() == fileName {
 			graphPaths = append(graphPaths, path)
 		}
 		return nil
-	}); e != nil {
-		logger.Warn("Error during graph collection.", zap.Error(e))
-		return nil, e
-	}
+	})
+	return graphPaths, err
+}
+
+func collectPluginResultFile(ctx context.Context, projectDir string, graphPaths []string) (*DepsMap, error) {
+	var logger = logctx.Use(ctx)
 	var rs = newDepsMap()
 	if len(graphPaths) == 0 {
 		return nil, ErrBadDepsGraph.Detailed("no Maven dependency graph files")

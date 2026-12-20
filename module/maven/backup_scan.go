@@ -8,6 +8,10 @@ import (
 )
 
 func BackupResolve(ctx context.Context, projectDir string) (*DepsMap, error) {
+	projectDir, err := filepath.Abs(projectDir)
+	if err != nil {
+		return nil, err
+	}
 	var rs = newDepsMap()
 	var logger = logctx.Use(ctx)
 	logger.Sugar().Infof("Backup scan: %s", projectDir)
@@ -15,7 +19,8 @@ func BackupResolve(ctx context.Context, projectDir string) (*DepsMap, error) {
 	if e != nil {
 		return nil, e
 	}
-	poms, e := ReadLocalProject(ctx, projectDir)
+	ctx = resolver.resolutionContext(ctx)
+	poms, e := readLocalProject(ctx, projectDir)
 	if e != nil {
 		return nil, e
 	}
