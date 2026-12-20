@@ -1,5 +1,13 @@
 # Implementation notes
 
+## Maven identity and mediation audit (2026-12-20, unreleased)
+
+- Baseline local main 14931e1; implementation is isolated in fix/maven-identity-mediation-20261220 / C:/ISEC/Deving/murphysec-maven-mediation. Existing frozen worktrees and main remain unchanged. No tag, push or publication; formal TanSpec dependencies remain v3.22.1.
+- Failing offline POM fixtures reproduced root management failing to override an explicit transitive version, concatenated GA conflict-key collisions, and classifier/type variants sharing one chosen version and losing identity in the public component model. Breadth-first nearest-definition and same-depth declaration-order controls already passed and are retained.
+- Use one structured GATC dependency identity for declaration merging, management and version mediation, normalizing omitted type to jar. POM metadata/cache keys stay GAV. Resolve properties before matching management, respect child-over-parent management, and apply only the scanned project's effective management to the transitive graph (library POMs apply their own management locally).
+- Public engine Component owns MavenType/MavenClassifier, carried from static parsing or plugin output to SPDX PURL qualifiers and graph deduplication. Default jar keeps the existing unqualified PURL. No shared model library or TanSpec imports. Plugin 4.0.1 uses types/classifiers arrays: one identity is preserved, ambiguous merged arrays return the existing graph error to trigger static fallback instead of inventing a Cartesian product. Upstream renderer was checked at the 4.0.1 tag; actual external Maven execution is not claimed by fixture tests.
+- Fixed fixtures: module/maven/mediation_test.go, plugin_graph_output_test.go and inspector/textual_formatter_test.go; no network/user repository/Maven executable needed. CI=true GOWORK=off go test -mod=readonly ./module/maven ./inspector ./model -count=1 -timeout=5m -cover passes (60.2%, 64.2%, 37.3% statements respectively), targeted go vet passes. These are measured package totals, not a repository-wide coverage claim. Scope propagation remains the next independent change.
+
 ## Reviewed main alignment and local candidate validation (2026-12-20)
 
 - User authorized review/merge of the published history plus the path-exclusion fix, then explicitly chose no release for this batch. Reviewed main 48213a4 through v3.22.1 (8 commits) and b7c7d28 (1 commit), including external-build policy, authorized remote-audit/CLI removal, bounded metadata fallback/diagnostics, default Maven home and path exclusions. Fast-forwarded local main to b7c7d28 after targeted verification. Frozen worktrees are preserved; no remote main push, new tag, release publication or replacement of v3.22.1.

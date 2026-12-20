@@ -15,8 +15,10 @@ import (
 
 type Dependency struct {
 	Coordinate
-	Children []Dependency `json:"children,omitempty"`
-	Scope    string       `json:"scope"`
+	Children   []Dependency `json:"children,omitempty"`
+	Scope      string       `json:"scope"`
+	Type       string       `json:"type,omitempty"`
+	Classifier string       `json:"classifier,omitempty"`
 }
 
 func (d Dependency) IsZero() bool {
@@ -131,9 +133,11 @@ func _convDep(dep Dependency) *model.DependencyItem {
 	}
 	d := &model.DependencyItem{
 		Component: model.Component{
-			CompName:    dep.Name(),
-			CompVersion: dep.Version,
-			EcoRepo:     EcoRepo,
+			MavenType:       dep.Type,
+			MavenClassifier: dep.Classifier,
+			CompName:        dep.Name(),
+			CompVersion:     dep.Version,
+			EcoRepo:         EcoRepo,
 		},
 		IsOnline:           model.IsOnlineTrue(),
 		MavenScope:         dep.Scope,

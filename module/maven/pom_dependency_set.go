@@ -9,11 +9,11 @@ import (
 )
 
 type pomDependencySet struct {
-	m *orderedmap.OrderedMap[string, *gopom.Dependency]
+	m *orderedmap.OrderedMap[dependencyIdentity, *gopom.Dependency]
 }
 
 func newPomDependencySet() *pomDependencySet {
-	return &pomDependencySet{m: orderedmap.New[string, *gopom.Dependency]()}
+	return &pomDependencySet{m: orderedmap.New[dependencyIdentity, *gopom.Dependency]()}
 }
 
 func (p *pomDependencySet) String() string {
@@ -33,10 +33,11 @@ func (p *pomDependencySet) listAll() []gopom.Dependency {
 }
 
 func (p *pomDependencySet) mergeProperty(property *properties) {
-	for pair := p.m.Oldest(); pair != nil; pair = pair.Next() {
-		pair.Value.ArtifactID = property.Resolve(pair.Value.ArtifactID)
-		pair.Value.GroupID = property.Resolve(pair.Value.GroupID)
-		pair.Value.Version = property.Resolve(pair.Value.Version)
+	entries := p.listAll()
+	p.m = orderedmap.New[dependencyIdentity, *gopom.Dependency]()
+	for _, entry := range entries {
+		resolved := (Pom{properties: property}).resolveDependencyProperty(entry)
+		p.mergeItem(resolved, true, false)
 	}
 }
 
@@ -53,7 +54,7 @@ func (p *pomDependencySet) mergeItem(b gopom.Dependency, override bool, ignoreIf
 	// a jar (compile) and once as a test-jar (test). Merging them on
 	// group+artifact lets the test-jar's scope overwrite the jar's compile
 	// scope, which later marks a real dependency as dev-only.
-	k := b.GroupID + ":" + b.ArtifactID + ":" + b.Type + ":" + b.Classifier
+	k := identityOf(b)
 	var a, ok = p.m.Get(k)
 	if !ok && ignoreIfNotExists {
 		return

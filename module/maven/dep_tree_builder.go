@@ -20,7 +20,7 @@ func BuildDepTree(ctx context.Context, resolver *PomResolver, coordinate Coordin
 		Context:       ctx,
 		resolver:      resolver,
 		logger:        logctx.Use(ctx),
-		versionChosen: map[string]string{},
+		versionChosen: map[dependencyIdentity]string{},
 	}
 	tree := analyzer.analyze(coordinate)
 	//VersionReconciling(ctx, tree)
@@ -32,18 +32,18 @@ type depAnalyzer struct {
 	resolver *PomResolver
 	logger   *zap.Logger
 	// chosen version shouldn't be changed again
-	versionChosen map[string]string
+	versionChosen map[dependencyIdentity]string
 }
 
 func (d *depAnalyzer) analyze(coordinate Coordinate) *Dependency {
 	var logger = d.logger
 	type item struct {
 		Coordinate
-		Children             []*item
-		Exclusion            *exclusionMap
-		DependencyManagement *dependencyManagementMap
-		Parent               *item
-		Scope                string
+		Children  []*item
+		Exclusion *exclusionMap
+		Parent    *item
+		Scope     string
+		Identity  dependencyIdentity
 	}
 
 	var _convToTree func(it *item) *Dependency
@@ -55,6 +55,8 @@ func (d *depAnalyzer) analyze(coordinate Coordinate) *Dependency {
 			Coordinate: it.Coordinate,
 			Children:   []Dependency{},
 			Scope:      it.Scope,
+			Type:       it.Identity.typ,
+			Classifier: it.Identity.classifier,
 		}
 		if d.Coordinate.IsBad() && !strings.ContainsAny(d.Coordinate.Version, "[(") {
 			d.Coordinate.Version = ""
@@ -79,9 +81,11 @@ func (d *depAnalyzer) analyze(coordinate Coordinate) *Dependency {
 	// The same POM can have different descendants under different path exclusions.
 	type traversalKey struct {
 		Coordinate
+		identity   dependencyIdentity
 		exclusions string
 	}
 	visited := make(map[traversalKey]struct{})
+	var rootManagement map[dependencyIdentity]gopom.Dependency
 outer:
 	for q.Len() > 0 {
 		if d.Context.Err() != nil {
@@ -92,7 +96,7 @@ outer:
 
 		// trim
 		{
-			key := traversalKey{Coordinate: cur.Coordinate, exclusions: cur.Exclusion.key()}
+			key := traversalKey{Coordinate: cur.Coordinate, identity: cur.Identity, exclusions: cur.Exclusion.key()}
 			if _, ok := visited[key]; ok {
 				continue outer
 			}
@@ -111,8 +115,22 @@ outer:
 			continue
 		}
 		isRoot := cur == r
-		dm := newDependencyManagementMap(cur.DependencyManagement, pom.ListDependencyManagements())
+		if isRoot {
+			rootManagement = make(map[dependencyIdentity]gopom.Dependency)
+			for _, managed := range pom.ListDependencyManagements() {
+				rootManagement[identityOf(managed)] = managed
+			}
+		}
 		for _, dep := range pom.ListDependencies() {
+			identity := identityOf(dep)
+			// Only the scanned project's effective management controls its
+			// transitive graph. Library management is already applied by its POM
+			// resolver and must not leak into unrelated descendant libraries.
+			if !isRoot {
+				if managed, ok := rootManagement[identity]; ok && managed.Version != "" {
+					dep.Version = managed.Version
+				}
+			}
 			if cur.Exclusion.Has(dep.GroupID, dep.ArtifactID) {
 				continue
 			}
@@ -131,25 +149,22 @@ outer:
 				continue
 			}
 			depCoordinate := Coordinate{GroupId: dep.GroupID, ArtifactId: dep.ArtifactID}
-			verKey := dep.GroupID + dep.ArtifactID
+			verKey := identity
 			if v := d.versionChosen[verKey]; v != "" {
 				depCoordinate.Version = v
 			} else if dep.Version != "" {
 				depCoordinate.Version = dep.Version
 				d.versionChosen[verKey] = dep.Version
-			} else if v := dm.GetVersionOf(dep.GroupID, dep.ArtifactID); v != "" {
-				depCoordinate.Version = v
-				d.versionChosen[verKey] = v
 			} else {
 				logger.Warn("Resolution version failed", zap.Any("in", coordinate), zap.String("dep", dep.GroupID+":"+dep.ArtifactID))
 				continue
 			}
 			child := &item{
-				Coordinate:           depCoordinate,
-				Exclusion:            newExclusionMap(cur.Exclusion, dep.Exclusions),
-				DependencyManagement: dm,
-				Parent:               cur,
-				Scope:                dep.Scope,
+				Coordinate: depCoordinate,
+				Exclusion:  newExclusionMap(cur.Exclusion, dep.Exclusions),
+				Parent:     cur,
+				Scope:      dep.Scope,
+				Identity:   identity,
 			}
 			cur.Children = append(cur.Children, child)
 			// A dev-only edge does not propagate: Maven turns everything below
@@ -167,34 +182,6 @@ outer:
 		}
 	}
 	return _convToTree(r)
-}
-
-type dependencyManagementMap struct {
-	parent *dependencyManagementMap
-	m      map[string]string
-}
-
-func newDependencyManagementMap(parent *dependencyManagementMap, dm []gopom.Dependency) *dependencyManagementMap {
-	r := &dependencyManagementMap{
-		parent: parent,
-		m:      map[string]string{},
-	}
-	for _, it := range dm {
-		r.m[it.GroupID+it.ArtifactID] = it.Version
-	}
-	return r
-}
-
-func (m *dependencyManagementMap) GetVersionOf(groupId string, artifactId string) string {
-	if m == nil {
-		return ""
-	}
-	if m.parent != nil {
-		if v := m.parent.GetVersionOf(groupId, artifactId); v != "" {
-			return v
-		}
-	}
-	return m.m[groupId+artifactId]
 }
 
 type exclusionMap struct {

@@ -15,6 +15,16 @@ func TestComponentPURL(t *testing.T) {
 		want      string
 	}{
 		{
+			name:      "maven platform variant",
+			component: model.Component{CompName: "io.netty:native", CompVersion: "1", MavenType: "jar", MavenClassifier: "linux-x86_64", EcoRepo: model.EcoRepo{Ecosystem: "maven"}},
+			want:      "pkg:maven/io.netty/native@1?classifier=linux-x86_64",
+		},
+		{
+			name:      "maven unversioned qualified identity",
+			component: model.Component{CompName: "fixture:target", MavenType: "test-jar", MavenClassifier: "tests", EcoRepo: model.EcoRepo{Ecosystem: "maven"}},
+			want:      "pkg:maven/fixture/target?classifier=tests&type=test-jar",
+		},
+		{
 			name:      "maven splits group and artifact",
 			component: model.Component{CompName: "com.google.guava:guava", CompVersion: "30.0-jre", EcoRepo: model.EcoRepo{Ecosystem: "maven"}},
 			want:      "pkg:maven/com.google.guava/guava@30.0-jre",
@@ -118,6 +128,38 @@ func TestComponentPURL(t *testing.T) {
 				t.Errorf("componentPURL(%+v) = %q, want %q", c.component, got, c.want)
 			}
 		})
+	}
+}
+
+func TestSPDXPreservesMavenVariants(t *testing.T) {
+	module := model.Module{PackageManager: "maven"}
+	for _, classifier := range []string{"linux-x86_64", "osx-aarch_64"} {
+		module.Dependencies = append(module.Dependencies, model.DependencyItem{
+			Component:          model.Component{CompName: "io.netty:native", CompVersion: "1", MavenType: "jar", MavenClassifier: classifier, EcoRepo: model.EcoRepo{Ecosystem: "maven"}},
+			DependencyRelation: model.DependencyRelationDirect,
+		})
+	}
+	var document struct {
+		Packages []struct {
+			ExternalRefs []struct {
+				Type    string `json:"referenceType"`
+				Locator string `json:"referenceLocator"`
+			} `json:"externalRefs"`
+		} `json:"packages"`
+	}
+	if err := json.Unmarshal(BuildSpdx(&model.ScanTask{Modules: []model.Module{module}}), &document); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, item := range document.Packages {
+		for _, reference := range item.ExternalRefs {
+			if reference.Type == "purl" {
+				got[reference.Locator] = true
+			}
+		}
+	}
+	if len(document.Packages) != 2 || !got["pkg:maven/io.netty/native@1?classifier=linux-x86_64"] || !got["pkg:maven/io.netty/native@1?classifier=osx-aarch_64"] {
+		t.Fatalf("SPDX variants = %+v", got)
 	}
 }
 

@@ -97,6 +97,9 @@ func (r *resolveContext) _resolve(ctx context.Context, coordinate Coordinate) (*
 	builder.parentCoordinate = rawPom.ParentCoordinate()
 	r.resolveInheritance(ctx, builder)
 	_ = r.resolveCoordinate(builder)
+	// Resolve identity properties before matching management to declarations.
+	builder.deps.mergeProperty(builder.properties)
+	builder.depms.mergeProperty(builder.properties)
 	// resolve & merge dependencyManagement.type==import
 	r.resolveDependencyManagementImport(ctx, builder)
 	// merge dependencyManagement into dependencies
@@ -158,7 +161,7 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 		}
 
 		// merge dependency management
-		builder.depms.mergeAll(project.DependencyManagement.Dependencies, false, false)
+		builder.depms.mergeAll(project.DependencyManagement.Dependencies, true, false)
 		for _, profile := range profiles {
 			builder.depms.mergeAll(profile.DependencyManagement.Dependencies, true, false)
 		}

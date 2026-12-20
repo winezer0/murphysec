@@ -339,6 +339,19 @@ func componentPURL(node model.Component) string {
 		b.WriteString("@")
 		b.WriteString(escapePURLPath(node.CompVersion))
 	}
+	if typ == "maven" {
+		qualifiers := url.Values{}
+		if node.MavenClassifier != "" {
+			qualifiers.Set("classifier", node.MavenClassifier)
+		}
+		if node.MavenType != "" && node.MavenType != "jar" {
+			qualifiers.Set("type", node.MavenType)
+		}
+		if len(qualifiers) > 0 {
+			b.WriteString("?")
+			b.WriteString(strings.ReplaceAll(qualifiers.Encode(), "+", "%20"))
+		}
+	}
 	return b.String()
 }
 

@@ -1,10 +1,30 @@
 package maven
 
 import (
+	"encoding/json"
 	"github.com/winezer0/murphysec/v3/utils/must"
 	"os"
 	"testing"
 )
+
+func TestPluginGraphPreservesArtifactIdentity(t *testing.T) {
+	var graph PluginGraphOutput
+	err := json.Unmarshal([]byte(`{"artifacts":[{"groupId":"fixture","artifactId":"root","version":"1","types":["pom"]},{"groupId":"io.netty","artifactId":"native","version":"1","types":["jar"],"classifiers":["linux-x86_64"]}],"dependencies":[{"numericFrom":0,"numericTo":1}]}`), &graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree, err := graph.Tree()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tree.Children) != 1 || tree.Type != "pom" || tree.Children[0].Type != "jar" || tree.Children[0].Classifier != "linux-x86_64" {
+		t.Fatalf("plugin identity lost: %+v", tree)
+	}
+	graph.Artifacts[1].Classifiers = []string{"linux-x86_64", "osx-aarch_64"}
+	if _, err := graph.Tree(); err == nil {
+		t.Fatal("ambiguous merged identity must return an error for static fallback")
+	}
+}
 
 func TestDependencyGraph_ReadFromFile(t *testing.T) {
 	// language=json

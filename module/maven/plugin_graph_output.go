@@ -9,11 +9,13 @@ import (
 type PluginGraphOutput struct {
 	GraphName string `json:"graphName"`
 	Artifacts []struct {
-		GroupId    string   `json:"groupId"`
-		ArtifactId string   `json:"artifactId"`
-		Optional   bool     `json:"optional"`
-		Scopes     []string `json:"scopes"`
-		Version    string   `json:"version"`
+		GroupId     string   `json:"groupId"`
+		ArtifactId  string   `json:"artifactId"`
+		Optional    bool     `json:"optional"`
+		Scopes      []string `json:"scopes"`
+		Version     string   `json:"version"`
+		Types       []string `json:"types"`
+		Classifiers []string `json:"classifiers"`
 	} `json:"artifacts"`
 	Dependencies []struct {
 		NumericFrom int `json:"numericFrom"`
@@ -36,6 +38,11 @@ func (d *PluginGraphOutput) ReadFromFile(path string) error {
 }
 
 func (d PluginGraphOutput) Tree() (*Dependency, error) {
+	for _, artifact := range d.Artifacts {
+		if len(artifact.Types) > 1 || len(artifact.Classifiers) > 1 {
+			return nil, ErrBadDepsGraph.Detailed("merged Maven artifact identities cannot be reconstructed")
+		}
+	}
 	// from -> listOf to
 	edges := d.edgesMap()
 	root, e := d.findRootNode()
@@ -64,6 +71,12 @@ func (d PluginGraphOutput) _tree(id int, visitedId []bool, edges map[int][]int) 
 			Version:    d.Artifacts[id].Version,
 		},
 		Children: nil,
+	}
+	if len(d.Artifacts[id].Types) == 1 {
+		r.Type = d.Artifacts[id].Types[0]
+	}
+	if len(d.Artifacts[id].Classifiers) == 1 {
+		r.Classifier = d.Artifacts[id].Classifiers[0]
 	}
 	if len(d.Artifacts[id].Scopes) > 0 {
 		r.Scope = d.Artifacts[id].Scopes[0]
