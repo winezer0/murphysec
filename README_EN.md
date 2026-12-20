@@ -164,6 +164,12 @@ func exportSPDX(ctx context.Context, projectDir string) error {
 
 ### Maven options and profiles
 
+Static resolution merges installation `conf/settings.xml` with user `~/.m2/settings.xml`, with user entries dominant. `--maven-settings` replaces the default user file. Missing explicit files, unreadable existing files and invalid XML return an error instead of silently falling back. Installation discovery uses the configured Maven command, `MAVEN_HOME`, `M2_HOME` or PATH without executing Maven.
+
+An explicitly injected `http.DefaultClient.Transport` or replaced `http.DefaultTransport` takes precedence over the first active, nonempty-host settings proxy. Without one, Go environment proxy behavior is preserved. Empty proxies do not change networking. Proxy authentication and `nonProxyHosts` patterns separated by `|` with `*` wildcards are supported. Failed proxies never fall back to direct access. Encrypted server/proxy passwords are diagnosed as unsupported, never decrypted or sent as ciphertext; use plaintext or environment-based credentials. This precedence applies to native static resolution; Maven controls networking when builds are enabled.
+
+Regular modules and dependencies do not require profiles. Static resolution conservatively enables unknown activation conditions with diagnostics; explicit disable takes precedence. Build mode retains Maven's native activation behavior.
+
 ```bash
 # Build-based scan: custom Maven and settings; may download plugins/dependencies
 murphysec sbom /path/to/java-project --format spdx-json --out java.spdx.json --maven-command /opt/apache-maven/bin/mvn --maven-settings /path/to/settings.xml

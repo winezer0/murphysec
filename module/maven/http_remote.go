@@ -10,6 +10,8 @@ import (
 	"path"
 	"strings"
 	"time"
+
+	"github.com/winezer0/murphysec/v3/scanerr"
 )
 
 const (
@@ -32,6 +34,7 @@ func newHttpRemote(baseURL url.URL) *httpRemote {
 type httpRemote struct {
 	baseURL     url.URL
 	credentials repositoryCredentials
+	proxies     []repositoryProxy
 }
 
 func (h *httpRemote) GetPath(ctx context.Context, _path string) ([]byte, error) {
@@ -50,6 +53,11 @@ func (h *httpRemote) GetPath(ctx context.Context, _path string) ([]byte, error) 
 		request.SetBasicAuth(h.credentials.Username, h.credentials.Password)
 	}
 	client := *http.DefaultClient
+	transport := h.settingsTransport(&client)
+	if transport != nil {
+		defer transport.CloseIdleConnections()
+		client.Transport = transport
+	}
 	previousRedirect := client.CheckRedirect
 	client.CheckRedirect = func(next *http.Request, via []*http.Request) error {
 		if !strings.EqualFold(next.URL.Host, request.URL.Host) || next.URL.Scheme != request.URL.Scheme {
@@ -71,6 +79,11 @@ func (h *httpRemote) GetPath(ctx context.Context, _path string) ([]byte, error) 
 		defer resp.Body.Close()
 	}
 	if e != nil {
+		if errors.Is(e, errEncryptedMavenPassword) {
+			scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindInspectorFailed, Content: unsupportedMavenPassword})
+		} else if errors.Is(e, errInvalidMavenProxy) {
+			scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindInspectorFailed, Content: invalidMavenProxy})
+		}
 		return nil, e
 	}
 	if resp.StatusCode == http.StatusNotFound {

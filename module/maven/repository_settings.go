@@ -37,6 +37,7 @@ type mavenSettings struct {
 	Servers         []repositoryCredentials `xml:"servers>server"`
 	Profiles        []gopom.Profile         `xml:"profiles>profile"`
 	ActiveProfiles  []string                `xml:"activeProfiles>activeProfile"`
+	Proxies         []repositoryProxy       `xml:"proxies>proxy"`
 }
 
 // Maven settings entries are overridden as whole objects by ID. Do not retain
@@ -71,6 +72,7 @@ func mergeMavenSettings(user, global *mavenSettings) *mavenSettings {
 	merged.Servers = mergeSettingsEntries(user.Servers, global.Servers, func(v repositoryCredentials) string { return v.ID })
 	merged.Profiles = mergeSettingsEntries(user.Profiles, global.Profiles, func(v gopom.Profile) string { return v.ID })
 	merged.ActiveProfiles = mergeSettingsEntries(user.ActiveProfiles, global.ActiveProfiles, func(v string) string { return v })
+	merged.Proxies = mergeSettingsEntries(user.Proxies, global.Proxies, func(v repositoryProxy) string { return v.ID })
 	return &merged
 }
 
@@ -85,6 +87,7 @@ func settingsValue(value string) string {
 }
 
 func (u *UserConfig) configureRepositories(ctx context.Context, settings *mavenSettings) {
+	u.proxies = append([]repositoryProxy(nil), settings.Proxies...)
 	u.mirrors = append([]repositoryMirror(nil), settings.Mirrors...)
 	u.servers = map[string]repositoryCredentials{}
 	for _, server := range settings.Servers {

@@ -164,6 +164,12 @@ func exportSPDX(ctx context.Context, projectDir string) error {
 
 ### Maven 专用参数与 profile
 
+静态解析会合并 Maven 安装目录的 `conf/settings.xml` 与用户的 `~/.m2/settings.xml`，用户配置优先；`--maven-settings` 替换默认用户文件。显式文件缺失或已有文件无法读取、XML 无效时会报错，不再静默回退。安装目录可来自指定 Maven 命令、`MAVEN_HOME`、`M2_HOME` 或 PATH，读取配置不执行 Maven。
+
+SDK 显式注入的 `http.DefaultClient.Transport` 或替换后的 `http.DefaultTransport` 优先，其次使用 settings 中首个启用且 host 非空的代理，否则保留 Go 的环境代理行为。空代理不修改网络行为；支持代理认证及 `nonProxyHosts` 的 `|` 分隔和 `*` 匹配。代理失败不会转为直连。加密 server/代理密码会报告不支持，不进行解密或发送密文；可改用明文或环境变量。以上优先级用于原生静态解析；启用构建时由 Maven 自身处理网络。
+
+普通模块和依赖不要求配置 Profile。静态解析中，未知激活条件按启用处理并保留诊断，显式禁用优先；构建模式保留 Maven 原生激活行为。
+
 ```bash
 # 构建法：自定义 Maven 路径和 settings，可能下载插件/依赖
 murphysec sbom /path/to/java-project --format spdx-json --out java.spdx.json --maven-command /opt/apache-maven/bin/mvn --maven-settings /path/to/settings.xml

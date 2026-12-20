@@ -63,6 +63,11 @@ func (f *fetcher) repositoryRemote(ctx context.Context, repo gopom.Repository) M
 	remote := newHttpRemote(*u)
 	if f.settings != nil {
 		remote.credentials = f.settings.servers[repo.ID]
+		if encryptedMavenPassword(remote.credentials.Password) {
+			scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindInspectorFailed, Content: unsupportedMavenPassword})
+			return nil
+		}
+		remote.proxies = f.settings.proxies
 	}
 	return remote
 }

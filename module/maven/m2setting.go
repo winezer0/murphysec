@@ -24,6 +24,7 @@ type UserConfig struct {
 	servers      map[string]repositoryCredentials
 	repositories []gopom.Repository
 	profiles     mavenProfileSettings
+	proxies      []repositoryProxy
 }
 
 func (u UserConfig) String() string {
