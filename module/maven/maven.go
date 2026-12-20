@@ -141,9 +141,10 @@ func _convDep(dep Dependency) *model.DependencyItem {
 		},
 		IsOnline:           model.IsOnlineTrue(),
 		MavenScope:         dep.Scope,
+		DevOnly:            dep.Scope == scopeTest,
 		DependencyRelation: model.DependencyRelationTransitive,
 	}
-	if d.MavenScope == "test" || d.MavenScope == "provided" || d.MavenScope == "system" {
+	if d.MavenScope == scopeTest || d.MavenScope == scopeProvided || d.MavenScope == scopeSystem {
 		d.IsOnline.SetOnline(false)
 	}
 	for _, it := range dep.Children {

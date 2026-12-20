@@ -42,16 +42,37 @@ func TestMavenVersionMediation(t *testing.T) {
 				fixturePom("left", "1", `<dependencies>`+test.left+`</dependencies>`),
 				fixturePom("right", "1", `<dependencies>`+test.right+`</dependencies>`))
 			var visit func(Dependency)
+			found := 0
 			visit = func(dep Dependency) {
-				if dep.ArtifactId == "target" && dep.Version != test.want {
-					t.Fatalf("target version = %s, want %s", dep.Version, test.want)
+				if dep.ArtifactId == "target" {
+					found++
+					if dep.Version != test.want {
+						t.Fatalf("target version = %s, want %s", dep.Version, test.want)
+					}
 				}
 				for _, child := range dep.Children {
 					visit(child)
 				}
 			}
 			visit(*tree)
+			if found != 2 {
+				t.Fatalf("target occurrences = %d, want 2", found)
+			}
 		})
+	}
+}
+
+func TestMavenManagedFastjsonRetainsOnlyEffectiveVersion(t *testing.T) {
+	dep := func(version string) string {
+		return `<dependency><groupId>com.alibaba</groupId><artifactId>fastjson</artifactId><version>` + version + `</version></dependency>`
+	}
+	tree := mediationTree(t, `<dependencyManagement><dependencies>`+dep("1.2.84")+`</dependencies></dependencyManagement><dependencies>`+fixtureDependency("japidocs", "1.4.4", "")+`</dependencies>`,
+		fixturePom("japidocs", "1.4.4", `<dependencies>`+dep("1.2.70")+`</dependencies>`),
+		`<groupId>com.alibaba</groupId><artifactId>fastjson</artifactId><version>1.2.70</version><dependencies>`+fixtureDependency("old-only", "1", "")+`</dependencies>`,
+		`<groupId>com.alibaba</groupId><artifactId>fastjson</artifactId><version>1.2.84</version><dependencies>`+fixtureDependency("chosen-only", "1", "")+`</dependencies>`, fixturePom("chosen-only", "1", ""))
+	fastjson := tree.Children[0].Children[0]
+	if fastjson.Name() != "com.alibaba:fastjson" || fastjson.Version != "1.2.84" || len(fastjson.Children) != 1 || fastjson.Children[0].ArtifactId != "chosen-only" {
+		t.Fatalf("managed version or selected POM descendants incorrect: %+v", fastjson)
 	}
 }
 

@@ -59,9 +59,6 @@ type Pom struct {
 func (p *Pom) ListDependencies() (rs []gopom.Dependency) {
 	for _, dep := range p.depSet.listAll() {
 		r := p.resolveDependencyProperty(dep)
-		if r.Optional == "true" {
-			continue
-		}
 		rs = append(rs, r)
 	}
 	return
@@ -71,9 +68,6 @@ func (p *Pom) ListDependencies() (rs []gopom.Dependency) {
 func (p *Pom) ListDependencyManagements() (rs []gopom.Dependency) {
 	for _, dep := range p.depmSet.listAll() {
 		r := p.resolveDependencyProperty(dep)
-		if r.Optional == "true" {
-			continue
-		}
 		rs = append(rs, r)
 	}
 	return
@@ -89,7 +83,7 @@ func (p Pom) resolveDependencyProperty(dep gopom.Dependency) gopom.Dependency {
 		Scope:      p.properties.Resolve(dep.Scope),
 		SystemPath: p.properties.Resolve(dep.SystemPath),
 		Exclusions: dep.Exclusions,
-		Optional:   dep.Optional,
+		Optional:   p.properties.Resolve(dep.Optional),
 	}
 }
 

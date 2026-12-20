@@ -83,6 +83,7 @@ func (d *depAnalyzer) analyze(coordinate Coordinate) *Dependency {
 		Coordinate
 		identity   dependencyIdentity
 		exclusions string
+		scope      string
 	}
 	visited := make(map[traversalKey]struct{})
 	var rootManagement map[dependencyIdentity]gopom.Dependency
@@ -96,7 +97,7 @@ outer:
 
 		// trim
 		{
-			key := traversalKey{Coordinate: cur.Coordinate, identity: cur.Identity, exclusions: cur.Exclusion.key()}
+			key := traversalKey{Coordinate: cur.Coordinate, identity: cur.Identity, exclusions: cur.Exclusion.key(), scope: cur.Scope}
 			if _, ok := visited[key]; ok {
 				continue outer
 			}
@@ -116,10 +117,7 @@ outer:
 		}
 		isRoot := cur == r
 		if isRoot {
-			rootManagement = make(map[dependencyIdentity]gopom.Dependency)
-			for _, managed := range pom.ListDependencyManagements() {
-				rootManagement[identityOf(managed)] = managed
-			}
+			rootManagement = projectManagement(pom)
 		}
 		for _, dep := range pom.ListDependencies() {
 			identity := identityOf(dep)
@@ -127,25 +125,13 @@ outer:
 			// transitive graph. Library management is already applied by its POM
 			// resolver and must not leak into unrelated descendant libraries.
 			if !isRoot {
-				if managed, ok := rootManagement[identity]; ok && managed.Version != "" {
-					dep.Version = managed.Version
-				}
+				dep = manageTransitiveDependency(dep, rootManagement[identity])
 			}
 			if cur.Exclusion.Has(dep.GroupID, dep.ArtifactID) {
 				continue
 			}
-			// A test/provided/system/optional dependency declared by a library
-			// never reaches consumers of that library, so it is not part of
-			// this project's dependency graph. Dropping it here is not an
-			// optimisation: if it is added as a leaf it gets reported as if
-			// the scanned project depended on it, which is how log4j-core's
-			// own junit/mockito/wiremock ended up in every report.
-			//
-			// The scanned project's own declarations are kept, because they
-			// really are its dependencies and `mvn dependency:tree` lists them.
-			devOnly := dep.Optional == "true" ||
-				dep.Scope == "test" || dep.Scope == "provided" || dep.Scope == "system"
-			if !isRoot && devOnly {
+			scope, included := dependencyScope(cur.Scope, dep, isRoot)
+			if !included {
 				continue
 			}
 			depCoordinate := Coordinate{GroupId: dep.GroupID, ArtifactId: dep.ArtifactID}
@@ -163,19 +149,14 @@ outer:
 				Coordinate: depCoordinate,
 				Exclusion:  newExclusionMap(cur.Exclusion, dep.Exclusions),
 				Parent:     cur,
-				Scope:      dep.Scope,
+				Scope:      scope,
 				Identity:   identity,
 			}
 			cur.Children = append(cur.Children, child)
-			// A dev-only edge does not propagate: Maven turns everything below
-			// a test dependency into test scope as well, so there is nothing
-			// to gain by walking further.
-			//
-			// Note the condition is an explicit scope list rather than
-			// `dep.Scope != "compile"`. The latter also excluded `runtime`,
-			// which does propagate — that silently dropped every transitive
-			// dependency of a runtime-scoped dependency.
-			if devOnly {
+			// System artifacts are local files, not repository POM graphs.
+			// Other own declarations retain their scoped descendants so CLI
+			// and SDK can apply the same explicit test-dependency filter.
+			if scope == scopeSystem {
 				continue
 			}
 			q.PushBack(child)

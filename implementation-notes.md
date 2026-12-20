@@ -1,5 +1,12 @@
 # Implementation notes
 
+## Maven path scopes and optional propagation (2026-12-20, unreleased)
+
+- Independent scope fixtures first failed for inherited compile/runtime/test/provided scopes, own optional dependencies, and shared production/test descendants. Root cause spans Pom.ListDependencies (dropped optional declarations before knowing their owner), tree expansion (stopped own test/provided paths), traversal keys (omitted path scope), and model conversion (never assigned DevOnly for Maven).
+- Centralize scope constants/derivation in module/maven/dependency_scope.go. Own optional/test/provided declarations retain their graphs; a consumer drops library optional/test/provided/system declarations. Test/provided/runtime derive descendant scope using the Maven scope table; own system is a local leaf. Traversal state now includes effective scope alongside artifact identity and exclusions. Only test scope is DevOnly, so existing CLI --exclude-dev and SDK consumer filtering agree without discarding provided/system by assumption. Root management scope/exclusions propagate independently of version selection.
+- Regression file module/maven/scope_test.go covers the scope matrix, own/library optional, shared paths in both orders, provided/system classification and root managed scope/exclusions; prior wildcard exclusion/cycle fixtures remain. Mediation fixtures additionally pin fastjson 1.2.70 overridden to 1.2.84 and verify the chosen POM's descendants, not only the version string.
+- CI=true GOWORK=off go test -mod=readonly ./module/maven ./inspector ./cmd/murphy/internal/scan ./model ./sca ./toolver ./internal/versionaudit ./module/... -count=1 -timeout=5m passes; targeted go vet passes. A measured preceding scope package run reports Maven 61.2%, CLI scan 71.1%, inspector 64.2%, model 37.3% statement coverage. Existing live Maven repository test skips under CI without DEFAULT_MAVEN_REPO. No full repository/race or external Maven build acceptance claimed. Parser package file-count warning reviewed: these files remain private Maven identity/scope responsibilities, not a new public resolver package or a reverse platform dependency.
+
 ## Maven identity and mediation audit (2026-12-20, unreleased)
 
 - Baseline local main 14931e1; implementation is isolated in fix/maven-identity-mediation-20261220 / C:/ISEC/Deving/murphysec-maven-mediation. Existing frozen worktrees and main remain unchanged. No tag, push or publication; formal TanSpec dependencies remain v3.22.1.
