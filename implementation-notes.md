@@ -6,6 +6,7 @@
 - Try the next repository after a transport/status/parse failure, preserve the final cause when none succeeds, reset SNAPSHOT filename selection per repository, stop immediately on caller cancellation, and avoid caching cancellation/deadline errors in either fetcher or resolver caches.
 - Each Maven HTTP request has a 10-second deadline covering headers and body, without imposing a total source-download deadline. Preserve http.DefaultClient and its environment-proxy behavior. Enforce the existing 4 MiB body limit for both declared-length and chunked responses.
 - Regression checks cover failed-first/successful-second repositories, in-flight cancellation followed by a fresh resolve, an earlier caller deadline, a stalled request followed by successful fallback, and exact/oversized/chunked bodies. The release test scope (local version policy, inspectors, all parser packages, local SDK and CLI) and targeted vet pass. Real-project acceptance is recorded in the consuming TanSpec repository; unit checks alone do not establish complete Maven repository/settings semantics.
+- A separate coverage regression found that an unavailable dependency POM was logged but not included in exported warnings. Keep the declared dependency and report this incomplete expansion using the existing inspector_failed diagnostic envelope; no new result protocol is introduced. Stop graph expansion on caller cancellation. This does not implement the frozen mediation/scope/graph redesign.
 
 ## Local-only public scan entry points (2026-12-20)
 

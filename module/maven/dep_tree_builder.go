@@ -2,12 +2,16 @@ package maven
 
 import (
 	"context"
+	"fmt"
 	list "github.com/bahlo/generic-list-go"
 	"github.com/vifraa/gopom"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/scanerr"
 	"go.uber.org/zap"
 	"strings"
 )
+
+const missingPomMetadata = "Maven POM metadata unavailable: %s"
 
 func BuildDepTree(ctx context.Context, resolver *PomResolver, coordinate Coordinate) *Dependency {
 	analyzer := &depAnalyzer{
@@ -74,6 +78,9 @@ func (d *depAnalyzer) analyze(coordinate Coordinate) *Dependency {
 	var visited = make(map[Coordinate]struct{})
 outer:
 	for q.Len() > 0 {
+		if d.Context.Err() != nil {
+			break
+		}
 		cur := q.Front().Value
 		q.Remove(q.Front())
 
@@ -91,6 +98,9 @@ outer:
 		pom, e := d.resolver.ResolvePom(d.Context, cur.Coordinate)
 		if e != nil {
 			logger.Warn("Resolve dependency failed", zap.Error(e), zap.Any("coordinate", cur.Coordinate))
+			if d.Context.Err() == nil {
+				scanerr.Add(d.Context, scanerr.Param{Kind: scanerr.KindInspectorFailed, Content: fmt.Sprintf(missingPomMetadata, cur.Coordinate)})
+			}
 			continue
 		}
 		isRoot := cur == r
