@@ -13,8 +13,9 @@ import (
 )
 
 type UnresolvedPom struct {
-	Project *gopom.Project
-	Path    string
+	Project      *gopom.Project
+	Path         string
+	sourceParent *sourceParent
 }
 
 func (u UnresolvedPom) Coordinate() Coordinate {
@@ -123,11 +124,11 @@ func readUnresolvedPomFile(ctx context.Context, path string) (*UnresolvedPom, er
 }
 
 func parseUnresolvedPom(data []byte) (*UnresolvedPom, error) {
-	project, err := parsePom(bytes.NewReader(data))
+	project, err := parseSourceProject(bytes.NewReader(data))
 	if err != nil {
 		return nil, err
 	}
-	return &UnresolvedPom{Project: project}, nil
+	return &UnresolvedPom{Project: &project.Project, sourceParent: project.Parent}, nil
 }
 
 // sourceProject retains Maven 4 declarations omitted by the dependency's model.
@@ -135,8 +136,14 @@ func parseUnresolvedPom(data []byte) (*UnresolvedPom, error) {
 // continue to have one implementation and keep the existing external model.
 type sourceProject struct {
 	gopom.Project
+	Parent      *sourceParent   `xml:"parent"`
 	Subprojects []string        `xml:"subprojects>subproject"`
 	Profiles    []sourceProfile `xml:"profiles>profile"`
+}
+
+type sourceParent struct {
+	gopom.Parent
+	RelativePath *string `xml:"relativePath"`
 }
 
 type sourceProfile struct {
@@ -145,18 +152,32 @@ type sourceProfile struct {
 }
 
 func parsePom(reader io.Reader) (*gopom.Project, error) {
+	project, err := parseSourceProject(reader)
+	if err != nil {
+		return nil, err
+	}
+	return &project.Project, nil
+}
+
+func parseSourceProject(reader io.Reader) (*sourceProject, error) {
 	decoder := xml.NewDecoder(reader)
 	decoder.CharsetReader = pomCharsetReader
 	var project sourceProject
 	if e := decoder.Decode(&project); e != nil {
 		return nil, ErrParsePomFailed.Wrap(e)
 	}
+	if project.Parent != nil {
+		project.Project.Parent = project.Parent.Parent
+		if project.Parent.RelativePath != nil {
+			project.Project.Parent.RelativePath = *project.Parent.RelativePath
+		}
+	}
 	project.Project.Modules = append(project.Project.Modules, project.Subprojects...)
 	for _, profile := range project.Profiles {
 		profile.Profile.Modules = append(profile.Profile.Modules, profile.Subprojects...)
 		project.Project.Profiles = append(project.Project.Profiles, profile.Profile)
 	}
-	return &project.Project, nil
+	return &project, nil
 }
 
 func pomCharsetReader(charset string, input io.Reader) (io.Reader, error) {

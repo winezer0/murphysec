@@ -19,7 +19,7 @@ func ReadLocalProject(ctx context.Context, dir string) ([]*UnresolvedPom, error)
 	if err != nil {
 		return nil, err
 	}
-	return readLocalProject(resolver.resolutionContext(ctx), dir)
+	return resolver.readSourceProjects(resolver.resolutionContext(ctx), dir)
 }
 
 func readLocalProject(ctx context.Context, dir string) ([]*UnresolvedPom, error) {

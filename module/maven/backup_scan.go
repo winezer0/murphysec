@@ -22,14 +22,11 @@ func BackupResolve(ctx context.Context, projectDir string) (*DepsMap, error) {
 		return nil, e
 	}
 	ctx = resolver.resolutionContext(ctx)
-	poms, e := readLocalProject(ctx, projectDir)
+	poms, e := resolver.readSourceProjects(ctx, projectDir)
 	if e != nil {
 		return nil, e
 	}
 	logger.Sugar().Infof("Found %d pom file", len(poms))
-	for _, pom := range poms {
-		resolver.addPom(pom)
-	}
 	for _, pom := range poms {
 		logger.Sugar().Infof("Build dependency tree: %s", pom.Coordinate())
 		tree := buildProjectDepTree(ctx, resolver, pom)

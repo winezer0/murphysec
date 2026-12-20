@@ -167,7 +167,7 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 		}
 		poms = append(poms, parent)
 		if from == builder.pom {
-			selected := parent.Coordinate()
+			selected := localSourceCoordinate(ctx, parent)
 			builder.parentCoordinate = &selected
 		}
 		from = parent
@@ -221,8 +221,8 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 func (r *resolveContext) resolveCoordinate(builder *pomBuilder) error {
 	pf := builder.pom.Project
 	g := pf.GroupID
-	if g == "" {
-		g = pf.Parent.GroupID
+	if g == "" && builder.parentCoordinate != nil {
+		g = builder.parentCoordinate.GroupId
 	}
 	a := pf.ArtifactID
 	if a == "" {
@@ -291,7 +291,7 @@ func (r *resolvedPomCache) get(coordinate pomCacheKey) (*Pom, error) {
 // skipping it made every multi-module project with an unpublished parent
 // resolve no properties at all.
 func (r *resolveContext) fetchParent(ctx context.Context, c Coordinate, from *UnresolvedPom) (*UnresolvedPom, error) {
-	if from != nil && from.Path != "" {
+	if from != nil && from.Path != "" && !(from.sourceParent != nil && from.sourceParent.RelativePath != nil && *from.sourceParent.RelativePath == "") {
 		rel := from.Project.Parent.RelativePath
 		var candidate string
 		if rel == "" {
@@ -309,7 +309,7 @@ func (r *resolveContext) fetchParent(ctx context.Context, c Coordinate, from *Un
 				// Guard against a pointing-at-the-wrong-file mistake: a pom
 				// whose artifactId disagrees is not the parent we asked for,
 				// and Maven falls back to the repository in that case.
-				if modelMatchesReference(project.Coordinate(), c) {
+				if modelMatchesReference(localSourceCoordinate(ctx, project), c) {
 					return project, nil
 				}
 				r.logger.Warn("relativePath points at a different pom, falling back to repository",
