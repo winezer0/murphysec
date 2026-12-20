@@ -1,3 +1,8 @@
+## README and main-branch publication scope (2026-12-21)
+
+- User authorized documentation cleanup and pushing main only, with no archive merge, tag or Release. Both READMEs now present current installation, CLI/SDK usage, build/network behavior, result codes and limitations. Detailed cumulative changes and migration/configuration notes moved to user-requested changlog.md; existing CHANGELOG.zh-CN.md remains the published-version history. Unreleased candidate acceptance is distinguished from published versions.
+- Corrected obsolete README claims about document-level Maven root edges, mandatory format selection, development-only filtering (provided/system are not test-only), and the SDK example's missing model import/partial-result handling. No product code, SDK dependencies, assets or formal versions changed. Documentation validation checks local links, Markdown fences, SDK example compilation and current CLI help.
+
 ## Maven 4 inference final candidate acceptance (2026-12-21, unreleased)
 
 - Code commits are 8cdebca (source parents) and f4b974a (reactor versions and normalized source-model reuse), on fix/maven4-model-inference-20261221 after reviewed discovery prerequisite 7d18883. No public API, CLI flag, common package or TanSpec source changes. Main merge and publication remain paused; concurrent TanSpec work is preserved.
