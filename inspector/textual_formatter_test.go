@@ -2,7 +2,6 @@ package inspector
 
 import (
 	"encoding/json"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -161,33 +160,6 @@ func TestSPDXPreservesMavenVariants(t *testing.T) {
 	}
 	if len(document.Packages) != 2 || !got["pkg:maven/io.netty/native@1?classifier=linux-x86_64"] || !got["pkg:maven/io.netty/native@1?classifier=osx-aarch_64"] {
 		t.Fatalf("SPDX variants = %+v", got)
-	}
-}
-
-func TestSPDXPreservesPackagingAssessmentWithoutCoverageWarning(t *testing.T) {
-	configured := "true"
-	assessment := &model.MavenPackaging{Basis: model.PackagingBasisPOM, Packaging: "jar", Plans: []model.MavenPackagingPlan{{Plugin: "org.springframework.boot:spring-boot-maven-plugin", Version: "4.0.6", State: model.PackagingUnknown, Parameters: []model.MavenPackagingParameter{{Name: "includeOptional", ConfiguredValue: &configured, Value: "true", Source: model.PackagingParameterExplicit, Rule: "boot-repackage-4.0.0..4.0.10", Reference: "https://docs.spring.io/spring-boot/4.0/maven-plugin/packaging.html#includeOptional"}}}}}
-	data := BuildSpdx(&model.ScanTask{Modules: []model.Module{{ModuleName: "fixture:root", ModuleVersion: "1", PackageManager: "maven", MavenPackaging: assessment}}})
-	var document struct {
-		Annotations []struct {
-			Comment string `json:"comment"`
-		} `json:"annotations"`
-	}
-	if err := json.Unmarshal(data, &document); err != nil {
-		t.Fatal(err)
-	}
-	if len(document.Annotations) != 1 || !strings.HasPrefix(document.Annotations[0].Comment, model.MavenPackagingAnnotation) || strings.Contains(document.Annotations[0].Comment, "scan degraded") {
-		t.Fatalf("packaging evidence conflated with dependency coverage: %s", data)
-	}
-	var evidence struct {
-		Module     string               `json:"module"`
-		Assessment model.MavenPackaging `json:"assessment"`
-	}
-	if err := json.Unmarshal([]byte(strings.TrimPrefix(document.Annotations[0].Comment, model.MavenPackagingAnnotation)), &evidence); err != nil {
-		t.Fatal(err)
-	}
-	if evidence.Module != "fixture:root" || !reflect.DeepEqual(evidence.Assessment, *assessment) {
-		t.Fatalf("packaging evidence lost: %+v", evidence)
 	}
 }
 

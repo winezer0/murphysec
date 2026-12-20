@@ -215,20 +215,6 @@ func BuildSpdxWithNotes(task *model.ScanTask, notes []string) []byte {
 		addAnnotation("scan degraded (" + strings.Join(notes, ", ") +
 			"): the dependency graph may be incomplete, so vulnerabilities may be under-reported")
 	}
-	for _, module := range task.Modules {
-		if module.MavenPackaging == nil {
-			continue
-		}
-		assessment, err := json.Marshal(struct {
-			Module    string                `json:"module"`
-			Version   string                `json:"version,omitempty"`
-			Packaging *model.MavenPackaging `json:"assessment"`
-		}{Module: module.ModuleName, Version: module.ModuleVersion, Packaging: module.MavenPackaging})
-		if err != nil {
-			panic("marshal Maven packaging assessment failed: " + err.Error())
-		}
-		addAnnotation(model.MavenPackagingAnnotation + string(assessment))
-	}
 	if ecosystems, count := unmappedEcosystems(g.nodes); count > 0 {
 		addAnnotation(fmt.Sprintf(
 			"%d package(s) from ecosystem(s) %s have no package-url type and therefore no purl; "+

@@ -19,7 +19,6 @@ type pomBuilder struct {
 	deps             *pomDependencySet
 	depms            *pomDependencySet
 	pom              *UnresolvedPom
-	packaging        *packagingBuilder
 }
 
 func newPomBuilder() *pomBuilder {
@@ -27,7 +26,6 @@ func newPomBuilder() *pomBuilder {
 		properties: newProperties(),
 		deps:       newPomDependencySet(),
 		depms:      newPomDependencySet(),
-		packaging:  newPackagingBuilder(),
 	}
 }
 
@@ -59,7 +57,6 @@ func (p *pomBuilder) build() *Pom {
 		depmSet:    p.depms,
 		Coordinate: p.coordinate,
 		properties: p.properties,
-		packaging:  p.packaging,
 	}
 }
 
@@ -92,7 +89,6 @@ func (r *resolveContext) _resolve(ctx context.Context, coordinate Coordinate) (*
 	}
 	defer r.visitExit(coordinate)
 	builder := newPomBuilder()
-	builder.packaging.setUserProperties(ctx)
 	rawPom, e := r.resolver.fetchPom(ctx, coordinate)
 	if e != nil {
 		return nil, e
@@ -143,7 +139,6 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 		parent, e := r.fetchParent(ctx, *coordinate, from)
 		if e != nil {
 			logger.Warn("Fetch parent failed", zap.Any("coordinate", *coordinate), zap.Error(e))
-			builder.packaging.uncertain = true
 			break
 		}
 		poms = append(poms, parent)
@@ -158,12 +153,8 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 		// merge property
 		builder.properties.PutMap(project.Properties.Entries)
 		profiles := activeMavenProfiles(ctx, project, pom.Path)
-		builder.packaging.merge(pom, profiles, pom == builder.pom)
 		for _, profile := range project.Profiles {
-			unknown := reportUnsupportedProfileActivation(ctx, pom.Path, profile)
-			if unknown && profileHasPackaging(pom, profile.ID) {
-				builder.packaging.uncertain = true
-			}
+			reportUnsupportedProfileActivation(ctx, pom.Path, profile)
 		}
 		for _, profile := range profiles {
 			builder.properties.PutMap(profile.Properties.Entries)

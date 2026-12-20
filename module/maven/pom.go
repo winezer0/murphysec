@@ -1,6 +1,7 @@
 package maven
 
 import (
+	"bytes"
 	"context"
 	"encoding/xml"
 	"fmt"
@@ -12,9 +13,8 @@ import (
 )
 
 type UnresolvedPom struct {
-	Project   *gopom.Project
-	Path      string
-	packaging *packagingProject
+	Project *gopom.Project
+	Path    string
 }
 
 func (u UnresolvedPom) Coordinate() Coordinate {
@@ -53,7 +53,6 @@ type Pom struct {
 	depmSet *pomDependencySet
 	Coordinate
 	properties *properties
-	packaging  *packagingBuilder
 }
 
 // ListDependencies 返回全部已解析属性的依赖
@@ -119,6 +118,14 @@ func readUnresolvedPomFile(ctx context.Context, path string) (*UnresolvedPom, er
 	}
 	project.Path = path
 	return project, nil
+}
+
+func parseUnresolvedPom(data []byte) (*UnresolvedPom, error) {
+	project, err := parsePom(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	return &UnresolvedPom{Project: project}, nil
 }
 
 func parsePom(reader io.Reader) (*gopom.Project, error) {

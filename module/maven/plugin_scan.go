@@ -83,7 +83,7 @@ func collectPluginResultFile(ctx context.Context, projectDir string) (*DepsMap, 
 		if e != nil {
 			logger.Warn("Calculate relative path failed", zap.Error(e))
 		}
-		rs.put(tree.Coordinate, tree.Children, filepath.Join(relPath, "pom.xml"), nil)
+		rs.put(tree.Coordinate, tree.Children, filepath.Join(relPath, "pom.xml"))
 	}
 	return rs, nil
 }

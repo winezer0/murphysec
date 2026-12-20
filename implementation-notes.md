@@ -1,3 +1,9 @@
+## Packaging assessment removed by user decision (2026-12-20, unreleased)
+
+- Supersedes the packaging proposals below. Remove the engine model, Module field, Boot/Shade/Assembly rules, XML plugin assessment, extra POM resolution and SPDX annotations. No compatibility layer or switch remains.
+- The product audits dependency versions. Preserve dependency semantics and do not suppress components because an archive plugin excludes them. Added actual-POM regression for optional dependency and leaf retention under Boot skip/exclude/includeOptional settings.
+- Targeted package tests and static checks passed on the complete candidate; repository/charset fixes and final cross-repository acceptance are recorded in the following commit. No main merge, tag or publication.
+
 # Implementation notes
 
 ## Spring Boot version rules, approved option A (2026-12-20, unreleased)

@@ -44,6 +44,27 @@ func TestMavenOptionalProjectAndConsumerSemantics(t *testing.T) {
 	}
 }
 
+func TestMavenDependencyFactsIgnoreArchiveConfiguration(t *testing.T) {
+	for _, configuration := range []string{"", `<includeOptional>false</includeOptional>`, `<skip>true</skip><excludes><exclude><groupId>fixture</groupId><artifactId>library</artifactId></exclude></excludes>`} {
+		t.Run(configuration, func(t *testing.T) {
+			ctx := context.Background()
+			resolver := NewPomResolver(ctx, nil)
+			root := `<dependencies>` + fixtureDependency("library", "1", `<optional>true</optional>`) + `</dependencies><build><plugins><plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId><version>4.0.6</version><configuration>` + configuration + `</configuration></plugin></plugins></build>`
+			for _, body := range []string{fixturePom("root", "1", root), fixturePom("library", "1", `<dependencies>`+fixtureDependency("leaf", "1", "")+`</dependencies>`), fixturePom("leaf", "1", "")} {
+				pom, err := parseUnresolvedPom([]byte(`<project>` + body + `</project>`))
+				if err != nil {
+					t.Fatal(err)
+				}
+				resolver.addPom(pom)
+			}
+			tree := BuildDepTree(ctx, resolver, Coordinate{GroupId: "fixture", ArtifactId: "root", Version: "1"})
+			if len(tree.Children) != 1 || !tree.Children[0].Optional || tree.Children[0].ArtifactId != "library" || len(tree.Children[0].Children) != 1 || tree.Children[0].Children[0].ArtifactId != "leaf" {
+				t.Fatalf("archive configuration changed dependency facts: %+v", tree)
+			}
+		})
+	}
+}
+
 func TestMavenSharedProductionAndTestPaths(t *testing.T) {
 	for _, testFirst := range []bool{true, false} {
 		t.Run(map[bool]string{true: "test first", false: "production first"}[testFirst], func(t *testing.T) {

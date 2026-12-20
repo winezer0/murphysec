@@ -91,9 +91,6 @@ func ScanMavenProject(ctx context.Context, task *model.InspectionTask) ([]model.
 	if deps == nil {
 		return nil, ErrInspection
 	}
-	if !useBackupResolver {
-		attachPackagingFacts(ctx, dir, deps)
-	}
 
 	var strategy = model.ScanStrategyNormal
 	if useBackupResolver {
@@ -108,7 +105,6 @@ func ScanMavenProject(ctx context.Context, task *model.InspectionTask) ([]model.
 			preserveDeclarations(dependencies)
 		}
 		task.AddModule(model.Module{
-			MavenPackaging: entry.pom.assessPackaging(dependencies),
 			PackageManager: "maven",
 			ModuleName:     entry.coordinate.Name(),
 			ModuleVersion:  entry.coordinate.Version,

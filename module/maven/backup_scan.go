@@ -32,11 +32,7 @@ func BackupResolve(ctx context.Context, projectDir string) (*DepsMap, error) {
 		if e != nil {
 			logger.Warn("Calculate relative-path failed", zap.Error(e), zap.Any("path", pom.Path))
 		}
-		resolved, err := resolver.ResolvePom(ctx, coordinate)
-		if err != nil {
-			resolved = nil
-		} // The tree resolver already reports missing POM coverage.
-		rs.put(coordinate, tree.Children, relPath, resolved)
+		rs.put(coordinate, tree.Children, relPath)
 	}
 	return rs, nil
 }
