@@ -36,6 +36,11 @@ func expandDependencies(ctx context.Context, deps []model.DependencyItem, direct
 	}
 	var result []model.DependencyItem
 	for _, dep := range deps {
+		if dep.VersionSource == model.VersionSourceResolved || dep.VersionSource == model.VersionSourceUnresolved {
+			dep.Dependencies = expandDependencies(ctx, dep.Dependencies, directory, depth+1)
+			result = append(result, dep)
+			continue
+		}
 		declaration := dep.DeclaredVersion
 		if declaration == "" && versionaudit.IsConstraint(dep.CompVersion) {
 			declaration = dep.CompVersion
@@ -44,7 +49,7 @@ func expandDependencies(ctx context.Context, deps []model.DependencyItem, direct
 			if dep.VersionSource == "" {
 				dep.VersionSource = string(versionaudit.Actual)
 				if dep.CompVersion == "" {
-					dep.VersionSource = "unresolved"
+					dep.VersionSource = model.VersionSourceUnresolved
 				}
 			}
 			dep.Dependencies = expandDependencies(ctx, dep.Dependencies, directory, depth+1)
@@ -53,7 +58,7 @@ func expandDependencies(ctx context.Context, deps []model.DependencyItem, direct
 		}
 		candidates, err := versionaudit.ResolveDeclaration(ctx, versionaudit.Declaration{Ecosystem: dep.Ecosystem, Name: dep.CompName, Constraint: declaration}, directory)
 		if err != nil || len(candidates.Candidates) == 0 {
-			dep.CompVersion, dep.VersionSource = "", "unresolved"
+			dep.CompVersion, dep.VersionSource = "", model.VersionSourceUnresolved
 			dep.Dependencies = nil
 			result = append(result, dep)
 			scanerr.Add(ctx, scanerr.Param{Kind: "version_audit_unresolved", Content: "version audit unresolved for " + dep.CompName})

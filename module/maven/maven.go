@@ -15,12 +15,14 @@ import (
 
 type Dependency struct {
 	Coordinate
-	Children      []Dependency `json:"children,omitempty"`
-	Scope         string       `json:"scope"`
-	Type          string       `json:"type,omitempty"`
-	Classifier    string       `json:"classifier,omitempty"`
-	DeclaredScope string       `json:"declared_scope,omitempty"`
-	Optional      bool         `json:"optional,omitempty"`
+	Children        []Dependency `json:"children,omitempty"`
+	Scope           string       `json:"scope"`
+	Type            string       `json:"type,omitempty"`
+	Classifier      string       `json:"classifier,omitempty"`
+	DeclaredScope   string       `json:"declared_scope,omitempty"`
+	Optional        bool         `json:"optional,omitempty"`
+	DeclaredVersion string       `json:"declared_version,omitempty"`
+	VersionSource   string       `json:"version_source,omitempty"`
 }
 
 func (d Dependency) IsZero() bool {
@@ -148,6 +150,10 @@ func _convDep(dep Dependency) *model.DependencyItem {
 		DevOnly:            dep.Scope == scopeTest,
 		DependencyRelation: model.DependencyRelationTransitive,
 	}
+	if dep.VersionSource != "" {
+		d.DeclaredVersion = dep.DeclaredVersion
+		d.VersionSource = dep.VersionSource
+	}
 	if d.MavenScope == scopeTest || d.MavenScope == scopeProvided || d.MavenScope == scopeSystem {
 		d.IsOnline.SetOnline(false)
 	}
@@ -169,7 +175,9 @@ var EcoRepo = model.EcoRepo{
 // preserveDeclarations labels static POM evidence before endpoint selection.
 func preserveDeclarations(deps []model.DependencyItem) {
 	for i := range deps {
-		deps[i].DeclaredVersion = deps[i].CompVersion
+		if deps[i].DeclaredVersion == "" {
+			deps[i].DeclaredVersion = deps[i].CompVersion
+		}
 		preserveDeclarations(deps[i].Dependencies)
 	}
 }

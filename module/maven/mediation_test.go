@@ -10,6 +10,12 @@ import (
 func mediationTree(t *testing.T, root string, poms ...string) *Dependency {
 	t.Helper()
 	ctx := context.Background()
+	resolver := mediationResolver(t, ctx, root, poms...)
+	return BuildDepTree(ctx, resolver, Coordinate{GroupId: "fixture", ArtifactId: "root", Version: "1"})
+}
+
+func mediationResolver(t *testing.T, ctx context.Context, root string, poms ...string) *PomResolver {
+	t.Helper()
 	resolver := NewPomResolver(ctx, nil)
 	for _, body := range append([]string{`<groupId>fixture</groupId><artifactId>root</artifactId><version>1</version>` + root}, poms...) {
 		project, err := parsePom(strings.NewReader(`<project><modelVersion>4.0.0</modelVersion>` + body + `</project>`))
@@ -18,7 +24,7 @@ func mediationTree(t *testing.T, root string, poms ...string) *Dependency {
 		}
 		resolver.addPom(&UnresolvedPom{Project: project})
 	}
-	return BuildDepTree(ctx, resolver, Coordinate{GroupId: "fixture", ArtifactId: "root", Version: "1"})
+	return resolver
 }
 
 func fixtureDependency(artifact, version, extra string) string {

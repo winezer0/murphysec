@@ -8,7 +8,6 @@ import (
 
 	list "github.com/bahlo/generic-list-go"
 	"github.com/vifraa/gopom"
-	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"go.uber.org/zap"
 )
@@ -16,37 +15,37 @@ import (
 const missingPomMetadata = "Maven POM metadata unavailable: %s"
 
 func BuildDepTree(ctx context.Context, resolver *PomResolver, coordinate Coordinate) *Dependency {
-	analyzer := &depAnalyzer{
-		Context:       ctx,
-		resolver:      resolver,
-		logger:        logctx.Use(ctx),
-		versionChosen: map[dependencyIdentity]string{},
+	if ctx == nil {
+		ctx = context.Background()
 	}
-	tree := analyzer.analyze(coordinate)
-	//VersionReconciling(ctx, tree)
-	return tree
+	mediation := &dependencyMediation{ctx: ctx, resolver: resolver, catalogs: map[pomCacheKey]versionCatalog{}}
+	return mediation.resolve(coordinate)
 }
 
 type depAnalyzer struct {
 	context.Context
-	resolver *PomResolver
-	logger   *zap.Logger
-	// chosen version shouldn't be changed again
-	versionChosen map[dependencyIdentity]string
+	resolver      *PomResolver
+	logger        *zap.Logger
+	mediation     *dependencyMediation
+	selected      map[dependencyIdentity]versionChoice
+	versionChosen map[dependencyIdentity]versionChoice
+	requirements  versionRequirements
 }
 
 func (d *depAnalyzer) analyze(coordinate Coordinate) *Dependency {
 	var logger = d.logger
 	type item struct {
 		Coordinate
-		Children      []*item
-		Exclusion     *exclusionMap
-		Parent        *item
-		Scope         string
-		Identity      dependencyIdentity
-		DeclaredScope string
-		Optional      bool
-		ctx           context.Context
+		Children        []*item
+		Exclusion       *exclusionMap
+		Parent          *item
+		Scope           string
+		Identity        dependencyIdentity
+		DeclaredScope   string
+		Optional        bool
+		DeclaredVersion string
+		VersionSource   string
+		ctx             context.Context
 	}
 
 	var _convToTree func(it *item) *Dependency
@@ -55,13 +54,15 @@ func (d *depAnalyzer) analyze(coordinate Coordinate) *Dependency {
 			return nil
 		}
 		d := &Dependency{
-			Coordinate:    it.Coordinate,
-			Children:      []Dependency{},
-			Scope:         it.Scope,
-			Type:          it.Identity.typ,
-			Classifier:    it.Identity.classifier,
-			DeclaredScope: it.DeclaredScope,
-			Optional:      it.Optional,
+			Coordinate:      it.Coordinate,
+			Children:        []Dependency{},
+			Scope:           it.Scope,
+			Type:            it.Identity.typ,
+			Classifier:      it.Identity.classifier,
+			DeclaredScope:   it.DeclaredScope,
+			Optional:        it.Optional,
+			DeclaredVersion: it.DeclaredVersion,
+			VersionSource:   it.VersionSource,
 		}
 		if d.Coordinate.IsBad() && !strings.ContainsAny(d.Coordinate.Version, "[(") {
 			d.Coordinate.Version = ""
@@ -110,7 +111,7 @@ outer:
 			visited[key] = struct{}{}
 		}
 
-		if strings.ContainsAny(cur.Version, "[(") {
+		if cur.Version == "" || hardVersionRequirement(cur.Version) {
 			continue
 		}
 		pom, e := d.resolver.ResolvePom(cur.ctx, cur.Coordinate)
@@ -143,24 +144,25 @@ outer:
 			}
 			depCoordinate := Coordinate{GroupId: dep.GroupID, ArtifactId: dep.ArtifactID}
 			verKey := identity
-			if v := d.versionChosen[verKey]; v != "" {
-				depCoordinate.Version = v
-			} else if dep.Version != "" {
-				depCoordinate.Version = dep.Version
-				d.versionChosen[verKey] = dep.Version
-			} else {
+			if dep.Version == "" {
 				logger.Warn("Resolution version failed", zap.Any("in", coordinate), zap.String("dep", dep.GroupID+":"+dep.ArtifactID))
 				continue
 			}
+			childCtx := withRepositories(cur.ctx, pom.repositories)
+			requirement := versionRequirement{version: dep.Version, ctx: childCtx}
+			choice := d.selectDependency(verKey, requirement)
+			depCoordinate.Version = choice.version
 			child := &item{
-				Coordinate:    depCoordinate,
-				Exclusion:     newExclusionMap(cur.Exclusion, dep.Exclusions),
-				Parent:        cur,
-				Scope:         scope,
-				Identity:      identity,
-				DeclaredScope: declaredScope,
-				Optional:      dep.Optional == optionalTrue,
-				ctx:           withRepositories(cur.ctx, pom.repositories),
+				Coordinate:      depCoordinate,
+				Exclusion:       newExclusionMap(cur.Exclusion, dep.Exclusions),
+				Parent:          cur,
+				Scope:           scope,
+				Identity:        identity,
+				DeclaredScope:   declaredScope,
+				Optional:        dep.Optional == optionalTrue,
+				DeclaredVersion: dep.Version,
+				VersionSource:   choice.source(),
+				ctx:             childCtx,
 			}
 			cur.Children = append(cur.Children, child)
 			// System artifacts are local files, not repository POM graphs.
@@ -173,6 +175,19 @@ outer:
 		}
 	}
 	return _convToTree(r)
+}
+
+func (d *depAnalyzer) selectDependency(identity dependencyIdentity, requirement versionRequirement) versionChoice {
+	d.requirements[identity] = append(d.requirements[identity], requirement)
+	if choice, ok := d.versionChosen[identity]; ok {
+		return choice
+	}
+	choice, ok := d.selected[identity]
+	if !ok {
+		choice = d.mediation.chooseVersion(identity, []versionRequirement{requirement})
+	}
+	d.versionChosen[identity] = choice
+	return choice
 }
 
 type exclusionMap struct {

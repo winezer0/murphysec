@@ -1,5 +1,12 @@
 package model
 
+// VersionSourceResolved and VersionSourceUnresolved identify final native graph
+// resolution. Endpoint auditing must preserve selections and explicit failures.
+const (
+	VersionSourceResolved   = "resolved"
+	VersionSourceUnresolved = "unresolved"
+)
+
 type Component struct {
 	MavenType       string `json:"maven_type,omitempty"`
 	MavenClassifier string `json:"maven_classifier,omitempty"`

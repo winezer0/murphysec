@@ -42,22 +42,27 @@ func TestMavenMediationUsesSelectedVersionDescendants(t *testing.T) {
 	}
 }
 
-// TestMavenRangeDeclarationsRemainUnexpanded fixes the current static boundary:
-// ranges are declarations, not evidence that an endpoint POM was selected.
-func TestMavenRangeDeclarationsRemainUnexpanded(t *testing.T) {
+// TestMavenRangeDeclarationsRetainEvidence distinguishes selected POMs from the
+// interval declarations and verifies rebuilding the selected descendants.
+func TestMavenRangeDeclarationsRetainEvidence(t *testing.T) {
 	for _, declaration := range []string{"[2]", "[1,3)", "(,2]", "[2,)", "(,1],[3,)"} {
 		t.Run(declaration, func(t *testing.T) {
 			tree := mediationTree(t, `<dependencies>`+fixtureDependency("target", declaration, `<classifier>linux-x86_64</classifier>`)+`</dependencies>`,
 				fixturePom("target", "1", `<dependencies>`+fixtureDependency("lower-leaf", "1", "")+`</dependencies>`),
-				fixturePom("target", "2", `<dependencies>`+fixtureDependency("upper-leaf", "1", "")+`</dependencies>`))
+				fixturePom("target", "2", `<dependencies>`+fixtureDependency("upper-leaf", "1", "")+`</dependencies>`),
+				fixturePom("lower-leaf", "1", ""), fixturePom("upper-leaf", "1", ""))
 			deps := convDeps(tree.Children)
 			preserveDeclarations(deps)
 			if len(deps) != 1 {
 				t.Fatalf("known range dependency lost: %+v", deps)
 			}
 			dep := deps[0]
-			if dep.CompVersion != declaration || dep.DeclaredVersion != declaration || dep.MavenClassifier != "linux-x86_64" || len(dep.Dependencies) != 0 {
-				t.Fatalf("range declaration became a selected POM: %+v", dep)
+			wantVersion, wantLeaf := "2", "fixture:upper-leaf"
+			if declaration == "(,1],[3,)" {
+				wantVersion, wantLeaf = "1", "fixture:lower-leaf"
+			}
+			if dep.CompVersion != wantVersion || dep.DeclaredVersion != declaration || dep.MavenClassifier != "linux-x86_64" || len(dep.Dependencies) != 1 || dep.Dependencies[0].CompName != wantLeaf {
+				t.Fatalf("selected POM or declaration incorrect: %+v", dep)
 			}
 		})
 	}

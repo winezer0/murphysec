@@ -21,11 +21,15 @@ type DependencyGraph struct {
 }
 
 func (d *DependencyGraph) indexOf(component model.Component) int {
-	if i, ok := d.nodeIndex[component]; ok {
+	// Declaration provenance belongs to evidence, not artifact identity. Two
+	// paths selecting the same artifact must converge on one graph node.
+	identity := component
+	identity.DeclaredVersion, identity.VersionSource = "", ""
+	if i, ok := d.nodeIndex[identity]; ok {
 		return i
 	}
 	i := len(d.nodes)
-	d.nodeIndex[component] = i
+	d.nodeIndex[identity] = i
 	d.nodes = append(d.nodes, component)
 	return i
 }

@@ -170,6 +170,10 @@ SDK 显式注入的 `http.DefaultClient.Transport` 或替换后的 `http.Default
 
 普通模块和依赖不要求配置 Profile。静态解析中，未知激活条件按启用处理并保留诊断，显式禁用优先；构建模式保留 Maven 原生激活行为。
 
+静态 Maven 构图对普通版本使用最近路径、同深度先声明；`[2]`、区间和区间并集作为硬约束汇总，选择满足全部约束的最高可用版本，再用选中版本的 POM 重建传递图。版本目录复用原生仓库、mirror、认证、代理及 release/SNAPSHOT 策略，同时读取本地 `maven-metadata*.xml`。不把区间端点猜测为已经选中的依赖版本。
+
+约束冲突、非法范围或版本目录不可用时，保留无版本组件和声明，报告 `mvn_version_resolution`；不生成未经解析的后继。重建会删除淘汰版本的子依赖和约束；检测到选择循环或超过 64 轮时，受影响版本保持未知并报告诊断。SPDX 的版本证据使用 `resolved` / `unresolved`，后置端点审计不会覆盖该解析结论；`resolved` 表示静态图选择，不表示实际执行构建或检查了 JAR。
+
 仓库超时、404、认证失败或 POM 无效后，会尝试下一个独立配置的仓库；任务取消后停止。镜像会替换匹配仓库，不会因失败自动绕过镜像访问原站。可在 settings 的激活 Profile 中按顺序声明主仓库和不同 ID 的备用仓库，例如：
 
 ```xml
@@ -248,7 +252,7 @@ CLI 平台命令、SDK Audit/NewClient、低层 api/codehash/chunkupload 上报�
 | 用 `--json` 请求本地 SBOM | `--json` 已随平台审计入口删除；本地导出使用 `sbom` 或 `sbom --format ...` |
 | 本地扫描退出非零但仍有 SBOM 文件 | **[修改]** inspector 失败时可能保留部分结果；检查 stderr、SPDX `annotations` 或 msdx `scan_warnings_codes`，勿将文件存在视为成功 |
 | 降级扫描退出 0 | 仍可能包含 `mvn_not_found`、`mvn_failed`、`mvn_profile_activation_unknown` 等告警；自动化流程需同时检查输出中的告警 |
-| Maven 构建法 profile | 当前仍把收集到的全部 profile ID 传给 Maven `-P`，可能激活本不应生效的 profile；需按激活条件分析时可使用 `--build off` 静态法，并检查结果 |
+| Maven 构建法 profile | 使用 Maven 原生激活及调用方显式参数，不再强制启用全部 Profile；静态法对未知条件保守启用并诊断，两种方式可能存在范围差异 |
 | Go 静态 / vendor 图 | 可识别直接/间接类别，但不能还原全部传递边；本地目录 `replace` 保留原 require 身份/版本，不能推断本地改动内容；静态法命中 `exclude` 会告警，不重算 MVS |
 | npm v1 仅锁文件输入 | 缺少原清单时，以锁内顶层项为起点，直接/传递关系不能保证完全还原 |
 | 开发依赖过滤 | 依赖解析器的标记；未标记的依赖不会自动当作开发依赖，不能据此证明最终部署包组成 |

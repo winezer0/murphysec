@@ -170,6 +170,10 @@ An explicitly injected `http.DefaultClient.Transport` or replaced `http.DefaultT
 
 Regular modules and dependencies do not require profiles. Static resolution conservatively enables unknown activation conditions with diagnostics; explicit disable takes precedence. Build mode retains Maven's native activation behavior.
 
+Static Maven graphs use nearest-definition and declaration-order preferences for ordinary versions. Hard pins such as `[2]`, intervals and interval unions are intersected, selecting the highest available matching version and rebuilding descendants from its POM. Catalog lookup reuses native repositories, mirrors, credentials, proxies, release/SNAPSHOT policies and local `maven-metadata*.xml` files. Literal interval endpoints are not guessed as selected versions.
+
+Conflicting/invalid requirements or unavailable catalogs retain an unversioned component and declaration with `mvn_version_resolution`. Discarded POM descendants and constraints are removed. Repeated selection states or a limit of 64 passes leave affected versions unresolved with a diagnostic. SPDX evidence uses `resolved` / `unresolved`, which subsequent endpoint auditing preserves. Static graph selection does not prove an actual build or JAR contents.
+
 Repository timeouts, 404s, authentication failures and invalid POMs advance to the next independently configured repository; cancellation stops lookup. Mirrors replace matched repositories and are never bypassed automatically. To configure failover, declare primary and backup repositories with distinct IDs in an active settings profile:
 
 ```xml
@@ -248,7 +252,7 @@ Current inspectors include Maven, Gradle, Ivy, SBT, npm, Yarn, pnpm, Go, Python 
 | Expecting local SBOM output from `--json` | `--json` was removed with platform audit entry points; use `sbom` or `sbom --format ...` for local export |
 | Nonzero local scan exit with an existing SBOM | **[Changed]** Inspector failures may leave partial results; inspect stderr, SPDX `annotations`, or msdx `scan_warnings_codes` rather than treating file existence as success |
 | Exit code 0 after degraded resolution | Warnings such as `mvn_not_found`, `mvn_failed`, or `mvn_profile_activation_unknown` may still exist; automation should inspect output warnings too |
-| Maven build-based profiles | All collected profile IDs are still passed to Maven `-P`, potentially activating profiles that should be inactive; consider `--build off` static resolution for activation-aware analysis and inspect the result |
+| Maven build-based profiles | Maven owns activation and receives only explicit caller arguments; all profiles are no longer forced on. Static resolution conservatively enables unknown conditions with diagnostics, so the scopes can differ |
 | Go static / vendor graphs | Direct/indirect classification is available, but not every transitive edge; local directory replacements retain the original require identity/version and cannot describe local edits; static `exclude` matches warn without recomputing MVS |
 | npm v1 standalone lockfile | Without the manifest, top-level lock entries are the starting points; original direct/transitive relationships cannot be guaranteed |
 | Development dependency filtering | Depends on inspector flags; unmarked dependencies are retained, so this cannot prove the exact contents of a deployment |
