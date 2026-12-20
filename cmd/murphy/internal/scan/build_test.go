@@ -31,10 +31,10 @@ func TestBuildCLIContract(t *testing.T) {
 
 func TestCommandOptionsAreIndependent(t *testing.T) {
 	first, second, environment := SbomScan(), SbomScan(), EnvCmd()
-	if err := first.ParseFlags([]string{"--build=off", "--out=changed.json", "--format=msdx1.1+json", "--exclude-dev", "--maven-settings=private.xml"}); err != nil {
+	if err := first.ParseFlags([]string{"--build=off", "--out=changed.json", "--format=msdx1.1+json", "--exclude-dev", "--maven-settings=private.xml", "--maven-version=4"}); err != nil {
 		t.Fatal(err)
 	}
-	for name, want := range map[string]string{"build": "auto", "out": "spdx.json", "format": "spdx-json", "exclude-dev": "false", "maven-settings": ""} {
+	for name, want := range map[string]string{"build": "auto", "out": "spdx.json", "format": "spdx-json", "exclude-dev": "false", "maven-settings": "", "maven-version": ""} {
 		if got := second.Flags().Lookup(name).Value.String(); got != want {
 			t.Fatalf("%s=%s want %s", name, got, want)
 		}

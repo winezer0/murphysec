@@ -52,6 +52,7 @@ func SbomScan() *cobra.Command {
 	cmd.Flags().StringArrayVar(&o.scan.GradleProjectNames, "gradle-project-name", nil, "retain selected Gradle projects")
 	cmd.Flags().StringVar(&o.scan.MavenCommand, "maven-command", "", "Maven executable path")
 	cmd.Flags().StringVar(&o.maven.MavenSettingPath, "maven-settings", "", "Maven settings path")
+	cmd.Flags().StringVar(&o.maven.MavenVersion, "maven-version", "", "native Maven semantics: 3, 4, or a concrete version; overrides project Wrapper evidence")
 	cmd.Flags().StringArrayVar(&o.maven.AdditionalPrependArgs, "maven-prepend-arg", nil, "prepend a Maven argument; repeatable")
 	cmd.Flags().StringArrayVar(&o.maven.AdditionalArgs, "maven-arg", nil, "append a Maven argument; repeatable")
 	cmd.Flags().BoolVar(&o.scan.SkipSkillScan, "skip-skills", false, "disable local Skills scanning")
@@ -74,6 +75,9 @@ func (o *sourceOptions) run(cmd *cobra.Command, args []string) (err error) {
 		return err
 	}
 	config := toolver.Get(ctx)
+	if cmd.Flags().Changed("maven-version") {
+		config.Maven.MavenVersion = o.maven.MavenVersion
+	}
 	if cmd.Flags().Changed("maven-settings") {
 		config.Maven.MavenSettingPath = o.maven.MavenSettingPath
 	}

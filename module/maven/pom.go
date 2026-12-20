@@ -118,6 +118,7 @@ func readUnresolvedPomFile(ctx context.Context, path string) (*UnresolvedPom, er
 		return nil, e
 	}
 	project.Path = path
+	reportMavenModelCapabilities(ctx, project.Project)
 	return project, nil
 }
 

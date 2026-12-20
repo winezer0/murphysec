@@ -103,3 +103,48 @@ func TestSDKMavenModelSettingsContract(t *testing.T) {
 		})
 	}
 }
+
+func TestSDKMavenExplicitSemanticsOverridesWrapper(t *testing.T) {
+	base := t.TempDir()
+	c := prepareModelProbe(t, base, "explicit-semantics")
+	modelProbeWrite(t, filepath.Join(c.Project, ".mvn", "settings.xml"), `<settings>`+modelProbeProfile("2")+`</settings>`)
+	modelProbeWrite(t, filepath.Join(c.Project, "pom.xml"), modelProbeProject("root", "1", `<properties><selected.version>1</selected.version></properties><dependencies>`+modelProbeDependency("target", "${selected.version}")+`</dependencies>`))
+	for _, test := range []struct {
+		version, want string
+		warning       bool
+	}{{"3", "1", true}, {"4", "2", false}, {"invalid", "1", true}, {"", "2", false}} {
+		t.Run("explicit="+test.version, func(t *testing.T) {
+			config := &toolver.Config{Maven: toolver.Maven{MavenVersion: test.version, MavenCommand: c.MavenCommand, MavenSettingPath: c.UserSettings, AdditionalArgs: []string{"-gs", c.GlobalSettings}}}
+			result, err := sca.Scan(toolver.WithConfig(context.Background(), config), sca.Options{Path: c.Project, Build: model.BuildOff, SkipSkillScan: true})
+			if result == nil || err != nil || len(result.Modules) != 1 || len(result.Modules[0].Dependencies) != 1 || result.Modules[0].Dependencies[0].CompVersion != test.want {
+				t.Fatalf("explicit semantics did not reach dependency graph: result=%+v error=%v", result, err)
+			}
+			hasDiagnostic := false
+			for _, warning := range result.Warnings {
+				hasDiagnostic = hasDiagnostic || warning.Kind == scanerr.KindMavenSemanticsUnknown
+			}
+			if hasDiagnostic != test.warning {
+				t.Fatalf("version evidence diagnostic=%v want %v", hasDiagnostic, test.warning)
+			}
+		})
+	}
+}
+
+func TestSDKMaven41ReportsUnsupportedModelWithoutDroppingKnownDependency(t *testing.T) {
+	base := t.TempDir()
+	c := prepareModelProbe(t, base, "model41")
+	pom := modelProbeProject("root", "1", `<subprojects><subproject>unsupported-child</subproject></subprojects><dependencies>`+modelProbeDependency("target", "2")+`</dependencies>`)
+	pom = strings.ReplaceAll(pom, "4.0.0", "4.1.0")
+	modelProbeWrite(t, filepath.Join(c.Project, "pom.xml"), pom)
+	config := &toolver.Config{Maven: toolver.Maven{MavenSettingPath: c.UserSettings, MavenCommand: c.MavenCommand}}
+	result, err := sca.Scan(toolver.WithConfig(context.Background(), config), sca.Options{Path: c.Project, Build: model.BuildOff, SkipSkillScan: true})
+	if err != nil || result == nil || len(result.Modules) != 1 || len(result.Modules[0].Dependencies) != 1 || result.Modules[0].Dependencies[0].CompVersion != "2" {
+		t.Fatalf("known facts lost for partially supported model: result=%+v error=%v", result, err)
+	}
+	for _, warning := range result.Warnings {
+		if warning.Kind == scanerr.KindMavenModelUnsupported {
+			return
+		}
+	}
+	t.Fatalf("unsupported subproject/inference coverage was silently accepted: %+v", result.Warnings)
+}

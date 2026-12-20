@@ -24,3 +24,13 @@ func TestInvocationConfigurationIsolation(t *testing.T) {
 		t.Fatal("invocation changed default settings")
 	}
 }
+
+func TestSemanticVersionDoesNotInventInstallation(t *testing.T) {
+	for _, version := range []string{"3", "4", "4.0.0-rc-7"} {
+		ctx := WithConfig(context.Background(), &Config{Maven: Maven{MavenVersion: version}})
+		got := Get(ctx)
+		if got.Maven.MavenVersion != version || got.Maven.MavenCommand != "" {
+			t.Fatalf("explicit semantic version invented an executable: %+v", got.Maven)
+		}
+	}
+}

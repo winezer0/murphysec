@@ -64,6 +64,7 @@ func prepareModelProbe(t *testing.T, base, name string) mavenModelCase {
 	// A native build-off scan must never execute the configured command.
 	modelProbeWrite(t, c.MavenCommand, "@echo off\r\necho invoked>\""+filepath.Join(root, "unexpected-build.txt")+"\"\r\nexit /b 1\r\n")
 	modelProbeWrite(t, c.GlobalSettings, `<settings/>`)
+	modelProbeWrite(t, filepath.Join(c.Project, ".mvn", "wrapper", "maven-wrapper.properties"), "distributionUrl=https://fixture.invalid/apache-maven-4.0.0-rc-7-bin.zip\n")
 	modelProbeWrite(t, c.UserSettings, `<settings><localRepository>`+filepath.ToSlash(c.Repository)+`</localRepository><mirrors><mirror><id>local-only</id><mirrorOf>*</mirrorOf><url>http://127.0.0.1:1</url></mirror></mirrors></settings>`)
 	for _, version := range []string{"1", "2"} {
 		for artifact, body := range map[string]string{
@@ -125,8 +126,6 @@ func modelSettingsProbes(t *testing.T, base string) []mavenModelCase {
 		case "":
 			modelProbeWrite(t, c.GlobalSettings, `<settings>`+modelProbeProfile("2")+`</settings>`)
 		case "project", "project-over-installation", "user-over-project":
-			c.NativeWant = map[string]string{"target": "1", "leaf1": "1"}
-			c.WantDiagnostic = scanerr.KindMavenSettingsUnsupported
 			modelProbeWrite(t, filepath.Join(c.Project, ".mvn", "settings.xml"), `<settings><localRepository>`+filepath.ToSlash(filepath.Join(c.Project, "must-not-use"))+`</localRepository><servers><server><id>project-secret</id><username>synthetic-only</username><password>synthetic-only</password></server></servers>`+modelProbeProfile("2")+`</settings>`)
 			if test.flag != "project" {
 				modelProbeWrite(t, c.GlobalSettings, `<settings>`+modelProbeProfile("1")+`</settings>`)
