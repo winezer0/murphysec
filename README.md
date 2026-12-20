@@ -2,7 +2,7 @@
 
 中文 | [English](README_EN.md) | [原项目中文 README](https://github.com/murphysecurity/murphysec/blob/v3/README_ZH.md) | [Original upstream English README](https://github.com/murphysecurity/murphysec/blob/v3/README.md)
 
-本项目基于 [murphysecurity/murphysec](https://github.com/murphysecurity/murphysec)，重点增强本地依赖解析、SPDX 2.3 SBOM 导出及与 osv-scanner 的衔接，保留原有墨菲安全平台扫描入口。
+本项目基于 [murphysecurity/murphysec](https://github.com/murphysecurity/murphysec)，重点增强本地依赖解析、SPDX 2.3 SBOM 导出及与 osv-scanner 的衔接，仅提供本地解析和导出入口。
 
 这里的“新版”指 [winezer0/murphysec](https://github.com/winezer0/murphysec) 当前代码，不代表上游官方发布的新版本。下文以本仓库导入原项目的快照 `f1ccb33` 为比较基线，用 **[新增]**、**[修改]**、**[修复]** 标明分支改动；旧版文档仅供查阅原项目用法。
 
@@ -25,7 +25,7 @@
 | **[新增]** | `--exclude-dev`、`--direct-only` | 在两种 SBOM 输出格式中按需排除开发依赖、仅保留直接依赖，同时过滤依赖关系 |
 | **[修改]** | 扩展多生态 PURL；补充 SPDX 文档元数据与告警 annotation，稳定关系输出顺序 | 包名不再混入版本；没有 PURL 映射的生态会被明确标记，避免把无法匹配误认为没有漏洞 |
 | **[修复]** | SPDX 依赖图以 `SPDXRef-DOCUMENT DEPENDS_ON` 标记直接依赖，并正确连接扫描到的传递依赖 | 消费方可区分项目直接依赖与包间传递关系，避免依赖链断开 |
-| **[新增]** | `scan` / `dfscan` 支持 `--maven-command` | 可指定 Maven 可执行文件路径；`sbom` 简化入口不提供此参数 |
+| **[新增]** | `sbom` / `dfscan` 支持 `--maven-command` | 可指定 Maven 可执行文件路径；`sbom` 与 `dfscan` 共用此参数 |
 | **[修复]** | SBOM 路径正确传递 `--build off`；仅指定 `--sbom-output` 时提前报错 | 跳过受此开关控制的构建；导出时必须明确指定 `--sbom-format`，避免意外进入平台扫描 |
 | **[修复]** | inspector 失败不再被忽略，扫描策略按实际值序列化 | 本地扫描失败时输出 stderr 提示、非零退出码，并尽可能保留带告警的部分 SBOM；降级原因也写入输出 |
 | **[修改]** | 本地 SBOM 导出的退出码统一为 `0` 完整、`1` 有可用依赖的部分结果、`2` 失败、`3` 正常完成但没有识别到依赖 | 自动化可以区分完整、部分、失败和空结果；空清单不代表“无漏洞” |
@@ -35,7 +35,7 @@
 | **[修复]** | npm 支持独立 `package-lock.json` v1/v2/v3；修正 workspace、嵌套安装位置和开发依赖处理 | 缺少根/成员 `package.json` 时仍可扫描锁文件；保留不同分支的传递版本；损坏或缺少必需引用的锁文件明确报错 |
 | **[修复]** | R / renv 的 ecosystem 从误标的 `spm` 改为 `cran` | R 包使用 `pkg:cran/...`，避免按 Swift 包识别 |
 | **[修改]** | 调整本分支构建发布流程，移除继承的部分工作流与 issue 模板 | Linux / macOS 发布产物为 `.tar.gz`，Windows 为 `.zip`，并生成 `SHA256SUMS`；是否已有对应发布请查看本分支 Releases |
-| **[新增]** | 新增 `sca` Go API | Go 应用可直接执行离线依赖扫描、写出 SPDX 2.3，或使用可取消的上下文调用墨菲安全平台完成漏洞审计 |
+| **[新增]** | 新增 `sca` Go API | Go 应用可执行本地依赖解析并写出 SPDX 2.3；仓库元数据解析可以联网 |
 
 实现可查阅 [CLI](cmd/murphy/internal/scan/)、[Go API](sca/sca.go)、[SPDX 格式化器](inspector/textual_formatter.go)、[Maven](module/maven/)、[Go](module/go_mod/)、[npm](module/npm/) 和 [发布流程](.github/workflows/build.yml)。
 
@@ -75,7 +75,7 @@ go build -o murphysec.exe .
 murphysec sbom /path/to/project --build off --out project.spdx.json
 ```
 
-此命令无需 Token，不调用墨菲安全平台 API，也不上传项目。它生成依赖清单，**不会自行查询漏洞**。需要漏洞结果时，使用下面的 osv-scanner 示例或平台扫描。
+此命令无需 Token，不调用墨菲安全平台 API，也不上传项目。它生成依赖清单，**不会自行查询漏洞**。需要漏洞结果时，使用下面的 osv-scanner 示例。
 
 本地导出不调用平台 API，与完全断网是两个条件：默认可能执行包管理器；`--build off` 跳过受支持的构建路径，但依赖解析仍可能读取缓存或访问包仓库。隔离网络使用前应准备好依赖数据并核对告警。
 
@@ -86,8 +86,6 @@ murphysec sbom /path/to/project --build off --out project.spdx.json
 | `sbom <DIR>` | 本地导出 SPDX 2.3；默认写当前工作目录的 `spdx.json` | 不调用 / 不需要 |
 | `dfscan <DIR> --sbom-format spdx-json` | 本地导出 SPDX，提供更多 Maven 等参数；默认写 stdout | 不调用 / 不需要 |
 | `dfscan <DIR> --sbom-format msdx1.1+json` | 本地导出原有私有格式；默认写 stdout | 不调用 / 不需要 |
-| `dfscan <DIR>`（未传 `--sbom-format`） | 基于依赖解析进行平台扫描 | 调用 / 需要 |
-| `scan <DIR>` | 原有平台综合扫描入口，可上传项目目录文件 | 调用 / 需要 |
 
 以下是与本地导出相关的常用参数，完整列表以各命令 `--help` 为准。
 
@@ -96,12 +94,12 @@ murphysec sbom /path/to/project --build off --out project.spdx.json
 | `--out <FILE>` | `sbom` | 默认 `spdx.json`；`-` 表示 stdout |
 | `--sbom-format <FORMAT>` | `dfscan` | `spdx-json` / `spdx` / `msdx1.1+json`；显式开启本地 SBOM 路径 |
 | `--sbom-output <FILE>` | `dfscan` | 默认 `-`；必须搭配 `--sbom-format` |
-| `--build off` | `sbom` / `dfscan` / `scan` | 跳过受支持的项目构建，完整性取决于现有依赖数据 |
+| `--build off` | `sbom` / `sbom` / `dfscan` | 跳过受支持的项目构建，完整性取决于现有依赖数据 |
 | `--exclude-dev` **[新增]** | `sbom` / `dfscan` 的 SBOM 输出 | 排除被解析器标为非运行时的依赖，如 Maven test/provided/system、npm dev |
 | `--direct-only` **[新增]** | `sbom` / `dfscan` 的 SBOM 输出 | 仅保留直接依赖，可与 `--exclude-dev` 组合 |
-| `--maven-command <PATH>` **[新增]** | `dfscan` / `scan` | 指定 Maven 可执行文件 |
+| `--maven-command <PATH>` **[新增]** | `sbom` / `dfscan` | 指定 Maven 可执行文件 |
 | `--maven-settings <FILE>` | `dfscan` | 指定 Maven settings 文件 |
-| `--maven-arg=<ARG>` / `--maven-prepend-arg=<ARG>` | `dfscan` / `scan` | 追加 / 前置一个 Maven 参数，可重复；以 `-` 开头的值建议使用 `=` 传入 |
+| `--maven-arg=<ARG>` / `--maven-prepend-arg=<ARG>` | `sbom` / `dfscan` | 追加 / 前置一个 Maven 参数，可重复；以 `-` 开头的值建议使用 `=` 传入 |
 | `--no-log-file` / `--log-level debug` | 全局 | 禁止写日志文件 / 输出排查日志 |
 
 输出目录需预先存在；同名输出文件会被覆盖。两个过滤参数控制导出的依赖树，不是文件目录排除规则。
@@ -142,7 +140,7 @@ murphysec sbom /path/to/project --build off --exclude-dev --direct-only --out ru
 
 ### Go 应用集成
 
-在 Go 项目中导入 `github.com/winezer0/murphysec/v3/sca`。`sca.Scan` 只扫描本地依赖，不调用平台 API；结果可通过 `MarshalSPDX` 或 `WriteSPDX` 导出 SPDX 2.3。`Path` 必须是已存在的项目目录，`NoBuild` 可跳过受支持的构建路径。
+在 Go 项目中导入 `github.com/winezer0/murphysec/v3/sca`。`sca.Scan` 只扫描本地依赖，不调用平台 API；结果可通过 `MarshalSPDX` 或 `WriteSPDX` 导出 SPDX 2.3。`Path` 必须是已存在的项目目录，`Build: model.BuildOff` 可跳过受支持的构建路径。
 以下示例假设已导入标准库 `context`、`os` 以及 `github.com/winezer0/murphysec/v3/sca`。
 
 ```go
@@ -152,18 +150,6 @@ func exportSPDX(ctx context.Context, projectDir string) error {
         return err
     }
     return result.WriteSPDX(os.Stdout)
-}
-```
-
-在线审计使用 `sca.NewClient` 和 `Client.Audit`。配置需要访问令牌；`Audit` 会提交依赖数据并等待平台审计结果，传入的上下文控制 API 请求和轮询，可用来取消调用。`Options` 还可设置项目名称、团队、分支、标签、深度扫描及 Maven 可执行路径等信息。
-
-```go
-func auditProject(ctx context.Context, projectDir string) (*sca.Result, error) {
-    client, err := sca.NewClient(sca.Config{Token: os.Getenv("MURPHYSEC_TOKEN")})
-    if err != nil {
-        return nil, err
-    }
-    return client.Audit(ctx, sca.Options{Path: projectDir, Build: model.BuildOff})
 }
 ```
 
@@ -203,15 +189,9 @@ osv-scanner scan source --lockfile project.spdx.json --format json --output-file
 
 项目内已有解析兼容性与固定离线漏洞 fixture 测试，覆盖范围见 [兼容性记录](OSV_SCANNER_COMPATIBILITY.md)。这不等于所有输入都能生成完整依赖图。
 
-### 原有平台扫描
+### 远程审计入口移除
 
-```bash
-murphysec auth login
-murphysec dfscan /path/to/project --json
-murphysec scan /path/to/project --json
-```
-
-登录使用墨菲安全平台访问令牌，也可用 `--token <TOKEN>` 认证。未指定 SBOM 格式的 `dfscan` 会提交依赖数据并查询平台；`scan` 的标准模式会上传目录文件，`dfscan --deep` 等模式也可能上传文件。请按所需模式选择命令；旧文档关于上传内容的描述不能替代当前命令行为。
+本分支仅提供本地依赖解析和 SBOM 导出。已删除 CLI 平台审计命令及认证参数，以及 SDK `Audit`、`NewClient`、`NewClientWithAPI`。未指定格式的 `dfscan` 会报错，不再转入远程审计。依赖仓库元数据下载仍可联网。
 
 ## 生态与 PURL
 
@@ -235,7 +215,7 @@ murphysec scan /path/to/project --json
 | `dfscan DIR --sbom-output out.json` | **[修改]** 缺少 `--sbom-format` 会报错；改为 `--sbom-format spdx-json --sbom-output out.spdx.json`，或显式选择原 msdx 格式 |
 | `sbom DIR --out out.json` | 命令保留；**[修改]** 复用统一导出流程，可增加过滤参数；交给 OSV 时建议改用 `.spdx.json` 后缀 |
 | `sbom --type ...` | 旧命令隐藏的 `--type` 参数已移除；格式固定为 SPDX JSON，无需传入 |
-| 用 `--json` 请求本地 SBOM | `--json` 是平台结果展示选项；本地导出使用 `sbom` 或 `dfscan --sbom-format ...` |
+| 用 `--json` 请求本地 SBOM | `--json` 已随平台审计入口删除；本地导出使用 `sbom` 或 `dfscan --sbom-format ...` |
 | 本地扫描退出非零但仍有 SBOM 文件 | **[修改]** inspector 失败时可能保留部分结果；检查 stderr、SPDX `annotations` 或 msdx `scan_warnings_codes`，勿将文件存在视为成功 |
 | 降级扫描退出 0 | 仍可能包含 `mvn_not_found`、`mvn_failed`、`mvn_profile_activation_unknown` 等告警；自动化流程需同时检查输出中的告警 |
 | Maven 构建法 profile | 当前仍把收集到的全部 profile ID 传给 Maven `-P`，可能激活本不应生效的 profile；需按激活条件分析时可使用 `--build off` 静态法，并检查结果 |

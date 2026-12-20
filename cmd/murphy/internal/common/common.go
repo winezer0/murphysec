@@ -2,10 +2,6 @@ package common
 
 import (
 	"context"
-	"errors"
-	"github.com/winezer0/murphysec/v3/api"
-	"github.com/winezer0/murphysec/v3/config"
-	"github.com/winezer0/murphysec/v3/env"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/logger"
 	"github.com/winezer0/murphysec/v3/utils"
@@ -19,61 +15,13 @@ import (
 var loggerInitialized = false
 
 var (
-	CliTokenOverride         string
-	CliTeamIdOverride        string
-	CliServerAddressOverride string
-	EnableNetworkLogging     bool
-	NoLogFile                bool
-	LogFileOverride          string
-	LogLevel                 = LogLevelFlag{
+	NoLogFile       bool
+	LogFileOverride string
+	LogLevel        = LogLevelFlag{
 		Level: logger.LevelSilent,
 		Valid: true,
 	}
 )
-
-func GetToken(ctx context.Context) (string, error) {
-	if CliTokenOverride != "" {
-		return CliTokenOverride, nil
-	}
-	if env.APITokenOverride != "" {
-		return env.APITokenOverride, nil
-	}
-	return config.ReadTokenFile(ctx)
-}
-
-func InitAPIClient(ctx context.Context) error {
-	if !loggerInitialized {
-		panic("logger not initialized")
-	}
-	token, e := GetToken(ctx)
-	if errors.Is(e, config.ErrNoToken) {
-		displayTokenNotSet(ctx)
-		return e
-	}
-	if e != nil {
-		displayGetTokenErr(ctx, e)
-		return e
-	}
-	var cf = &api.Config{
-		Ctx:                ctx,
-		Logger:             logctx.Use(ctx),
-		EnableNetworkDebug: EnableNetworkLogging,
-		Token:              token,
-		AllowInsecure:      env.TlsAllowInsecure(),
-	}
-	if env.ServerURLOverride != "" {
-		cf.ServerURL = env.ServerURLOverride
-	}
-	if CliServerAddressOverride != "" {
-		cf.ServerURL = CliServerAddressOverride
-	}
-	e = api.InitDefaultClient(cf)
-	if e != nil {
-		displayInitializeFailed(ctx, e)
-		return e
-	}
-	return nil
-}
 
 func InitLogger(ctx context.Context) (context.Context, error) {
 	return InitLogger0(ctx, false)

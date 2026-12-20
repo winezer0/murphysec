@@ -1,5 +1,12 @@
 # Implementation notes
 
+## Local-only public scan entry points (2026-12-20)
+
+- Remove CLI platform audit commands, authentication flags and dedicated upload/polling/webhook orchestration. Keep source SBOM, explicit-format dfscan, environment SBOM and internal local inspection commands. Remove SDK Client/Config/NewClient/NewClientWithAPI/Audit and remote-only Options/Result fields directly, without aliases.
+- Dependency inspectors, SPDX serialization, local environment inspection and repository metadata networking remain. Legacy low-level api/codehash support packages are not exposed by these scan entry points and are not broadly deleted in this batch. This is an entry-point removal, not a claim that every repository file related to remote services was purged.
+- Real CLI regression found that the root command accepted unknown positional arguments, printed help and returned success. Root argument validation now rejects removed commands; missing dfscan format and the removed no-build flag also fail explicitly.
+- Targeted SDK/CLI/export tests and vet pass. Measured statement coverage: SDK 82.8%, CLI root 57.9%, CLI scan 28.2%; legacy coverage is not claimed compliant. A built Windows CLI exports the expected Go PURL through sbom and dfscan, rejects removed commands and records no requests to the configured audit-server spy. No full/race or real private-project rescan is claimed.
+
 ## Explicit external build policy (2026-12-20)
 
 - Work is isolated in fix/build-policy-20261220 from main 48213a4. Existing staged/unstaged changes in murphysec-remediation are not adopted or modified.

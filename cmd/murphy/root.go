@@ -3,8 +3,6 @@ package murphy
 import (
 	"fmt"
 	"github.com/spf13/cobra"
-	"github.com/winezer0/murphysec/v3/cmd/murphy/internal/auth"
-	"github.com/winezer0/murphysec/v3/cmd/murphy/internal/binscan"
 	"github.com/winezer0/murphysec/v3/cmd/murphy/internal/common"
 	"github.com/winezer0/murphysec/v3/cmd/murphy/internal/internalcmd"
 	"github.com/winezer0/murphysec/v3/cmd/murphy/internal/scan"
@@ -34,6 +32,7 @@ func preRun(cmd *cobra.Command, args []string) error {
 func rootCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:               env.RootCommand,
+		Args:              cobra.NoArgs,
 		PersistentPreRunE: preRun,
 		TraverseChildren:  true,
 		Run: func(cmd *cobra.Command, args []string) {
@@ -48,25 +47,9 @@ func rootCmd() *cobra.Command {
 	c.PersistentFlags().BoolVar(&common.NoLogFile, "no-log-file", false, "do not write log file")
 	c.PersistentFlags().StringVar(&common.LogFileOverride, "write-log-to", "", "specify log file path")
 	c.PersistentFlags().Var(&common.LogLevel, "log-level", "specify log level, must be silent|error|warn|info|debug")
-	c.PersistentFlags().BoolVar(&common.EnableNetworkLogging, "network-log", false, "print network data")
-	_ = c.PersistentFlags().MarkHidden("network-log")
-
-	// API: Authentication & Network
-	c.PersistentFlags().StringVar(&common.CliTokenOverride, "token", "", "specify API token")
-	c.PersistentFlags().StringVar(&common.CliTeamIdOverride, "team-id", "", "specify team id")
-	c.PersistentFlags().StringVar(&common.CliServerAddressOverride, "server", "", "specify server address")
-	c.PersistentFlags().BoolVarP(&env.CliTlsAllowInsecure, "allow-insecure", "x", false, "Allow insecure TLS connection")
-	c.PersistentFlags().BoolVar(&env.NoWait, "no-wait", false, "do not wait scan result")
-	c.PersistentFlags().StringVar(&env.StorageUploadSBom, "store-upload-sbom", "", "")
-
-	c.AddCommand(auth.Cmd())
-	c.AddCommand(scan.Cmd())
-	c.AddCommand(scan.IdeaScan())
 	c.AddCommand(scan.DfCmd())
 	c.AddCommand(scan.SbomScan())
 	c.AddCommand(scan.EnvCmd())
-	c.AddCommand(binscan.Cmd())
-	c.AddCommand(binscan.ImageScanCmd())
 	c.AddCommand(internalcmd.Cmd())
 	c.AddCommand(internalcmd.MachineIdCmd())
 	return c

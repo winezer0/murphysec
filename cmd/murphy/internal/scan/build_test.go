@@ -14,7 +14,7 @@ func TestBuildCLIContract(t *testing.T) {
 		name    string
 		command func() *cobra.Command
 	}{
-		{"scan", Cmd}, {"dfscan", DfCmd}, {"sbom", SbomScan},
+		{"dfscan", DfCmd}, {"sbom", SbomScan},
 	} {
 		t.Run(factory.name, func(t *testing.T) {
 			for _, value := range []string{"off", "auto", "on"} {

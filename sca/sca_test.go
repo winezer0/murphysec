@@ -9,15 +9,40 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/sca"
 )
 
-func TestNewClientRequiresToken(t *testing.T) {
-	if _, err := sca.NewClient(sca.Config{}); !errors.Is(err, sca.ErrMissingToken) {
-		t.Fatalf("NewClient() error = %v, want %v", err, sca.ErrMissingToken)
+func TestLocalScanAndExportDoNotUseAuditServer(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		http.Error(w, "unexpected remote audit", http.StatusForbidden)
+	}))
+	defer server.Close()
+	t.Setenv("MPS_CLI_SERVER", server.URL)
+	t.Setenv("API_TOKEN", "fixture-not-a-credential")
+	t.Setenv("SCA_VERSION_DIRECTORY_OFFLINE", "true")
+	path := t.TempDir()
+	if err := os.WriteFile(filepath.Join(path, "go.mod"), []byte("module example.com/local\n\ngo 1.24.0\n\nrequire github.com/fatih/color v1.18.0\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	result, err := sca.Scan(context.Background(), sca.Options{Path: path, Build: model.BuildOff})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var output strings.Builder
+	if err := result.WriteSPDX(&output); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(output.String(), "pkg:golang/github.com/fatih/color@v1.18.0") {
+		t.Fatal("local dependency missing from export")
+	}
+	if requests.Load() != 0 {
+		t.Fatalf("audit requests = %d", requests.Load())
 	}
 }
 
@@ -39,9 +64,6 @@ func TestScanEmptyDirectory(t *testing.T) {
 	}
 	if result.ProjectPath == "" || result.Modules == nil {
 		t.Fatalf("Scan() result = %+v, want normalized path and non-nil modules", result)
-	}
-	if result.Audit != nil {
-		t.Fatalf("Scan() Audit = %+v, want nil for offline scan", result.Audit)
 	}
 }
 
@@ -87,44 +109,5 @@ func TestMarshalSPDX(t *testing.T) {
 	}
 	if !json.Valid(data) {
 		t.Fatalf("MarshalSPDX() returned invalid JSON: %s", data)
-	}
-}
-
-func TestAuditRunsTheFullClientFlow(t *testing.T) {
-	var calls []string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls = append(calls, r.URL.Path)
-		switch r.URL.Path {
-		case "/platform3/v3/client/create_subtask":
-			_, _ = w.Write([]byte(`{"task_id":"task-1","subtask_id":"subtask-1","projects_name":"demo"}`))
-		case "/platform3/v3/client/upload_data", "/platform3/v3/client/start_check":
-			w.WriteHeader(http.StatusOK)
-		case "/platform3/v3/client/result":
-			_, _ = w.Write([]byte(`{"complete":true,"subtask_id":"subtask-1"}`))
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer server.Close()
-
-	client, err := sca.NewClient(sca.Config{Token: "test-token", ServerURL: server.URL})
-	if err != nil {
-		t.Fatal(err)
-	}
-	result, err := client.Audit(context.Background(), sca.Options{Path: t.TempDir(), Build: model.BuildOff})
-	if err != nil {
-		t.Fatalf("Audit() error = %v", err)
-	}
-	if result.TaskID != "task-1" || result.SubtaskID != "subtask-1" || result.Audit == nil {
-		t.Fatalf("Audit() result = %+v", result)
-	}
-	want := []string{
-		"/platform3/v3/client/create_subtask",
-		"/platform3/v3/client/upload_data",
-		"/platform3/v3/client/start_check",
-		"/platform3/v3/client/result",
-	}
-	if strings.Join(calls, ",") != strings.Join(want, ",") {
-		t.Fatalf("API calls = %v, want %v", calls, want)
 	}
 }
