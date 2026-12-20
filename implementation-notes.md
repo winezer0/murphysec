@@ -1,3 +1,8 @@
+## Model/settings remediation batch 1: retain unresolved facts (2026-12-20, unreleased)
+
+- User authorized all three recommended batches. Missing dependency versions now remain qualified, unresolved leaf facts with mvn_version_resolution instead of disappearing before model conversion. Complete still identifies concrete coordinates; the private model-reference predicate additionally accepts declared ranges so failed parent inheritance becomes a visible diagnostic rather than a silently absent parent. No endpoint-derived version or descendants are invented.
+- Targeted missing-version/mediation/range tests pass. Explicit SDK parent/BOM no-match/no-catalog probes all pass after previously failing, retaining target without a version and reporting model/coverage gaps. TestMavenMissingVersionPreservesQualifiedDependency fixes type/classifier, unresolved source, no children and native model conversion. Parent/BOM range selection and settings remain the next separate commits; no main merge or publication.
+
 ## Parent/BOM model ranges and Maven 4 settings acceptance (2026-12-20, failed boundaries; no production fix)
 
 - User explicitly chose real Maven 4 effective-model/settings comparison in addition to fixed native SDK and CLI probes. Baseline is 1ac34b8 in the existing isolated worktree. Production Go files, main, formal v3.22.1 assets, frozen worktrees and user configuration are unchanged. No project build, Git acquisition, merge, push, tag or publication.

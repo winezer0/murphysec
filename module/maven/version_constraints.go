@@ -10,9 +10,10 @@ import (
 )
 
 const (
-	mavenRangeConflict = "Maven version requirements have no matching version"
-	mavenRangeInvalid  = "Maven version requirement is invalid"
-	mavenRangeCatalog  = "Maven version catalog unavailable"
+	mavenRangeConflict  = "Maven version requirements have no matching version"
+	mavenRangeInvalid   = "Maven version requirement is invalid"
+	mavenRangeCatalog   = "Maven version catalog unavailable"
+	mavenVersionMissing = "Maven dependency version unavailable"
 )
 
 type versionRequirement struct {
@@ -66,6 +67,9 @@ func (m *dependencyMediation) chooseVersion(identity dependencyIdentity, require
 		}
 	}
 	if len(constraints) == 0 {
+		if requirements[0].version == "" {
+			return versionChoice{resolved: true, issue: mavenVersionMissing}
+		}
 		return versionChoice{version: requirements[0].version}
 	}
 	versions := []string{exact}

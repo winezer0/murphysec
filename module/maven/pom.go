@@ -38,7 +38,7 @@ func (u UnresolvedPom) Coordinate() Coordinate {
 func (u UnresolvedPom) ParentCoordinate() *Coordinate {
 	p := u.Project.Parent
 	c := Coordinate{GroupId: p.GroupID, ArtifactId: p.ArtifactID, Version: p.Version}
-	if !c.Complete() {
+	if !c.modelReferenceComplete() {
 		return nil
 	}
 	return &c
@@ -91,7 +91,7 @@ func (p Pom) resolveDependencyProperty(dep gopom.Dependency) gopom.Dependency {
 func (p Pom) ParentCoordinate() *Coordinate {
 	f := p.project.Parent
 	c := Coordinate{GroupId: f.GroupID, ArtifactId: f.ArtifactID, Version: f.Version}
-	if !c.Complete() {
+	if !c.modelReferenceComplete() {
 		return nil
 	}
 	return &c

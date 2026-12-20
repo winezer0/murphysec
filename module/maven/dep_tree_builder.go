@@ -144,10 +144,6 @@ outer:
 			}
 			depCoordinate := Coordinate{GroupId: dep.GroupID, ArtifactId: dep.ArtifactID}
 			verKey := identity
-			if dep.Version == "" {
-				logger.Warn("Resolution version failed", zap.Any("in", coordinate), zap.String("dep", dep.GroupID+":"+dep.ArtifactID))
-				continue
-			}
 			childCtx := withRepositories(cur.ctx, pom.repositories)
 			requirement := versionRequirement{version: dep.Version, ctx: childCtx}
 			choice := d.selectDependency(verKey, requirement)
