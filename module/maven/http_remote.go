@@ -4,19 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"path"
 	"strings"
 	"time"
-
-	"github.com/winezer0/murphysec/v3/scanerr"
 )
 
 const (
 	httpRemoteMaxBody       = 4 * 1024 * 1024
-	httpRemoteTimeout       = 10 * time.Second
+	httpRemoteTimeout       = 30 * time.Second
 	remoteBodyTooLarge      = "Maven repository response body too large"
 	repositoryRedirectLimit = "Maven repository redirect limit exceeded"
 )
@@ -74,35 +71,7 @@ func (h *httpRemote) GetPath(ctx context.Context, _path string) ([]byte, error) 
 		}
 		return nil
 	}
-	resp, e := client.Do(request)
-	if resp != nil && resp.Body != nil {
-		defer resp.Body.Close()
-	}
-	if e != nil {
-		if errors.Is(e, errEncryptedMavenPassword) {
-			scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindInspectorFailed, Content: unsupportedMavenPassword})
-		} else if errors.Is(e, errInvalidMavenProxy) {
-			scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindInspectorFailed, Content: invalidMavenProxy})
-		}
-		return nil, e
-	}
-	if resp.StatusCode == http.StatusNotFound {
-		return nil, ErrRemoteNoResource
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("http status %d - %s", resp.StatusCode, resp.Status)
-	}
-	if resp.ContentLength > httpRemoteMaxBody {
-		return nil, fmt.Errorf(remoteBodyTooLarge)
-	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, httpRemoteMaxBody+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(data) > httpRemoteMaxBody {
-		return nil, fmt.Errorf(remoteBodyTooLarge)
-	}
-	return data, nil
+	return requestRepository(ctx, &client, request)
 }
 
 func (h *httpRemote) String() string {

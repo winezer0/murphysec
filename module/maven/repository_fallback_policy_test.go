@@ -58,7 +58,11 @@ func TestMavenConfiguredRepositoryFallbackHonorsMirrorAndCredentials(t *testing.
 			if err != nil || pom == nil || pom.Coordinate.ArtifactId != "library" {
 				t.Fatalf("configured fallback failed: pom=%v err=%v", pom, err)
 			}
-			if originRequests.Load() != 0 || mirrorRequests.Load() != 1 || backupRequests.Load() != 1 {
+			wantMirror := int32(1)
+			if status == http.StatusServiceUnavailable || status == 0 {
+				wantMirror = 2
+			}
+			if originRequests.Load() != 0 || mirrorRequests.Load() != wantMirror || backupRequests.Load() != 1 {
 				t.Fatalf("routing=%d/%d/%d", originRequests.Load(), mirrorRequests.Load(), backupRequests.Load())
 			}
 			if warnings := scanerr.GetAll(ctx); len(warnings) != 0 {
@@ -82,8 +86,8 @@ func TestMavenFailedWildcardMirrorNeverBypassesToOriginalRepositories(t *testing
 	resolver.fetcher.settings = &UserConfig{repositories: []gopom.Repository{{ID: "central", URL: origin.URL}, {ID: "backup", URL: origin.URL + "/backup"}}, mirrors: []repositoryMirror{{ID: "mirror", URL: mirror.URL, MirrorOf: "*"}}}
 	addRepositoryFixture(t, resolver, "root", `<dependencies>`+fixtureDependency("library", "1", "")+`</dependencies>`)
 	tree := BuildDepTree(ctx, resolver, Coordinate{GroupId: "fixture", ArtifactId: "root", Version: "1"})
-	if originalRequests.Load() != 0 || mirrorRequests.Load() != 1 {
-		t.Fatalf("mirror was bypassed or fetched twice: original=%d mirror=%d", originalRequests.Load(), mirrorRequests.Load())
+	if originalRequests.Load() != 0 || mirrorRequests.Load() != 2 {
+		t.Fatalf("mirror bypassed or retry limit violated: original=%d mirror=%d", originalRequests.Load(), mirrorRequests.Load())
 	}
 	if tree == nil || len(tree.Children) != 1 || tree.Children[0].ArtifactId != "library" || len(tree.Children[0].Children) != 0 {
 		t.Fatalf("known component lost or descendants invented: %v", tree)

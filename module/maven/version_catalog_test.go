@@ -70,7 +70,11 @@ func TestMavenRangeCatalogUsesConfiguredMirrorAndBackup(t *testing.T) {
 			if len(tree.Children) != 1 || tree.Children[0].Version != "1.10" || len(scanerr.GetAll(ctx)) != 0 {
 				t.Fatalf("catalog selection = %+v warnings=%+v", tree, scanerr.GetAll(ctx))
 			}
-			if originRequests.Load() != 0 || mirrorRequests.Load() != 2 || backupRequests.Load() != 2 {
+			wantMirror := int32(2)
+			if status == http.StatusServiceUnavailable || status == 0 {
+				wantMirror = 4
+			}
+			if originRequests.Load() != 0 || mirrorRequests.Load() != wantMirror || backupRequests.Load() != 2 {
 				t.Fatalf("catalog routing or per-graph cache = %d/%d/%d", originRequests.Load(), mirrorRequests.Load(), backupRequests.Load())
 			}
 		})

@@ -116,3 +116,8 @@ go test ./module/maven ./inspector ./sca ./cmd/murphy/internal/scan ./toolver
 OSV integration tests additionally require `OSV_SCANNER`; see the compatibility record for environment requirements. Engineering decisions and acceptance boundaries are recorded in [implementation-notes.md](implementation-notes.md).
 
 Licensed under the [Apache License 2.0](LICENSE), retaining the original project's copyright and license notices.
+
+
+### Maven repository network diagnostics
+
+Maven POM and metadata requests share a 30-second budget, including retry waits; shorter caller deadlines take precedence. TLS/connection timeouts, interrupted or truncated responses, and HTTP 408/429/502/503/504 receive at most one retry, waiting at least 250ms and respecting Retry-After. Certificate failures, authentication failures, 404, invalid documents and oversized responses are not retried. Cancellation stops waits and further requests. Configured repository and mirror routing remains authoritative. Debug logs report connection wait, DNS, TCP, TLS, first-byte, read and total durations without endpoint user information, queries or fragments.

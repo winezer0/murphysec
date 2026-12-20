@@ -95,6 +95,9 @@ func TestFetcherContinuesToNextRemoteAfterFailure(t *testing.T) {
 				t.Fatalf("fallback POM = %#v", got)
 			}
 			wantFirstRequests := int32(1)
+			if tt.firstStatus == http.StatusServiceUnavailable {
+				wantFirstRequests = 2
+			}
 			if tt.transportFailure {
 				wantFirstRequests = 0
 			}
