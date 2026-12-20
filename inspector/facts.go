@@ -2,6 +2,7 @@ package inspector
 
 import (
 	"context"
+	"strings"
 
 	"github.com/winezer0/murphysec/v3/internal/versionaudit"
 	"github.com/winezer0/murphysec/v3/model"
@@ -25,7 +26,7 @@ func normalizeFacts(ctx context.Context, task *model.ScanTask) error {
 		}
 		n := pending[len(pending)-1]
 		pending = pending[:len(pending)-1]
-		if versionaudit.IsConstraint(n.CompVersion) {
+		if versionaudit.IsConstraint(n.CompVersion) || strings.ContainsAny(n.CompVersion, "${}\t\r\n") {
 			if n.DeclaredVersion == "" {
 				n.DeclaredVersion = n.CompVersion
 			}
