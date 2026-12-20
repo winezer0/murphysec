@@ -24,7 +24,7 @@ setuptools!=24.0.0,!=34.0.0,!=34.0.1,!=34.0.2,!=34.0.3,!=34.1.0,!=34.1.1,!=34.2.
 netaddr>=0.7.18 # BSD
 
 `
-	var expect = `GitPython1.0.1 Jinja22.8 docker2.4.2 gitdb0.6.4 netaddr0.7.18 oslo.config5.1.0 oslo.utils3.33.0 pbr2.0.0 setuptools16.0.0 six1.10.0`
+	var expect = `GitPython Jinja2 docker gitdb netaddr oslo.config oslo.utils pbr setuptools six`
 	var r []string
 	for k, v := range requirements.Parse(data) {
 		r = append(r, k+v)

@@ -53,3 +53,16 @@ func TestExpandDependenciesRetainsUnresolvedAndActual(t *testing.T) {
 		t.Fatal("missing unresolved diagnostic")
 	}
 }
+
+func TestExplicitAuditProjectsUnresolvedFactsWithoutMutatingThem(t *testing.T) {
+	dep := model.DependencyItem{Component: model.Component{CompName: "example", DeclaredVersion: ">1.0,<2.0", VersionSource: model.VersionSourceUnresolved, EcoRepo: model.EcoRepo{Ecosystem: "pypi"}}}
+	got := expandDependencies(scanerr.WithCtx(context.Background()), []model.DependencyItem{dep}, endpointCatalog{[]string{"1.1", "1.9"}}, 0)
+	if len(got) != 2 || got[0].CompVersion != "1.1" || got[1].CompVersion != "1.9" || dep.CompVersion != "" || dep.VersionSource != model.VersionSourceUnresolved {
+		t.Fatalf("explicit projection or fact ownership failed: %#v", got)
+	}
+	dep.Ecosystem = "maven"
+	got = expandDependencies(scanerr.WithCtx(context.Background()), []model.DependencyItem{dep}, endpointCatalog{[]string{"1.1", "1.9"}}, 0)
+	if len(got) != 1 || got[0].CompVersion != "" {
+		t.Fatal("explicit audit replaced an unresolved Maven mediation result")
+	}
+}

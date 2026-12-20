@@ -38,12 +38,12 @@ func TestCollectDepsInfoRetainsVersionsFromNestedRequirements(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []pythonDependency{{name: "aiohttp", version: "3.14.4", declaration: "==3.14.4"}, {name: "aiohttp", version: "3.8.0", declaration: ">=3.8.0"}}
+	want := []pythonDependency{{name: "aiohttp", declaration: ">=3.8.0"}, {name: "aiohttp", version: "3.14.4", declaration: "==3.14.4"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("collected components = %#v, want %#v", got, want)
 	}
-	if !hasConflictingVersions(got) {
-		t.Fatal("different manifest versions were not recognized as a conflict")
+	if hasConflictingVersions(got) {
+		t.Fatal("an unresolved declaration was mistaken for a conflicting concrete version")
 	}
 }
 

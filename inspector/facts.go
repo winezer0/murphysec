@@ -17,7 +17,14 @@ func normalizeFacts(ctx context.Context, task *model.ScanTask) error {
 	var pending []*model.DependencyItem
 	for i := range task.Modules {
 		for j := range task.Modules[i].Dependencies {
-			pending = append(pending, &task.Modules[i].Dependencies[j])
+			n := &task.Modules[i].Dependencies[j]
+			if isGoModuleRoot(task.Modules[i], j, *n) {
+				for k := range n.Dependencies {
+					pending = append(pending, &n.Dependencies[k])
+				}
+				continue
+			}
+			pending = append(pending, n)
 		}
 	}
 	for len(pending) > 0 {

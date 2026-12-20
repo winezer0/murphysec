@@ -2,6 +2,7 @@ package inspector
 
 import (
 	"context"
+	"strings"
 
 	"github.com/winezer0/murphysec/v3/internal/versionaudit"
 	"github.com/winezer0/murphysec/v3/model"
@@ -41,7 +42,11 @@ func expandDependencies(ctx context.Context, deps []model.DependencyItem, direct
 	}
 	var result []model.DependencyItem
 	for _, dep := range deps {
-		if dep.VersionSource == model.VersionSourceResolved || dep.VersionSource == model.VersionSourceUnresolved || (dep.CompVersion != "" && !versionaudit.IsConstraint(dep.CompVersion)) {
+		mavenEvidence := strings.EqualFold(dep.Ecosystem, "maven") && (dep.VersionSource == model.VersionSourceResolved || dep.VersionSource == model.VersionSourceUnresolved)
+		if mavenEvidence || (dep.CompVersion != "" && !versionaudit.IsConstraint(dep.CompVersion)) {
+			if dep.VersionSource == "" && dep.CompVersion != "" {
+				dep.VersionSource = string(versionaudit.Actual)
+			}
 			dep.Dependencies = expandDependencies(ctx, dep.Dependencies, directory, depth+1)
 			result = append(result, dep)
 			continue

@@ -407,3 +407,12 @@ Final local candidate acceptance (590c355): Gateway CLI/SDK 193 components, 55 d
 - AuditCandidates is an explicit inspector projection with independent output; concrete resolver versions retain their verified children. Python requirement ranges no longer assume their lower/upper boundary is an installed version.
 - Default catalog cache is engine-owned (murphysec/version-directory), without migration, fallback or shared TanSpec ownership.
 - Changes are local and unreleased after v3.22.3. Tests skipped at user request; build/static checks recorded during integration.
+
+
+## 2026-12-21: v3.22.4 acceptance corrections
+
+- User selected v3.22.4 and authorized targeted acceptance, merge/cleanup and publication.
+- Targeted tests exposed stale Python boundary-version assertions and exact-specifier case/arbitrary-equality errors; corrected exact selection and validated contradictory/excluded pins. Range-only declarations remain versionless.
+- Fact normalization incorrectly diagnosed Go's synthetic project root as an unresolved dependency. Reuse the existing isGoModuleRoot contract at the module boundary, normalize its children, and keep genuine unresolved dependency diagnostics. CLI complete-result regression and a focused root/dependency test passed.
+- Explicit AuditCandidates must be usable on normalized unresolved non-Maven facts: limit the no-projection provenance guard to Maven mediation results and preserve actual provenance for concrete trees. Added ownership/projection and unresolved-Maven preservation tests.
+- Targeted inspector/Python/scan-command tests passed; release parser matrix ./module/... and ./cmd/murphy passed. Network consumption acceptance remains separately tracked before release.
