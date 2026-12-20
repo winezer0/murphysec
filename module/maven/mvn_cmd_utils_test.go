@@ -9,26 +9,18 @@ import (
 )
 
 func TestCheckMvnCommandNoBuild(t *testing.T) {
-	cachedMvnCommandResult = nil
 	_, e := CheckMvnCommand(context.TODO(), true)
 	assert.ErrorIs(t, e, ErrMvnDisabled)
 }
 
-func TestBuildOffOverridesCachedMavenDiscovery(t *testing.T) {
-	previous := cachedMvnCommandResult
-	t.Cleanup(func() { cachedMvnCommandResult = previous })
-	cachedMvnCommandResult = &_MvnCommandResult{rs: &MvnCommandInfo{Path: "cached-maven"}}
+func TestBuildOffRejectsMavenDiscovery(t *testing.T) {
 	_, err := CheckMvnCommand(context.Background(), true)
 	if !errors.Is(err, ErrMvnDisabled) {
-		t.Fatalf("cached tool bypassed off: %v", err)
-	}
-	if cachedMvnCommandResult.rs == nil || cachedMvnCommandResult.rs.Path != "cached-maven" {
-		t.Fatal("policy rejection modified tool cache")
+		t.Fatalf("tool discovery bypassed off: %v", err)
 	}
 }
 
 func TestCheckMvnCommand(t *testing.T) {
-	cachedMvnCommandResult = nil
 	info, e := CheckMvnCommand(context.TODO(), false)
 	if errors.Is(e, ErrMvnNotFound) {
 		t.SkipNow()

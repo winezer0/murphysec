@@ -31,11 +31,11 @@ func main(){
  }
 }`
 
-func buildGraphCommandFixture(t *testing.T) string {
+func buildMavenCommandFixture(t *testing.T, source string) string {
 	t.Helper()
 	dir := t.TempDir()
 	file := filepath.Join(dir, "main.go")
-	if err := os.WriteFile(file, []byte(graphCommandFixture), 0600); err != nil {
+	if err := os.WriteFile(file, []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
 	program := filepath.Join(dir, "maven-fixture")
@@ -51,7 +51,7 @@ func buildGraphCommandFixture(t *testing.T) string {
 }
 
 func TestMavenPluginUsesNativeSelectionAndCurrentRunGraphs(t *testing.T) {
-	program := buildGraphCommandFixture(t)
+	program := buildMavenCommandFixture(t, graphCommandFixture)
 	for _, mode := range []string{"success", "none", "fail"} {
 		t.Run(mode, func(t *testing.T) {
 			root := t.TempDir()

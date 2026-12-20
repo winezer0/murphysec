@@ -52,15 +52,9 @@ func (m MvnCommandInfo) Command(ctx context.Context, args ...string) *exec.Cmd {
 	return cmd
 }
 
-var cachedMvnCommandResult *_MvnCommandResult
-
-type _MvnCommandResult struct {
-	rs *MvnCommandInfo
-	e  error
-}
-
+// CheckMvnCommand probes the current scan's Maven configuration without storing
+// process-wide results. Build-off policy is checked before any process launch.
 func CheckMvnCommand(ctx context.Context, isNoBuild bool) (info *MvnCommandInfo, err error) {
-	// Execution policy must be checked before reusing process-wide tool discovery.
 	if isNoBuild {
 		return nil, ErrMvnDisabled
 	}
@@ -70,23 +64,14 @@ func CheckMvnCommand(ctx context.Context, isNoBuild bool) (info *MvnCommandInfo,
 	if env.DoNotBuild {
 		return nil, ErrMvnDisabled.Detailed("environment variable DO_NOT_BUILD set")
 	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	var toolVer = toolver.Get(ctx)
 	var logger = logctx.Use(ctx)
-	if cachedMvnCommandResult != nil {
-		if cachedMvnCommandResult.e != nil {
-			logger.Warn("Cached maven error", zap.Error(cachedMvnCommandResult.e))
-		}
-		if cachedMvnCommandResult.rs != nil {
-			logger.Debug("Use cached maven command info", zap.String("info", cachedMvnCommandResult.rs.String()))
-		}
-		return cachedMvnCommandResult.rs, cachedMvnCommandResult.e
-	}
-	defer func() {
-		cachedMvnCommandResult = &_MvnCommandResult{
-			rs: info,
-			e:  err,
-		}
-	}()
 
 	info = &MvnCommandInfo{}
 	info.Path = toolVer.Maven.MavenCommand
@@ -99,8 +84,8 @@ func CheckMvnCommand(ctx context.Context, isNoBuild bool) (info *MvnCommandInfo,
 	}
 	info.JavaHome = toolVer.Maven.JavaHome
 	info.UserSettingsPath = toolVer.Maven.MavenSettingPath
-	info.AdditionalArgs = toolVer.Maven.AdditionalArgs
-	info.AdditionalPrependArgs = toolVer.Maven.AdditionalPrependArgs
+	info.AdditionalArgs = append([]string(nil), toolVer.Maven.AdditionalArgs...)
+	info.AdditionalPrependArgs = append([]string(nil), toolVer.Maven.AdditionalPrependArgs...)
 	// check version
 	ver, e := checkMvnVersion(ctx, info.Path, info.JavaHome)
 	if e != nil {
@@ -136,6 +121,9 @@ func checkMvnVersion(ctx context.Context, mvnPath string, javaHome string) (stri
 	var logger = logctx.Use(ctx)
 	output, err := executeMvnVersion(ctx, mvnPath, javaHome)
 	if err != nil {
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
 		if runtime.GOOS == "linux" || runtime.GOOS == "darwin" {
 			logger.Warn("System is linux or darwin, try to grant executable permission")
 			_ = os.Chmod(mvnPath, 0755)
