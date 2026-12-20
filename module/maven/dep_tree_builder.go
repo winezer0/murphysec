@@ -3,12 +3,14 @@ package maven
 import (
 	"context"
 	"fmt"
+	"sort"
+	"strings"
+
 	list "github.com/bahlo/generic-list-go"
 	"github.com/vifraa/gopom"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"go.uber.org/zap"
-	"strings"
 )
 
 const missingPomMetadata = "Maven POM metadata unavailable: %s"
@@ -74,8 +76,12 @@ func (d *depAnalyzer) analyze(coordinate Coordinate) *Dependency {
 	r := &item{Coordinate: coordinate}
 	q.PushBack(r)
 
-	// avoid circular dependencies
-	var visited = make(map[Coordinate]struct{})
+	// The same POM can have different descendants under different path exclusions.
+	type traversalKey struct {
+		Coordinate
+		exclusions string
+	}
+	visited := make(map[traversalKey]struct{})
 outer:
 	for q.Len() > 0 {
 		if d.Context.Err() != nil {
@@ -86,10 +92,11 @@ outer:
 
 		// trim
 		{
-			if _, ok := visited[cur.Coordinate]; ok {
+			key := traversalKey{Coordinate: cur.Coordinate, exclusions: cur.Exclusion.key()}
+			if _, ok := visited[key]; ok {
 				continue outer
 			}
-			visited[cur.Coordinate] = struct{}{}
+			visited[key] = struct{}{}
 		}
 
 		if strings.ContainsAny(cur.Version, "[(") {
@@ -191,30 +198,59 @@ func (m *dependencyManagementMap) GetVersionOf(groupId string, artifactId string
 }
 
 type exclusionMap struct {
-	parent    *exclusionMap
-	exclusion map[string]struct{}
+	exclusion map[exclusionCoordinate]struct{}
+	identity  string
 }
 
+type exclusionCoordinate struct {
+	groupID    string
+	artifactID string
+}
+
+const exclusionWildcard = "*"
+
 func newExclusionMap(parent *exclusionMap, exclusions []gopom.Exclusion) *exclusionMap {
-	r := &exclusionMap{
-		parent:    parent,
-		exclusion: map[string]struct{}{},
+	if len(exclusions) == 0 {
+		return parent
+	}
+	r := &exclusionMap{exclusion: map[exclusionCoordinate]struct{}{}}
+	if parent != nil {
+		for coordinate := range parent.exclusion {
+			r.exclusion[coordinate] = struct{}{}
+		}
 	}
 	for _, it := range exclusions {
-		r.exclusion[it.GroupID+it.ArtifactID] = struct{}{}
+		r.exclusion[exclusionCoordinate{groupID: it.GroupID, artifactID: it.ArtifactID}] = struct{}{}
 	}
+	keys := make([]string, 0, len(r.exclusion))
+	for coordinate := range r.exclusion {
+		keys = append(keys, fmt.Sprintf("%q:%q", coordinate.groupID, coordinate.artifactID))
+	}
+	sort.Strings(keys)
+	r.identity = strings.Join(keys, "\n")
 	return r
+}
+
+func (m *exclusionMap) key() string {
+	if m == nil {
+		return ""
+	}
+	return m.identity
 }
 
 func (m *exclusionMap) Has(groupId string, artifactId string) bool {
 	if m == nil {
 		return false
 	}
-	if _, ok := m.exclusion[groupId+artifactId]; ok {
-		return true
-	}
-	if m.parent != nil {
-		return m.parent.Has(groupId, artifactId)
+	for _, coordinate := range []exclusionCoordinate{
+		{groupID: groupId, artifactID: artifactId},
+		{groupID: groupId, artifactID: exclusionWildcard},
+		{groupID: exclusionWildcard, artifactID: artifactId},
+		{groupID: exclusionWildcard, artifactID: exclusionWildcard},
+	} {
+		if _, ok := m.exclusion[coordinate]; ok {
+			return true
+		}
 	}
 	return false
 }
