@@ -8,6 +8,7 @@ import (
 
 	"github.com/vifraa/gopom"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/murphysec/v3/utils"
 	"go.uber.org/zap"
 )
@@ -19,6 +20,7 @@ type pomBuilder struct {
 	deps             *pomDependencySet
 	depms            *pomDependencySet
 	pom              *UnresolvedPom
+	repositories     []gopom.Repository
 }
 
 func newPomBuilder() *pomBuilder {
@@ -51,12 +53,13 @@ func (p *pomBuilder) listDependencyManagements() []gopom.Dependency {
 
 func (p *pomBuilder) build() *Pom {
 	return &Pom{
-		dir:        "",
-		project:    p.pom.Project,
-		depSet:     p.deps,
-		depmSet:    p.depms,
-		Coordinate: p.coordinate,
-		properties: p.properties,
+		dir:          "",
+		project:      p.pom.Project,
+		depSet:       p.deps,
+		depmSet:      p.depms,
+		Coordinate:   p.coordinate,
+		properties:   p.properties,
+		repositories: p.repositories,
 	}
 }
 
@@ -77,6 +80,7 @@ func (r *resolveContext) visitEnter(coordinate Coordinate) bool {
 	if _, ok := r.visited[coordinate]; ok {
 		return true
 	}
+	r.visited[coordinate] = struct{}{}
 	return false
 }
 func (r *resolveContext) visitExit(coordinate Coordinate) {
@@ -97,6 +101,7 @@ func (r *resolveContext) _resolve(ctx context.Context, coordinate Coordinate) (*
 	builder.parentCoordinate = rawPom.ParentCoordinate()
 	r.resolveInheritance(ctx, builder)
 	_ = r.resolveCoordinate(builder)
+	ctx = withRepositories(ctx, builder.repositories)
 	// Resolve identity properties before matching management to declarations.
 	builder.deps.mergeProperty(builder.properties)
 	builder.depms.mergeProperty(builder.properties)
@@ -115,6 +120,9 @@ func (r *resolveContext) resolveDependencyManagementImport(ctx context.Context, 
 		coordinate := Coordinate{dependency.GroupID, dependency.ArtifactID, dependency.Version}
 		np, e := r._resolve(ctx, coordinate)
 		if e != nil {
+			if ctx.Err() == nil {
+				scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindInspectorFailed, Content: fmt.Sprintf(missingPomMetadata, coordinate)})
+			}
 			continue
 		}
 		builder.depms.mergeAll(np.ListDependencyManagements(), false, false)
@@ -122,6 +130,7 @@ func (r *resolveContext) resolveDependencyManagementImport(ctx context.Context, 
 }
 
 func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBuilder) {
+	incomingRepositories := contextRepositories(ctx)
 	logger := r.logger
 	coordinate := builder.parentCoordinate
 	var visitedParents = make(map[Coordinate]struct{})
@@ -131,6 +140,7 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 	// so the relativePath next to that pom can be tried before going to a
 	// repository.
 	var from = builder.pom
+	ctx = withRepositories(ctx, declaredRepositories(ctx, from, builder.properties))
 	for coordinate != nil {
 		if _, ok := visitedParents[*coordinate]; ok {
 			break
@@ -139,10 +149,14 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 		parent, e := r.fetchParent(ctx, *coordinate, from)
 		if e != nil {
 			logger.Warn("Fetch parent failed", zap.Any("coordinate", *coordinate), zap.Error(e))
+			if ctx.Err() == nil {
+				scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindInspectorFailed, Content: fmt.Sprintf(missingPomMetadata, *coordinate)})
+			}
 			break
 		}
 		poms = append(poms, parent)
 		from = parent
+		ctx = withRepositories(ctx, declaredRepositories(ctx, parent, builder.properties))
 		coordinate = parent.ParentCoordinate()
 	}
 
@@ -179,6 +193,15 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 		builder.properties.PutIfAbsent("project.parent.artifactId", c.ArtifactId)
 		builder.properties.PutIfAbsent("project.parent.groupId", c.GroupId)
 	}
+	// Re-evaluate URLs with the effective inherited properties. Build the list
+	// child-first, independently of the ancestor-first property merge above.
+	for i := len(poms) - 1; i >= 0; i-- {
+		builder.repositories = mergeRepositories(builder.repositories, declaredRepositories(ctx, poms[i], builder.properties))
+	}
+	builder.repositories = mergeRepositories(incomingRepositories, builder.repositories)
+	// The requesting project's complete repository list (including the
+	// default repository) precedes repositories introduced by dependencies.
+	builder.repositories = mergeRepositories(builder.repositories, r.resolver.fetcher.defaultRepositories())
 }
 
 func (r *resolveContext) resolveCoordinate(builder *pomBuilder) error {
@@ -211,26 +234,26 @@ func (r *resolveContext) resolveCoordinate(builder *pomBuilder) error {
 }
 
 type resolvedPomCache struct {
-	m  map[Coordinate]*Pom
-	em map[Coordinate]error
+	m  map[pomCacheKey]*Pom
+	em map[pomCacheKey]error
 }
 
 func newResolvedPomCache() *resolvedPomCache {
 	return &resolvedPomCache{
-		m:  map[Coordinate]*Pom{},
-		em: map[Coordinate]error{},
+		m:  map[pomCacheKey]*Pom{},
+		em: map[pomCacheKey]error{},
 	}
 }
 
-func (r *resolvedPomCache) storeErr(coordinate Coordinate, err error) {
+func (r *resolvedPomCache) storeErr(coordinate pomCacheKey, err error) {
 	r.em[coordinate] = err
 }
 
-func (r *resolvedPomCache) storePom(coordinate Coordinate, pom *Pom) {
+func (r *resolvedPomCache) storePom(coordinate pomCacheKey, pom *Pom) {
 	r.m[coordinate] = pom
 }
 
-func (r *resolvedPomCache) get(coordinate Coordinate) (*Pom, error) {
+func (r *resolvedPomCache) get(coordinate pomCacheKey) (*Pom, error) {
 	if e, ok := r.em[coordinate]; ok {
 		return nil, e
 	}

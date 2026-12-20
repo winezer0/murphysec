@@ -4,7 +4,6 @@ import (
 	"context"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"go.uber.org/zap"
-	"net/url"
 	"path/filepath"
 )
 
@@ -50,16 +49,7 @@ func prepareResolver(ctx context.Context) (*PomResolver, error) {
 		remotes = append(remotes, newLocalRemote(userConfig.Repo))
 		logger.Sugar().Debugf("Add local repo: %s", userConfig.Repo)
 	}
-	for _, remote := range userConfig.Remotes {
-		u, e := url.Parse(remote)
-		if e != nil {
-			logger.Warn("Parse url failed", zap.Error(e), zap.String("remote", remote))
-			continue
-		}
-		httpRemote := newHttpRemote(*u)
-		remotes = append(remotes, httpRemote)
-		logger.Sugar().Debugf("Add http repo: %s", httpRemote)
-	}
-
-	return NewPomResolver(ctx, remotes), nil
+	resolver := NewPomResolver(ctx, remotes)
+	resolver.fetcher.settings = userConfig
+	return resolver, nil
 }

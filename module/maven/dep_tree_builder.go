@@ -46,6 +46,7 @@ func (d *depAnalyzer) analyze(coordinate Coordinate) *Dependency {
 		Identity      dependencyIdentity
 		DeclaredScope string
 		Optional      bool
+		ctx           context.Context
 	}
 
 	var _convToTree func(it *item) *Dependency
@@ -79,15 +80,16 @@ func (d *depAnalyzer) analyze(coordinate Coordinate) *Dependency {
 	}
 
 	q := list.New[*item]()
-	r := &item{Coordinate: coordinate}
+	r := &item{Coordinate: coordinate, ctx: d.Context}
 	q.PushBack(r)
 
 	// The same POM can have different descendants under different path exclusions.
 	type traversalKey struct {
 		Coordinate
-		identity   dependencyIdentity
-		exclusions string
-		scope      string
+		identity     dependencyIdentity
+		exclusions   string
+		scope        string
+		repositories [32]byte
 	}
 	visited := make(map[traversalKey]struct{})
 	var rootManagement map[dependencyIdentity]gopom.Dependency
@@ -101,7 +103,7 @@ outer:
 
 		// trim
 		{
-			key := traversalKey{Coordinate: cur.Coordinate, identity: cur.Identity, exclusions: cur.Exclusion.key(), scope: cur.Scope}
+			key := traversalKey{Coordinate: cur.Coordinate, identity: cur.Identity, exclusions: cur.Exclusion.key(), scope: cur.Scope, repositories: cacheKey(cur.ctx, cur.Coordinate).repositories}
 			if _, ok := visited[key]; ok {
 				continue outer
 			}
@@ -111,7 +113,7 @@ outer:
 		if strings.ContainsAny(cur.Version, "[(") {
 			continue
 		}
-		pom, e := d.resolver.ResolvePom(d.Context, cur.Coordinate)
+		pom, e := d.resolver.ResolvePom(cur.ctx, cur.Coordinate)
 		if e != nil {
 			logger.Warn("Resolve dependency failed", zap.Error(e), zap.Any("coordinate", cur.Coordinate))
 			if d.Context.Err() == nil {
@@ -158,6 +160,7 @@ outer:
 				Identity:      identity,
 				DeclaredScope: declaredScope,
 				Optional:      dep.Optional == optionalTrue,
+				ctx:           withRepositories(cur.ctx, pom.repositories),
 			}
 			cur.Children = append(cur.Children, child)
 			// System artifacts are local files, not repository POM graphs.

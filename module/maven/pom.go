@@ -52,7 +52,8 @@ type Pom struct {
 	// dependencyManagement
 	depmSet *pomDependencySet
 	Coordinate
-	properties *properties
+	properties   *properties
+	repositories []gopom.Repository
 }
 
 // ListDependencies 返回全部已解析属性的依赖
@@ -130,7 +131,7 @@ func parseUnresolvedPom(data []byte) (*UnresolvedPom, error) {
 
 func parsePom(reader io.Reader) (*gopom.Project, error) {
 	decoder := xml.NewDecoder(reader)
-	decoder.CharsetReader = pomCharsetReader(reader)
+	decoder.CharsetReader = pomCharsetReader
 	var project gopom.Project
 	if e := decoder.Decode(&project); e != nil {
 		return nil, ErrParsePomFailed.Wrap(e)
@@ -138,17 +139,15 @@ func parsePom(reader io.Reader) (*gopom.Project, error) {
 	return &project, nil
 }
 
-func pomCharsetReader(reader io.Reader) func(string, io.Reader) (io.Reader, error) {
-	return func(charset string, input io.Reader) (io.Reader, error) {
-		enc, err := ianaindex.IANA.Encoding(charset)
-		if err != nil {
-			return nil, fmt.Errorf("charset %s: %s", charset, err.Error())
-		}
-		if enc == nil {
-			// Assume it's compatible with (a subset of) UTF-8 encoding
-			// Bug: https://github.com/golang/go/issues/19421
-			return reader, nil
-		}
-		return enc.NewDecoder().Reader(reader), nil
+func pomCharsetReader(charset string, input io.Reader) (io.Reader, error) {
+	enc, err := ianaindex.IANA.Encoding(charset)
+	if err != nil {
+		return nil, fmt.Errorf("charset %s: %s", charset, err.Error())
 	}
+	if enc == nil {
+		// Assume it's compatible with (a subset of) UTF-8 encoding
+		// Bug: https://github.com/golang/go/issues/19421
+		return input, nil
+	}
+	return enc.NewDecoder().Reader(input), nil
 }

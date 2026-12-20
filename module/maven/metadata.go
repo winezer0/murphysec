@@ -3,7 +3,6 @@ package maven
 import (
 	"encoding/xml"
 	"fmt"
-	"golang.org/x/text/encoding/ianaindex"
 	"io"
 )
 
@@ -34,18 +33,7 @@ type SnapshotVersion struct {
 
 func parsePomVersionMeta(reader io.Reader) (*Metadata, error) {
 	decoder := xml.NewDecoder(reader)
-	decoder.CharsetReader = func(charset string, input io.Reader) (io.Reader, error) {
-		enc, err := ianaindex.IANA.Encoding(charset)
-		if err != nil {
-			return nil, fmt.Errorf("charset %s: %s", charset, err.Error())
-		}
-		if enc == nil {
-			// Assume it's compatible with (a subset of) UTF-8 encoding
-			// Bug: https://github.com/golang/go/issues/19421
-			return reader, nil
-		}
-		return enc.NewDecoder().Reader(reader), nil
-	}
+	decoder.CharsetReader = pomCharsetReader
 	var metadata Metadata
 	if e := decoder.Decode(&metadata); e != nil {
 		return nil, fmt.Errorf("parse pom metadata: %w", e)

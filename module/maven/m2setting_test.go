@@ -89,6 +89,7 @@ func TestDefaultLocalRepositoryResolvesTransitivePom(t *testing.T) {
 	// Only the configured local repository participates; a wrong default must
 	// fail this regression without reaching Maven Central.
 	resolver.fetcher.remotes = resolver.fetcher.remotes[:1]
+	resolver.fetcher.settings.Remotes = nil
 	tree := BuildDepTree(ctx, resolver, Coordinate{GroupId: "fixture", ArtifactId: "library", Version: "1"})
 	if tree == nil || len(tree.Children) != 1 || tree.Children[0].ArtifactId != "leaf" {
 		t.Fatalf("local transitive dependency not resolved: %#v", tree)

@@ -1,16 +1,17 @@
 package maven
 
 import (
-	"bytes"
 	"context"
+	"encoding/xml"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 
-	"github.com/antchfx/xmlquery"
 	"github.com/mitchellh/go-homedir"
+	"github.com/vifraa/gopom"
 	"github.com/winezer0/murphysec/v3/env"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/toolver"
@@ -20,12 +21,24 @@ import (
 )
 
 type UserConfig struct {
-	Remotes []string
-	Repo    string
+	Remotes      []string
+	Repo         string
+	mirrors      []repositoryMirror
+	servers      map[string]repositoryCredentials
+	repositories []gopom.Repository
 }
 
 func (u UserConfig) String() string {
-	return fmt.Sprintf("[Repo=%s, Mirrors=%s]", u.Repo, strings.Join(u.Remotes, ","))
+	remotes := make([]string, 0, len(u.Remotes))
+	for _, remote := range u.Remotes {
+		if parsed, err := url.Parse(remote); err == nil {
+			parsed.User = nil
+			parsed.RawQuery = ""
+			parsed.Fragment = ""
+			remotes = append(remotes, parsed.String())
+		}
+	}
+	return fmt.Sprintf("[Repo=%s, Remotes=%s]", u.Repo, strings.Join(remotes, ","))
 }
 
 func defaultUserConfig() (*UserConfig, error) {
@@ -48,7 +61,7 @@ func GetMvnConfig(ctx context.Context) (*UserConfig, error) {
 		ctx = context.TODO()
 	}
 	logger := logctx.Use(ctx)
-	var node *xmlquery.Node
+	var settings *mavenSettings
 	for _, p := range mavenSettingsPaths(ctx) {
 		logger.Debug("Reading maven settings", zap.String("path", p))
 		if !utils.IsFile(p) {
@@ -60,18 +73,20 @@ func GetMvnConfig(ctx context.Context) (*UserConfig, error) {
 			logger.Warn("Read failed", zap.Error(e))
 			continue
 		}
-		node, e = xmlquery.Parse(bytes.NewReader(data))
+		var candidate mavenSettings
+		e = xml.Unmarshal(data, &candidate)
 		if e != nil {
 			logger.Warn("Parse failed", zap.Error(e))
 			continue
 		}
+		settings = &candidate
 		break
 	}
 	uc, err := defaultUserConfig()
 	if err != nil {
 		return nil, err
 	}
-	if node == nil {
+	if settings == nil {
 		logger.Info("No maven settings found, use default config")
 		return uc, nil
 	}
@@ -82,18 +97,10 @@ func GetMvnConfig(ctx context.Context) (*UserConfig, error) {
 	// rather than staying empty. Leaving it empty made the local repository
 	// unusable, so every parent pom had to be fetched over the network and an
 	// air-gapped scan resolved nothing.
-	var mirrors []string
-	for _, it := range xmlquery.Find(node, "/settings/mirrors/mirror") {
-		url := xmlquery.FindOne(it, "url")
-		if url == nil {
-			continue
-		}
-		mirrors = append(mirrors, url.InnerText())
+	if settings.LocalRepository != "" {
+		uc.Repo = strings.ReplaceAll(settings.LocalRepository, "${user.home}", must.A(homedir.Dir()))
 	}
-	if n := xmlquery.FindOne(node, "/settings/localRepository"); n != nil {
-		uc.Repo = strings.ReplaceAll(n.InnerText(), "${user.home}", must.A(homedir.Dir()))
-	}
-	uc.Remotes = append(mirrors, uc.Remotes...)
+	uc.configureRepositories(ctx, settings)
 	return uc, nil
 }
 

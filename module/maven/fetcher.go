@@ -12,14 +12,17 @@ import (
 )
 
 type fetcher struct {
-	remotes []M2Remote
-	cache   fetcherCache
+	remotes  []M2Remote
+	cache    fetcherCache
+	projects map[Coordinate]*UnresolvedPom
+	settings *UserConfig
 }
 
 func newFetcher(remotes ...M2Remote) *fetcher {
 	return &fetcher{
-		remotes: remotes,
-		cache:   fetcherCache{},
+		remotes:  remotes,
+		cache:    fetcherCache{},
+		projects: map[Coordinate]*UnresolvedPom{},
 	}
 }
 
@@ -30,13 +33,17 @@ func (f *fetcher) FetchPom(ctx context.Context, coordinate Coordinate) (*Unresol
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if a, b := f.cache.Get(coordinate); a != nil || b != nil {
+	if pom := f.projects[coordinate]; pom != nil {
+		return pom, nil
+	}
+	key := cacheKey(ctx, coordinate)
+	if a, b := f.cache.Get(key); a != nil || b != nil {
 		return a, b
 	}
 	a, b := f._fetchPom(ctx, coordinate)
 	// A canceled request must not poison a later attempt using this fetcher.
 	if !errors.Is(b, context.Canceled) && !errors.Is(b, context.DeadlineExceeded) && ctx.Err() == nil {
-		f.cache.Put(coordinate, a, b)
+		f.cache.Put(key, a, b)
 	}
 	return a, b
 }
@@ -50,24 +57,22 @@ func (f *fetcher) _fetchPom(ctx context.Context, coordinate Coordinate) (*Unreso
 	basePath = path.Join(basePath, coordinate.ArtifactId, coordinate.Version)
 	version := coordinate.Version
 	var lastErr error
-	for _, remote := range f.remotes {
+	for _, remote := range f.repositoryRemotes(ctx, coordinate) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		version = coordinate.Version
 		if coordinate.IsSnapshotVersion() {
 			meta, e := fetchMetadata(ctx, coordinate, remote)
-			if errors.Is(e, ErrRemoteNoResource) {
-				continue
-			}
-			if e != nil {
+			if e != nil && !errors.Is(e, ErrRemoteNoResource) {
 				if ctx.Err() != nil {
 					return nil, ctx.Err()
 				}
 				lastErr = e
 				continue
 			}
-			if v := meta.getPomVersionSnapshotSuffix(); v != "" {
+			if meta != nil && meta.getPomVersionSnapshotSuffix() != "" {
+				v := meta.getPomVersionSnapshotSuffix()
 				version = v
 			}
 		}
@@ -135,11 +140,11 @@ type fetcherCacheItem struct {
 }
 
 type fetcherCache struct {
-	m     map[Coordinate]fetcherCacheItem
+	m     map[pomCacheKey]fetcherCacheItem
 	mutex sync.Mutex
 }
 
-func (f *fetcherCache) Get(coordinate Coordinate) (*UnresolvedPom, error) {
+func (f *fetcherCache) Get(coordinate pomCacheKey) (*UnresolvedPom, error) {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 	if f.m == nil {
@@ -149,14 +154,14 @@ func (f *fetcherCache) Get(coordinate Coordinate) (*UnresolvedPom, error) {
 	return r.up, r.e
 }
 
-func (f *fetcherCache) Put(coordinate Coordinate, pom *UnresolvedPom, e error) {
+func (f *fetcherCache) Put(coordinate pomCacheKey, pom *UnresolvedPom, e error) {
 	if pom == nil && e == nil {
 		panic("pom == nil && e == nil")
 	}
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 	if f.m == nil {
-		f.m = map[Coordinate]fetcherCacheItem{}
+		f.m = map[pomCacheKey]fetcherCacheItem{}
 	}
 	f.m[coordinate] = fetcherCacheItem{pom, e}
 }

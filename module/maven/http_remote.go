@@ -2,26 +2,36 @@ package maven
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"path"
+	"strings"
 	"time"
 )
 
 const (
-	httpRemoteMaxBody  = 4 * 1024 * 1024
-	httpRemoteTimeout  = 10 * time.Second
-	remoteBodyTooLarge = "Maven repository response body too large"
+	httpRemoteMaxBody       = 4 * 1024 * 1024
+	httpRemoteTimeout       = 10 * time.Second
+	remoteBodyTooLarge      = "Maven repository response body too large"
+	repositoryRedirectLimit = "Maven repository redirect limit exceeded"
 )
 
 func newHttpRemote(baseURL url.URL) *httpRemote {
-	return &httpRemote{baseURL: baseURL}
+	remote := &httpRemote{baseURL: baseURL}
+	if baseURL.User != nil {
+		remote.credentials.Username = baseURL.User.Username()
+		remote.credentials.Password, _ = baseURL.User.Password()
+		remote.baseURL.User = nil
+	}
+	return remote
 }
 
 type httpRemote struct {
-	baseURL url.URL
+	baseURL     url.URL
+	credentials repositoryCredentials
 }
 
 func (h *httpRemote) GetPath(ctx context.Context, _path string) ([]byte, error) {
@@ -36,7 +46,27 @@ func (h *httpRemote) GetPath(ctx context.Context, _path string) ([]byte, error) 
 	if e != nil {
 		return nil, e
 	}
-	resp, e := http.DefaultClient.Do(request)
+	if h.credentials.Username != "" || h.credentials.Password != "" {
+		request.SetBasicAuth(h.credentials.Username, h.credentials.Password)
+	}
+	client := *http.DefaultClient
+	previousRedirect := client.CheckRedirect
+	client.CheckRedirect = func(next *http.Request, via []*http.Request) error {
+		if !strings.EqualFold(next.URL.Host, request.URL.Host) || next.URL.Scheme != request.URL.Scheme {
+			next.Header.Del("Authorization")
+			if request.Header.Get("Authorization") != "" {
+				return http.ErrUseLastResponse
+			}
+		}
+		if previousRedirect != nil {
+			return previousRedirect(next, via)
+		}
+		if len(via) >= 10 {
+			return errors.New(repositoryRedirectLimit)
+		}
+		return nil
+	}
+	resp, e := client.Do(request)
 	if resp != nil && resp.Body != nil {
 		defer resp.Body.Close()
 	}

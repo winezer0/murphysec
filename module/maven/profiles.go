@@ -181,6 +181,14 @@ func configuredJavaVersion(ctx context.Context) string {
 	if version := os.Getenv("JAVA_VERSION"); version != "" {
 		return version
 	}
+	if environment, ok := ctx.Value(javaEnvironmentKey{}).(*javaEnvironment); ok {
+		return environment.get(ctx, detectJavaVersion)
+	}
+	return detectJavaVersion(ctx)
+}
+
+func detectJavaVersion(ctx context.Context) string {
+	config := toolver.Get(ctx).Maven
 	java := "java"
 	if config.JavaHome != "" {
 		java = filepath.Join(config.JavaHome, "bin", "java")
@@ -370,6 +378,12 @@ func mustUserHome() string {
 }
 
 func reportUnsupportedProfileActivation(ctx context.Context, pomPath string, profile gopom.Profile) bool {
+	config := toolver.Get(ctx).Maven
+	args := append(append([]string(nil), config.AdditionalPrependArgs...), config.AdditionalArgs...)
+	explicit, disabled, _ := parseMavenProfileArgs(args)
+	if explicit[profile.ID] || disabled[profile.ID] {
+		return false
+	}
 	var reasons []string
 	a := profile.Activation
 	if a.OS.Version != "" {
