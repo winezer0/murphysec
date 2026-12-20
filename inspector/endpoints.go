@@ -8,21 +8,26 @@ import (
 	"github.com/winezer0/murphysec/v3/scanerr"
 )
 
-// expandEndpoints normalizes all inspector outputs before component collection.
-func expandEndpoints(ctx context.Context, task *model.ScanTask) error {
+// AuditCandidates explicitly projects declarations outside dependency discovery.
+// Returned items are independent of input slices. Catalog failures are returned
+// to the audit caller and never alter the ordinary scan's dependency facts.
+func AuditCandidates(ctx context.Context, deps []model.DependencyItem) ([]model.DependencyItem, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	settings, err := (versionaudit.Settings{}).Environment()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	directory, err := settings.Directory()
 	if err != nil {
-		return err
+		return nil, err
 	}
-
-	for i := range task.Modules {
-		task.Modules[i].Dependencies = expandDependencies(ctx, task.Modules[i].Dependencies, directory, 0)
-	}
-	return ctx.Err()
+	result := expandDependencies(ctx, deps, directory, 0)
+	return result, ctx.Err()
 }
 
 // expandDependencies expands candidate leaves while preserving verified dependency trees.
@@ -36,7 +41,7 @@ func expandDependencies(ctx context.Context, deps []model.DependencyItem, direct
 	}
 	var result []model.DependencyItem
 	for _, dep := range deps {
-		if dep.VersionSource == model.VersionSourceResolved || dep.VersionSource == model.VersionSourceUnresolved {
+		if dep.VersionSource == model.VersionSourceResolved || dep.VersionSource == model.VersionSourceUnresolved || (dep.CompVersion != "" && !versionaudit.IsConstraint(dep.CompVersion)) {
 			dep.Dependencies = expandDependencies(ctx, dep.Dependencies, directory, depth+1)
 			result = append(result, dep)
 			continue

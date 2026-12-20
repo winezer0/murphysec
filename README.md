@@ -121,3 +121,7 @@ OSV 集成测试需另外设置 `OSV_SCANNER`，具体环境要求见兼容性�
 ### Maven 仓库网络诊断
 
 Maven POM 和元数据请求共用 30 秒总预算（包含重试等待），调用方更短的期限优先。TLS/连接超时、连接中断、响应截断及 HTTP 408/429/502/503/504 最多重试一次，至少等待 250ms，并遵守 Retry-After。证书错误、认证失败、404、无效文档和响应超限不重试；取消会停止等待与后续请求。重试失败后仍按已配置的仓库顺序处理，不绕过镜像。Debug 日志包含连接等待、DNS、TCP、TLS、首字节、读取和总耗时；端点不记录用户信息、查询参数或片段。
+
+### Dependency facts and explicit auditing
+
+Ordinary SDK/CLI scans retain resolver facts and verified dependencies; unresolved declarations remain versionless with coverage diagnostics. Catalog failures do not alter the inventory. `inspector.AuditCandidates` explicitly creates an independent candidate projection; it is not invoked by dependency discovery. The default catalog cache belongs to `murphysec/version-directory`. These local post-v3.22.3 changes are not part of the released tag.

@@ -399,3 +399,11 @@ Final local candidate acceptance (590c355): Gateway CLI/SDK 193 components, 55 d
 - Retry only transient transport failures and HTTP 408/429/502/503/504; honor Retry-After with a minimum 250ms wait. All attempts share the same context. Close every response before retrying. Parse errors remain outside this boundary and are not retried.
 - Existing fallback tests initially failed because their request-count assertions required one request even for transient errors. Updated only the transient cases to two attempts; origin bypass must remain zero and per-repository credentials remain distinct.
 - Acceptance: `go test -mod=readonly ./module/maven ./sca ./cmd/murphy/internal/scan -count=1 -timeout=3m` and `go vet ./module/maven ./sca ./cmd/murphy/internal/scan` passed. Added controlled TLS timeout recovery, real TLS timing and certificate rejection, response truncation recovery, transient/permanent status routing, retry limit, Retry-After budget, cancellation and log redaction tests. Existing size/deadline, proxy, credential, mirror, POM fallback and version-catalog tests passed. No remote repository outage is claimed fixed. No Rider replay, full-suite/race or platform persistence acceptance in this change.
+
+
+## 2026-12-21: Dependency facts and explicit audit candidates
+
+- ManagedInspect no longer invokes endpoint candidate expansion before collecting components. Ordinary SDK/CLI output preserves resolver versions, declarations and dependency subgraphs, and does not initialize catalog environment configuration.
+- AuditCandidates is an explicit inspector projection with independent output; concrete resolver versions retain their verified children. Python requirement ranges no longer assume their lower/upper boundary is an installed version.
+- Default catalog cache is engine-owned (murphysec/version-directory), without migration, fallback or shared TanSpec ownership.
+- Changes are local and unreleased after v3.22.3. Tests skipped at user request; build/static checks recorded during integration.

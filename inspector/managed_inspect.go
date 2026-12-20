@@ -58,7 +58,7 @@ func ManagedInspect(ctx context.Context) error {
 		}
 	}
 
-	if err := expandEndpoints(ctx, scanTask); err != nil {
+	if err := normalizeFacts(ctx, scanTask); err != nil {
 		return err
 	}
 	var components []model.Component
