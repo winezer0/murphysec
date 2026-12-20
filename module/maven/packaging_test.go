@@ -114,6 +114,7 @@ func TestPackagingConservativeUnknownAndSkip(t *testing.T) {
 		{"assembly built-in", packagingPluginXML(apachePlugins, "maven-assembly-plugin", "3.8.0", "single", `<descriptorRefs><descriptorRef>jar-with-dependencies</descriptorRef></descriptorRefs>`), model.PackagingConfigured},
 		{"assembly custom", packagingPluginXML(apachePlugins, "maven-assembly-plugin", "3.8.0", "single", `<descriptors><descriptor>custom.xml</descriptor></descriptors>`), model.PackagingUnknown},
 		{"custom plugin", packagingPluginXML("fixture", "custom-packager", "1", "package", ""), model.PackagingUnknown},
+		{"plugin lifecycle extension", `<plugin><groupId>fixture</groupId><artifactId>custom-extension</artifactId><version>1</version><extensions>true</extensions></plugin>`, model.PackagingUnknown},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			assessment, deps := packagingFixture(t, `<build><plugins>`+test.plugin+`</plugins></build><dependencies>`+fixtureDependency("library", "1", "")+`</dependencies>`)

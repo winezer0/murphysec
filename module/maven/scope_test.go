@@ -1,6 +1,9 @@
 package maven
 
-import "testing"
+import (
+	"context"
+	"testing"
+)
 
 func TestMavenScopePropagation(t *testing.T) {
 	for _, test := range []struct {
@@ -90,5 +93,28 @@ func TestMavenRootManagedScopeAndExclusions(t *testing.T) {
 	shared := tree.Children[0].Children[0]
 	if shared.Scope != "runtime" || len(shared.Children) != 1 || shared.Children[0].ArtifactId != "leaf" || shared.Children[0].Scope != "runtime" {
 		t.Fatalf("managed scope/exclusions did not propagate: %+v", shared)
+	}
+}
+
+func TestMavenDuplicateNettyDeclarationClearsEarlierOptional(t *testing.T) {
+	ctx := context.Background()
+	resolver := NewPomResolver(ctx, nil)
+	quic := func(optional string) string {
+		return `<dependency><groupId>io.netty</groupId><artifactId>netty-codec-native-quic</artifactId><version>4.2.19.Final</version><classifier>linux-x86_64</classifier><scope>runtime</scope>` + optional + `</dependency>`
+	}
+	for _, body := range []string{
+		fixturePom("root", "1", `<dependencies>`+fixtureDependency("http3", "1", "")+`</dependencies>`),
+		fixturePom("http3", "1", `<dependencies>`+quic(`<optional>true</optional>`)+quic("")+`</dependencies>`),
+		`<groupId>io.netty</groupId><artifactId>netty-codec-native-quic</artifactId><version>4.2.19.Final</version>`,
+	} {
+		pom, err := parseUnresolvedPom([]byte(`<project>` + body + `</project>`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resolver.addPom(pom)
+	}
+	tree := BuildDepTree(ctx, resolver, Coordinate{GroupId: "fixture", ArtifactId: "root", Version: "1"})
+	if len(tree.Children) != 1 || len(tree.Children[0].Children) != 1 || tree.Children[0].Children[0].Classifier != "linux-x86_64" || tree.Children[0].Children[0].Optional {
+		t.Fatalf("later non-optional declaration was lost: %+v", tree)
 	}
 }

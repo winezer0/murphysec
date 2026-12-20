@@ -120,6 +120,9 @@ func containsPackagingGoal(goals []string, target string) bool {
 }
 
 func hasPackagingSideEffects(plugin packagingPlugin) bool {
+	if plugin.Extensions == valueTrue {
+		return true
+	}
 	if packagingGoal(plugin.key()) != "" {
 		return false
 	}

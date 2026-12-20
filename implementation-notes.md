@@ -131,3 +131,9 @@ Validation: inspector and module packages passed (302 tests). Rebuilt the local 
 - CI now includes the actual default `main` branch and exercises local policy, inspectors and parser packages instead of Python alone. Release tags are not changed or published by this work.
 
 Validation: local version policy passed race detection with 82.1% statement coverage. Inspector/parser regression checks passed (359 tests across 37 packages); `go build -mod=readonly ./...` passed. No remote branch or release tag was modified.
+
+## Maven duplicate declarations and packaging extensions (2026-12-20)
+
+- Real Gateway replay exposed netty-codec-http3 4.2.19.Final declaring linux-x86_64 QUIC twice, first optional and then non-optional. Field merging wrongly retained optional=true and hid the platform dependency. Normalize each declaration list with last complete declaration winning at its first position, following Maven DefaultModelNormalizer; keep parent/child optional field inheritance separate. Explicit false overrides inherited true. The original failing fixture now passes, alongside inheritance controls.
+- Build extensions can alter lifecycle without executions; static packaging assessment remains unknown for those configurations. No inventory filtering or actual archive claim is made.
+- Targeted Maven/inspector/model/SCA/CLI and parser package tests and targeted go vet passed. CI mode skips live repository test; no full-suite or race claim.

@@ -35,15 +35,22 @@ func (p *pomDependencySet) listAll() []gopom.Dependency {
 func (p *pomDependencySet) mergeProperty(property *properties) {
 	entries := p.listAll()
 	p.m = orderedmap.New[dependencyIdentity, *gopom.Dependency]()
-	for _, entry := range entries {
-		resolved := (Pom{properties: property}).resolveDependencyProperty(entry)
-		p.mergeItem(resolved, true, false)
+	for i, entry := range entries {
+		entries[i] = (Pom{properties: property}).resolveDependencyProperty(entry)
 	}
+	p.mergeAll(entries, true, false)
 }
 
 func (p *pomDependencySet) mergeAll(b []gopom.Dependency, override bool, ignoreIfNotExists bool) {
+	// Maven normalizes duplicates within one declaration list by retaining
+	// the last complete declaration at the first occurrence's position.
+	// This differs from field inheritance across parent/child models.
+	normalized := orderedmap.New[dependencyIdentity, gopom.Dependency]()
 	for _, dependency := range b {
-		p.mergeItem(dependency, override, ignoreIfNotExists)
+		normalized.Set(identityOf(dependency), dependency)
+	}
+	for pair := normalized.Oldest(); pair != nil; pair = pair.Next() {
+		p.mergeItem(pair.Value, override, ignoreIfNotExists)
 	}
 }
 
@@ -68,6 +75,9 @@ func (p *pomDependencySet) mergeItem(b gopom.Dependency, override bool, ignoreIf
 	}
 	if (b.Scope != "" && override) || a.Scope == "" {
 		a.Scope = b.Scope
+	}
+	if (b.Optional != "" && override) || a.Optional == "" {
+		a.Optional = b.Optional
 	}
 	a.Exclusions = _mergeExclusions(a.Exclusions, b.Exclusions)
 }

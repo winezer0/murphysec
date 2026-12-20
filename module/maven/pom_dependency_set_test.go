@@ -9,6 +9,22 @@ import (
 	"testing"
 )
 
+func TestDependencyOptionalInheritance(t *testing.T) {
+	for _, tc := range []struct{ name, child, want string }{
+		{"omitted inherits", "", "true"},
+		{"explicit false overrides", "false", "false"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			deps := newPomDependencySet()
+			deps.mergeAll([]gopom.Dependency{{GroupID: "g", ArtifactID: "a", Optional: "true"}}, true, false)
+			deps.mergeAll([]gopom.Dependency{{GroupID: "g", ArtifactID: "a", Optional: tc.child}}, true, false)
+			if got := deps.listAll()[0].Optional; got != tc.want {
+				t.Fatalf("optional=%q want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestDependencySet(t *testing.T) {
 	// language=json
 	var ref = `
@@ -22,7 +38,7 @@ func TestDependencySet(t *testing.T) {
            "Scope": "provided",
            "SystemPath": "",
            "Exclusions": null,
-           "Optional": ""
+           "Optional": "true"
          },
          {
            "GroupID": "com.monitorjbl",

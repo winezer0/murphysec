@@ -40,6 +40,7 @@ type packagingBuild struct {
 }
 
 type packagingPlugin struct {
+	Extensions    string               `xml:"extensions"`
 	Group         string               `xml:"groupId"`
 	Artifact      string               `xml:"artifactId"`
 	Version       string               `xml:"version"`
