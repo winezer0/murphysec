@@ -24,6 +24,7 @@ type settingsInput struct {
 type mavenSettingsInputs struct {
 	global, user, project settingsInput
 	projectUnsupported    bool
+	semantics             mavenSemantics
 }
 
 func selectMavenSettingsInputs(ctx context.Context, directory string) (mavenSettingsInputs, error) {
@@ -43,6 +44,7 @@ func selectMavenSettingsInputs(ctx context.Context, directory string) (mavenSett
 	inputs.global.path = settingsInputPath(base, inputs.global.path)
 	inputs.user.path = settingsInputPath(base, inputs.user.path)
 	inputs.project.path = settingsInputPath(base, inputs.project.path)
+	inputs.semantics = selectMavenSemantics(ctx, base)
 	inputs.projectUnsupported = inputs.reportProjectSettings(ctx)
 	return inputs, nil
 }
@@ -93,6 +95,9 @@ func findMavenProjectSettings(directory string) string {
 }
 
 func (s mavenSettingsInputs) reportProjectSettings(ctx context.Context) bool {
+	if s.semantics == mavenSemantics4 || (s.semantics == mavenSemantics3 && !s.project.required) {
+		return false
+	}
 	if s.project.path == "" && !s.project.required {
 		return false
 	}
@@ -101,6 +106,9 @@ func (s mavenSettingsInputs) reportProjectSettings(ctx context.Context) bool {
 		return false
 	}
 	detail := mavenProjectSettingsUnsupported
+	if s.semantics == mavenSemanticsUnknown {
+		detail = mavenEvidenceMissing
+	}
 	if err != nil {
 		detail = fmt.Sprintf("%s: %v", detail, err)
 	}

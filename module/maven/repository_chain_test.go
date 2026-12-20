@@ -27,7 +27,7 @@ func addRepositoryFixture(t *testing.T, resolver *PomResolver, artifact, body st
 }
 
 func TestMavenPrivateRepositoryRetainsDownstreamComponents(t *testing.T) {
-	for _, source := range []string{"project", "parent", "active-profile", "settings-profile"} {
+	for _, source := range []string{"project", "parent", "active-profile", "settings-profile", "project-settings", "project-settings-profile"} {
 		t.Run(source, func(t *testing.T) {
 			directory := isolatedMavenHome(t)
 			central := env.MavenCentral
@@ -63,8 +63,17 @@ func TestMavenPrivateRepositoryRetainsDownstreamComponents(t *testing.T) {
 			if err := os.WriteFile(path, []byte(settings), 0600); err != nil {
 				t.Fatal(err)
 			}
-			ctx := toolver.WithConfig(context.Background(), &toolver.Config{Maven: toolver.Maven{MavenSettingPath: path}})
-			resolver, err := prepareResolver(ctx, "")
+			config := &toolver.Config{Maven: toolver.Maven{MavenSettingPath: path}}
+			if source == "project-settings" || source == "project-settings-profile" {
+				config.Maven.MavenVersion = "4"
+				projectSettings := repo
+				if source == "project-settings-profile" {
+					projectSettings = `<activeProfiles><activeProfile>private</activeProfile></activeProfiles><profiles><profile><id>private</id>` + repo + `</profile></profiles>`
+				}
+				writeProfilePom(t, filepath.Join(directory, ".mvn", "settings.xml"), `<settings>`+projectSettings+`</settings>`)
+			}
+			ctx := toolver.WithConfig(context.Background(), config)
+			resolver, err := prepareResolver(ctx, directory)
 			if err != nil {
 				t.Fatal(err)
 			}

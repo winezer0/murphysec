@@ -31,13 +31,15 @@ type repositoryCredentials struct {
 }
 
 type mavenSettings struct {
-	XMLName         xml.Name                `xml:"settings"`
-	LocalRepository string                  `xml:"localRepository"`
-	Mirrors         []repositoryMirror      `xml:"mirrors>mirror"`
-	Servers         []repositoryCredentials `xml:"servers>server"`
-	Profiles        []gopom.Profile         `xml:"profiles>profile"`
-	ActiveProfiles  []string                `xml:"activeProfiles>activeProfile"`
-	Proxies         []repositoryProxy       `xml:"proxies>proxy"`
+	XMLName            xml.Name                `xml:"settings"`
+	LocalRepository    string                  `xml:"localRepository"`
+	Mirrors            []repositoryMirror      `xml:"mirrors>mirror"`
+	Servers            []repositoryCredentials `xml:"servers>server"`
+	Profiles           []gopom.Profile         `xml:"profiles>profile"`
+	ActiveProfiles     []string                `xml:"activeProfiles>activeProfile"`
+	Proxies            []repositoryProxy       `xml:"proxies>proxy"`
+	Repositories       []gopom.Repository      `xml:"repositories>repository"`
+	PluginRepositories []gopom.Repository      `xml:"pluginRepositories>pluginRepository"`
 }
 
 // Maven settings entries are overridden as whole objects by ID. Do not retain
@@ -73,6 +75,8 @@ func mergeMavenSettings(user, global *mavenSettings) *mavenSettings {
 	merged.Profiles = mergeSettingsEntries(user.Profiles, global.Profiles, func(v gopom.Profile) string { return v.ID })
 	merged.ActiveProfiles = mergeSettingsEntries(user.ActiveProfiles, global.ActiveProfiles, func(v string) string { return v })
 	merged.Proxies = mergeSettingsEntries(user.Proxies, global.Proxies, func(v repositoryProxy) string { return v.ID })
+	merged.Repositories = mergeSettingsEntries(user.Repositories, global.Repositories, func(v gopom.Repository) string { return v.ID })
+	merged.PluginRepositories = mergeSettingsEntries(user.PluginRepositories, global.PluginRepositories, func(v gopom.Repository) string { return v.ID })
 	return &merged
 }
 
@@ -87,6 +91,7 @@ func settingsValue(value string) string {
 }
 
 func (u *UserConfig) configureRepositories(ctx context.Context, settings *mavenSettings) {
+	u.repositories = append([]gopom.Repository(nil), settings.Repositories...)
 	u.proxies = append([]repositoryProxy(nil), settings.Proxies...)
 	u.mirrors = append([]repositoryMirror(nil), settings.Mirrors...)
 	u.servers = map[string]repositoryCredentials{}

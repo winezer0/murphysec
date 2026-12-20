@@ -56,7 +56,8 @@ func defaultUserConfig() (*UserConfig, error) {
 	return u, nil
 }
 
-// GetMvnConfig merges global and user settings with user entries dominant.
+// GetMvnConfig merges settings with user entries dominant. Project settings
+// participate only when explicit or Wrapper evidence selects Maven 4 semantics.
 // Explicit paths replace their corresponding defaults. projectDir is the Maven
 // working directory (empty uses the current directory). On settings errors the
 // returned config retains independent valid layers and local evidence; callers
@@ -78,8 +79,10 @@ func GetMvnConfig(ctx context.Context, projectDir string) (*UserConfig, error) {
 	}
 	global, globalErr := readMavenSettings(inputs.global.path, inputs.global.required)
 	user, userErr := readMavenSettings(inputs.user.path, inputs.user.required)
-	loadErr := errors.Join(globalErr, userErr)
-	settings := mergeMavenSettings(user, global)
+	project, projectErr := inputs.readProjectSettings()
+	loadErr := errors.Join(globalErr, projectErr, userErr)
+	settings := mergeMavenSettings(user, mergeMavenSettings(project, global))
+	settings = settingsForSemantics(ctx, settings, inputs.semantics)
 	if loadErr != nil || inputs.projectUnsupported {
 		// A failed layer may have contained a mirror or network policy. Never
 		// introduce the implicit public registry as a recovery destination.
@@ -87,6 +90,11 @@ func GetMvnConfig(ctx context.Context, projectDir string) (*UserConfig, error) {
 	}
 	if settings == nil {
 		return uc, loadErr
+	}
+	if inputs.semantics == mavenSemantics4 && (len(settings.Repositories) > 0 || len(settings.PluginRepositories) > 0) {
+		// Maven 4 only supplies the legacy implicit Central repository when
+		// neither top-level repository collection is explicitly configured.
+		uc.Remotes = nil
 	}
 
 	// Seed the local repository with Maven's default before parsing. A
