@@ -129,6 +129,9 @@ outer:
 				VersionSource:      versionSource,
 				ctx:                childCtx,
 			}
+			for _, excluded := range dep.Exclusions {
+				child.DeclaredExclusions = append(child.DeclaredExclusions, excluded.GroupID+":"+excluded.ArtifactID)
+			}
 			from := traversalOf(cur.ctx, cur.Coordinate, cur.Identity, cur.Exclusion, cur.Scope)
 			to := traversalOf(child.ctx, child.Coordinate, child.Identity, child.Exclusion, child.Scope)
 			if !graph.connect(from, to) {

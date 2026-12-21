@@ -8,6 +8,7 @@ import (
 
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/utils"
+	"github.com/winezer0/scago/inventory"
 )
 
 type v3Lockfile struct {
@@ -44,11 +45,12 @@ func processLockfileV3(data []byte) (r *model.DependencyItem, e error) {
 	if lockfile.Packages == nil {
 		lockfile.Packages = make(map[string]v3Package)
 	}
-	var handler visitV3Handler[*model.DependencyItem] = func(theValue *model.DependencyItem, pred, succ [2]string, isDev bool, doNext func(nextValue *model.DependencyItem)) {
+	var handler visitV3Handler[*model.DependencyItem] = func(theValue *model.DependencyItem, pred, succ [2]string, isDev bool, declaration inventory.Declaration, doNext func(nextValue *model.DependencyItem)) {
 		var dep = model.DependencyItem{
 			Component:          model.Component{CompName: succ[0], CompVersion: succ[1], EcoRepo: EcoRepo},
 			DependencyRelation: model.DependencyRelationTransitive,
 			DevOnly:            isDev,
+			Declaration:        &declaration,
 		}
 		dep.IsOnline.SetOnline(!isDev)
 		doNext(&dep)
@@ -86,7 +88,7 @@ func processLockfileV3(data []byte) (r *model.DependencyItem, e error) {
 	return &rootNode, nil
 }
 
-type visitV3Handler[T any] func(theValue T, pred, succ [2]string, isDev bool, doNext func(nextValue T))
+type visitV3Handler[T any] func(theValue T, pred, succ [2]string, isDev bool, declaration inventory.Declaration, doNext func(nextValue T))
 
 func _visitV3[T any](lockfile *v3Lockfile, pred *v3Package, rPath []string, pathVisited map[string]struct{}, theValue T, handler visitV3Handler[T], pruneSet map[string]struct{}) {
 	if pred == nil {
@@ -98,7 +100,7 @@ func _visitV3[T any](lockfile *v3Lockfile, pred *v3Package, rPath []string, path
 		}
 	}
 	var predV = [2]string{pred.Name, pred.Version}
-	var traversalDependencies = func(m map[string]string) {
+	var traversalDependencies = func(m map[string]string, scope string, optional bool) {
 		for succName := range m {
 			var succPath, succSegments, succ, ok = findV3Package(lockfile.Packages, rPath, succName)
 			if !ok {
@@ -123,14 +125,18 @@ func _visitV3[T any](lockfile *v3Lockfile, pred *v3Package, rPath []string, path
 				}
 				pruneSet[succPath] = struct{}{}
 			}
-			handler(theValue, predV, succV, succ.Dev, doNext)
+			declaration := inventory.Declaration{Version: m[succName], DeclaredScope: scope, Optional: &optional}
+			if succ.Dev {
+				declaration.Scope = inventory.ScopeDevelopment
+			}
+			handler(theValue, predV, succV, succ.Dev, declaration, doNext)
 			delete(pathVisited, succPath)
 		}
 	}
-	traversalDependencies(pred.Dependencies)
-	traversalDependencies(pred.OptionalDependencies)
-	traversalDependencies(pred.PeerDependencies)
-	traversalDependencies(pred.DevDependencies)
+	traversalDependencies(pred.Dependencies, npmDependencies, false)
+	traversalDependencies(pred.OptionalDependencies, npmOptionalDependencies, true)
+	traversalDependencies(pred.PeerDependencies, npmPeerDependencies, false)
+	traversalDependencies(pred.DevDependencies, npmDevDependencies, false)
 }
 
 func findV3Package(packages map[string]v3Package, rPath []string, name string) (key string, segments []string, pkg v3Package, ok bool) {

@@ -536,3 +536,11 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 ## Shared cache formal release (2026-12-21)
 
 - Pin published scago v0.1.0; its Windows/Linux CI passes at minimum Go 1.24 and stable. Shared cache keeps release POM for 30 days, mutable POM/metadata for 1 hour, and 404 for 12 hours / 5 minutes. No local module replacement is required. Scoped native tests/vet pass with GOWORK=off before release.
+## 2026-12-22: Common inventory candidate
+
+- Baseline `24a13cb542419cfc683527ee9c955ffb57e11c2f`, isolated `feat/unified-inventory`. Depends only on the neutral scago library, never TanSpec. Native parsers remain authoritative; parser algorithm migration is deferred.
+- `inspector.BuildInventory` exports original module roots and dependency occurrences directly. SDK results expose inventory and JSON serialization; CLI `--format scago-inventory-json` uses the same conversion. Existing native report formats remain available.
+- Carries qualified Maven identities, declared/effective scope, optional/exclusion evidence and mediation decisions; Go applied replacement metadata is retained. npm v2/v3 lock edges expose original constraint, optionality and development independently. Missing source positions stay unknown; the exporter does not infer another parser's semantics.
+- Common output retains raw development facts; platform matching applies its own existing scope policy. Scan warning content survives the new JSON output so partial coverage cannot silently disappear.
+- Scoped tests pass for inspector, SDK, scan CLI, Maven, Go and npm; scoped vet passes. Inspector statement coverage 69.9%, npm 79.4%. Existing broad parser packages have lower legacy coverage; no fixed 80% rule applies. Full suite and race tests were not run.
+- Cross-repo verification uses the coordinated local workspace and freshly built independent native binaries. Existing published dependency pins do not contain the new inventory API; release/pin scago before normal standalone consumer builds. No module replace, workstation path, main merge, tag or release asset is committed by this candidate.

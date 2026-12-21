@@ -1,8 +1,13 @@
 package model
 
+import "github.com/winezer0/scago/inventory"
+
 type DependencyItem struct {
+	// Declaration retains syntax attached to this occurrence before graph export.
+	Declaration *inventory.Declaration `json:"-"`
 	// DiagnosticID is a scan-local identity retained across output projections.
-	DiagnosticID string `json:"-"`
+	DiagnosticID    string   `json:"-"`
+	MavenExclusions []string `json:"maven_exclusions,omitempty"`
 	Component
 	Dependencies       []DependencyItem   `json:"dependencies,omitempty"`
 	DependencyRelation DependencyRelation `json:"dependency_relation"`

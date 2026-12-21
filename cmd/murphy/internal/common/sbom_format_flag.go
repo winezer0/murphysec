@@ -2,6 +2,7 @@ package common
 
 import (
 	"fmt"
+	"github.com/winezer0/scago/inventory"
 
 	"github.com/spf13/pflag"
 )
@@ -35,6 +36,8 @@ func (t *SBOMFormatFlag) String() string {
 
 func (t *SBOMFormatFlag) Set(s string) error {
 	switch s {
+	case inventory.FormatJSON:
+		t.Format = inventory.FormatJSON
 	case SBOMFormatMSDX:
 		t.Format = SBOMFormatMSDX
 	case SBOMFormatSPDX, "spdx":

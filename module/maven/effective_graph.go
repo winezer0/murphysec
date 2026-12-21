@@ -18,6 +18,7 @@ type dependencyOccurrence struct {
 	Scope, DeclaredScope, DeclaredVersion, VersionSource string
 	RequirementVersion                                   string
 	Optional                                             bool
+	DeclaredExclusions                                   []string
 	ctx                                                  context.Context
 }
 
@@ -166,7 +167,7 @@ func (g effectiveDependencyGraph) project(root *dependencyOccurrence, scopes map
 }
 
 func occurrenceDependency(node *dependencyOccurrence, scope string) Dependency {
-	dep := Dependency{Coordinate: node.Coordinate, Scope: scope, Type: node.Identity.typ, Classifier: node.Identity.classifier, DeclaredScope: node.DeclaredScope, Optional: node.Optional, DeclaredVersion: node.DeclaredVersion, VersionSource: node.VersionSource}
+	dep := Dependency{Exclusions: append([]string(nil), node.DeclaredExclusions...), Coordinate: node.Coordinate, Scope: scope, Type: node.Identity.typ, Classifier: node.Identity.classifier, DeclaredScope: node.DeclaredScope, Optional: node.Optional, DeclaredVersion: node.DeclaredVersion, VersionSource: node.VersionSource}
 	if dep.Coordinate.IsBad() && !strings.ContainsAny(dep.Version, "[(") {
 		dep.Version = ""
 	}

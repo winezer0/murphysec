@@ -17,6 +17,7 @@ import (
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/scanerr"
+	"github.com/winezer0/scago/inventory"
 	"go.uber.org/zap"
 	"golang.org/x/mod/modfile"
 )
@@ -369,12 +370,14 @@ func baseScan(ctx context.Context) error {
 		// 版本当成实际版本上报：本工程 golang.org/x/sys 写着 v0.6.0，replace 到
 		// v0.0.0-20210112080510-489259a85091，报 v0.6.0 就会漏掉 CVE-2022-29526。
 		var replaces = newReplaceTable(file)
+		var decisions []inventory.Decision
 		var excluded = excludedVersions(file)
 		var directs, indirects []model.DependencyItem
 		var seen = make(map[string]struct{})
 		for _, req := range file.Require {
 			name, version, replaced := replaces.apply(req.Mod.Path, req.Mod.Version)
 			if replaced {
+				decisions = append(decisions, inventory.Decision{Kind: inventory.DecisionReplacement, Original: req.Mod.Path + "@" + req.Mod.Version, Effective: name + "@" + version, Context: map[string]string{"module": path}})
 				logger.Info("go.mod replace applied",
 					zap.String("from", req.Mod.Path+"@"+req.Mod.Version),
 					zap.String("to", name+"@"+version))
@@ -419,6 +422,7 @@ func baseScan(ctx context.Context) error {
 			ModulePath:     filepath.Join(task.Dir(), "go.mod"),
 			ModuleName:     modName,
 			Dependencies:   buildModuleGraph(modName, directs, indirects),
+			Decisions:      decisions,
 		}
 		task.AddModule(m)
 		return nil

@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/murphysec/v3/inspector"
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/scanerr"
+	"github.com/winezer0/scago/inventory"
 	"io"
 	"os"
 )
@@ -47,6 +48,21 @@ func (o *outputOptions) print(ctx context.Context, task *model.ScanTask) (err er
 		err = errors.Join(err, bufioWriter.Flush())
 	}()
 
+	if o.format.String() == inventory.FormatJSON {
+		document, e := inspector.BuildInventory(task)
+		if e != nil {
+			return e
+		}
+		for _, warning := range scanWarningDetails(ctx) {
+			document.Diagnostics = append(document.Diagnostics, inventory.Diagnostic{Code: inventory.StatusPartial, Message: warning})
+		}
+		data, e := inventory.Marshal(document)
+		if e != nil {
+			return e
+		}
+		_, e = bufioWriter.Write(data)
+		return e
+	}
 	// SPDX 2.3. Unlike the msdx format it carries a purl per package, which is
 	// what lets osv-scanner (and any other SBOM consumer) identify the package
 	// instead of treating it as unscannable.
@@ -76,7 +92,7 @@ func scanWarningCodes(ctx context.Context) []string {
 
 func scanWarningDetails(ctx context.Context) []string {
 	return lo.Uniq(fp.Map(func(it scanerr.Param) string {
-		if it.Kind != scanerr.KindInspectorFailed || it.Content == "" {
+		if it.Content == "" {
 			return it.Kind
 		}
 		return it.Kind + ": " + it.Content

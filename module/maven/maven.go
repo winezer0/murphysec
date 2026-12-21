@@ -14,6 +14,7 @@ import (
 )
 
 type Dependency struct {
+	Exclusions []string `json:"exclusions,omitempty"`
 	Coordinate
 	Children        []Dependency `json:"children,omitempty"`
 	Scope           string       `json:"scope"`
@@ -148,6 +149,7 @@ func _convDep(dep Dependency) *model.DependencyItem {
 		},
 		IsOnline:           model.IsOnlineTrue(),
 		MavenScope:         dep.Scope,
+		MavenExclusions:    append([]string(nil), dep.Exclusions...),
 		MavenDeclaredScope: dep.DeclaredScope,
 		MavenOptional:      dep.Optional,
 		DevOnly:            dep.Scope == scopeTest,
