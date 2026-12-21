@@ -59,6 +59,7 @@ murphysec envscan --out environment.spdx.json
 | `--maven-module-name <NAME>` | Keep selected Maven modules; repeatable |
 | `--gradle-project-name <NAME>` | Keep selected Gradle projects; repeatable |
 | `--maven-settings <FILE>` | Select a user settings file |
+| `--maven-audit-public-fallback` | Explicit public release metadata fallback after native audit routes fail; disabled by default |
 | `--maven-version <VERSION>` | Select native Maven semantics, such as `3` or `4` |
 | `--maven-command <PATH>` | Select the Maven executable |
 | `--maven-arg=<ARG>` | Append a repeatable Maven argument; use `--maven-prepend-arg` to prepend |
@@ -74,6 +75,8 @@ murphysec sbom /path/to/java-project --build off --maven-settings /path/to/setti
 See `murphysec sbom --help` and `murphysec envscan --help` for the full option lists and module-selection options.
 
 `sbom` defaults to SPDX JSON at `spdx.json` in the working directory; `envscan` defaults to stdout. Use `--out -` to select stdout explicitly. The output directory must exist, and an existing file is overwritten. `spdx-json` (also accepts `spdx`) writes SPDX 2.3; it includes PURLs where an ecosystem mapping exists and reports missing mappings as diagnostics. `msdx1.1+json` is MurphySec's format with scan diagnostics but without SPDX PURLs.
+
+Maven audits retain DNS/dial failures for one scan and retry fresh in the next scan. Enable public fallback with `sca.Options.MavenAuditPublicFallback` in the SDK or the CLI flag above. Fallback does not forward native credentials, expand successful native version catalogs, or add public release sources for snapshots. Unresolved private dependencies remain with incomplete-coverage diagnostics.
 
 ## Go SDK
 

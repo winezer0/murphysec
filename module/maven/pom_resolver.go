@@ -17,7 +17,7 @@ type PomResolver struct {
 }
 
 func NewPomResolver(ctx context.Context, remotes []M2Remote) *PomResolver {
-	return &PomResolver{
+	resolver := &PomResolver{
 		logger:        logctx.Use(ctx),
 		fetcher:       newFetcher(remotes...),
 		resolvedCache: newResolvedPomCache(),
@@ -25,6 +25,15 @@ func NewPomResolver(ctx context.Context, remotes []M2Remote) *PomResolver {
 		modelCatalogs: map[pomCacheKey]versionCatalog{},
 		sourcePoms:    map[string]*UnresolvedPom{},
 	}
+	resolver.fetcher.session = repositorySessionFrom(ctx)
+	for index, remote := range resolver.fetcher.remotes {
+		if configured, ok := remote.(*httpRemote); ok {
+			owned := *configured
+			owned.network = resolver.fetcher.session.network
+			resolver.fetcher.remotes[index] = &owned
+		}
+	}
+	return resolver
 }
 
 func (r *PomResolver) fetchPom(ctx context.Context, coordinate Coordinate) (*UnresolvedPom, error) {

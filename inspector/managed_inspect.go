@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/module"
+	"github.com/winezer0/murphysec/v3/module/maven"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/murphysec/v3/utils"
 	"go.uber.org/zap"
@@ -19,6 +20,7 @@ func setBasePath(ctx context.Context, path string) context.Context {
 	return context.WithValue(ctx, model.BasePathKey, path)
 }
 func ManagedInspect(ctx context.Context) error {
+	ctx = maven.WithRepositoryPolicy(ctx, maven.RepositoryPolicyFrom(ctx))
 	var logger = logctx.Use(ctx)
 	scanTask := model.UseScanTask(ctx)
 

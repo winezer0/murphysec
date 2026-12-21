@@ -10,8 +10,10 @@ import (
 )
 
 const (
-	invalidMavenRepository   = "Maven repository configuration is unsupported or unresolved"
-	repositoryPolicyDisabled = "false"
+	invalidMavenRepository    = "Maven repository configuration is unsupported or unresolved"
+	repositoryPolicyDisabled  = "false"
+	auditPublicRepositoryURL  = "https://maven.aliyun.com/repository/public"
+	auditCentralRepositoryURL = "https://repo.maven.apache.org/maven2"
 )
 
 func (f *fetcher) defaultRepositories() []gopom.Repository {
@@ -36,6 +38,7 @@ func (f *fetcher) repositoryRemotes(ctx context.Context, coordinate Coordinate) 
 type repositorySource struct {
 	remote              M2Remote
 	releases, snapshots bool
+	auditFallback       bool
 }
 
 func (s repositorySource) allowedVersions(versions []string) []string {
@@ -86,6 +89,21 @@ func (f *fetcher) repositorySources(ctx context.Context, coordinate Coordinate, 
 		seen[key] = len(sources)
 		sources = append(sources, repositorySource{remote: remote, releases: releases, snapshots: snapshots})
 	}
+	if f.session != nil && f.session.policy.AuditPublicFallback && (catalog || !coordinate.IsSnapshotVersion()) {
+		for _, endpoint := range []string{auditPublicRepositoryURL, auditCentralRepositoryURL} {
+			u, err := url.Parse(endpoint)
+			if err != nil {
+				scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindInspectorFailed, Content: invalidMavenRepository})
+				continue
+			}
+			remote := newHttpRemote(*u)
+			remote.network = f.session.network
+			if f.settings != nil {
+				remote.proxies = f.settings.proxies
+			}
+			sources = append(sources, repositorySource{remote: remote, releases: true, auditFallback: true})
+		}
+	}
 	return sources
 }
 
@@ -97,6 +115,9 @@ func (f *fetcher) repositoryRemote(ctx context.Context, repo gopom.Repository) M
 		return nil
 	}
 	remote := newHttpRemote(*u)
+	if f.session != nil {
+		remote.network = f.session.network
+	}
 	if f.settings != nil {
 		remote.credentials = f.settings.servers[repo.ID]
 		if encryptedMavenPassword(remote.credentials.Password) {

@@ -14,6 +14,7 @@ import (
 	"github.com/winezer0/murphysec/v3/inspector"
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/module/gradle"
+	"github.com/winezer0/murphysec/v3/module/maven"
 	"github.com/winezer0/murphysec/v3/projectlicense"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/murphysec/v3/toolver"
@@ -23,12 +24,13 @@ var ErrInvalidPath = errors.New("sca: project path must be an existing directory
 
 // Options controls local dependency scanning. Build defaults to auto.
 type Options struct {
-	Path               string
-	MavenModuleNames   []string
-	GradleProjectNames []string
-	Build              model.BuildMode
-	SkipSkillScan      bool
-	MavenCommand       string
+	MavenAuditPublicFallback bool
+	Path                     string
+	MavenModuleNames         []string
+	GradleProjectNames       []string
+	Build                    model.BuildMode
+	SkipSkillScan            bool
+	MavenCommand             string
 }
 
 // Result contains local dependency facts, diagnostics and task evidence.
@@ -161,6 +163,7 @@ func withMavenCommand(ctx context.Context, command string) context.Context {
 }
 
 func withOptionsContext(ctx context.Context, options Options) context.Context {
+	ctx = maven.WithRepositoryPolicy(ctx, maven.RepositoryPolicy{AuditPublicFallback: options.MavenAuditPublicFallback})
 	ctx = withMavenCommand(ctx, options.MavenCommand)
 	if len(options.GradleProjectNames) > 0 {
 		ctx = context.WithValue(ctx, gradle.ProjectFilterCtxKey, gradle.ProjectFilter{

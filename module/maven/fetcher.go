@@ -16,17 +16,21 @@ type fetcher struct {
 	cache    fetcherCache
 	projects map[Coordinate]*UnresolvedPom
 	settings *UserConfig
+	session  *repositorySession
 }
 
 func newFetcher(remotes ...M2Remote) *fetcher {
 	return &fetcher{
-		remotes:  remotes,
+		remotes:  append([]M2Remote(nil), remotes...),
 		cache:    fetcherCache{},
 		projects: map[Coordinate]*UnresolvedPom{},
 	}
 }
 
 func (f *fetcher) FetchPom(ctx context.Context, coordinate Coordinate) (*UnresolvedPom, error) {
+	// Coordinate validation and identity already use Normalize. Retrieval and
+	// cache keys must use the same identity, including parent/BOM whitespace.
+	coordinate = coordinate.Normalize()
 	if ctx == nil {
 		ctx = context.Background()
 	}

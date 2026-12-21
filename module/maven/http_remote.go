@@ -32,6 +32,7 @@ type httpRemote struct {
 	baseURL     url.URL
 	credentials repositoryCredentials
 	proxies     []repositoryProxy
+	network     *repositoryNetwork
 }
 
 func (h *httpRemote) GetPath(ctx context.Context, _path string) ([]byte, error) {
@@ -54,6 +55,9 @@ func (h *httpRemote) GetPath(ctx context.Context, _path string) ([]byte, error) 
 	if transport != nil {
 		defer transport.CloseIdleConnections()
 		client.Transport = transport
+	}
+	if h.network != nil {
+		client.Transport = h.network.transport(client.Transport)
 	}
 	previousRedirect := client.CheckRedirect
 	client.CheckRedirect = func(next *http.Request, via []*http.Request) error {

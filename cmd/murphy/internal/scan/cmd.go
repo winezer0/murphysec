@@ -16,10 +16,12 @@ import (
 )
 
 const (
-	defaultSourceOutput = "spdx.json"
-	stdoutOutput        = "-"
-	outputHelp          = "SBOM output path; - writes stdout"
-	formatHelp          = "local SBOM format: spdx-json or msdx1.1+json"
+	defaultSourceOutput     = "spdx.json"
+	stdoutOutput            = "-"
+	outputHelp              = "SBOM output path; - writes stdout"
+	formatHelp              = "local SBOM format: spdx-json or msdx1.1+json"
+	auditPublicFallbackFlag = "maven-audit-public-fallback"
+	auditPublicFallbackHelp = "allow public release metadata after configured Maven audit routes fail; independent of build settings"
 )
 
 type outputOptions struct {
@@ -51,6 +53,7 @@ func SbomScan() *cobra.Command {
 	cmd.Flags().StringArrayVar(&o.scan.MavenModuleNames, "maven-module-name", nil, "retain selected Maven modules")
 	cmd.Flags().StringArrayVar(&o.scan.GradleProjectNames, "gradle-project-name", nil, "retain selected Gradle projects")
 	cmd.Flags().StringVar(&o.scan.MavenCommand, "maven-command", "", "Maven executable path")
+	cmd.Flags().BoolVar(&o.scan.MavenAuditPublicFallback, auditPublicFallbackFlag, false, auditPublicFallbackHelp)
 	cmd.Flags().StringVar(&o.maven.MavenSettingPath, "maven-settings", "", "Maven settings path")
 	cmd.Flags().StringVar(&o.maven.MavenVersion, "maven-version", "", "native Maven semantics: 3, 4, or a concrete version; overrides project Wrapper evidence")
 	cmd.Flags().StringArrayVar(&o.maven.AdditionalPrependArgs, "maven-prepend-arg", nil, "prepend a Maven argument; repeatable")

@@ -48,6 +48,9 @@ func (m *versionSelector) readVersionCatalog(ctx context.Context, coordinate Coo
 	var catalog versionCatalog
 	base := path.Join(strings.ReplaceAll(coordinate.GroupId, ".", "/"), coordinate.ArtifactId)
 	for _, source := range m.resolver.fetcher.repositorySources(ctx, coordinate, true) {
+		if source.auditFallback && catalog.valid {
+			continue
+		}
 		if ctx.Err() != nil {
 			break
 		}
