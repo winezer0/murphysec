@@ -90,4 +90,4 @@ require (
 	gopkg.in/warnings.v0 v0.1.2 // indirect
 )
 
-require github.com/winezer0/tanspec/dependencycache v0.0.0
+require github.com/winezer0/tanspec/dependencycache v0.1.0
