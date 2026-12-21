@@ -7,8 +7,6 @@ import (
 	"net/http"
 	"strings"
 	"sync"
-
-	"github.com/winezer0/tanspec/dependencycache"
 )
 
 var errRepositoryHostUnavailable = errors.New("Maven repository host unavailable for this scan")
@@ -78,9 +76,6 @@ func (t repositoryTransport) probe(request *http.Request, host *repositoryHost) 
 }
 
 func (n *repositoryNetwork) transport(base http.RoundTripper) http.RoundTripper {
-	if cached, ok := base.(*dependencycache.Transport); ok {
-		base = cached.Unwrap()
-	}
 	if current, ok := base.(repositoryTransport); ok && current.network == n {
 		return base
 	}

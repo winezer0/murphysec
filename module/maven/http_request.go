@@ -13,9 +13,13 @@ import (
 	"github.com/winezer0/tanspec/dependencycache"
 )
 
+type repositoryClient interface {
+	Do(*http.Request) (*http.Response, error)
+}
+
 // requestRepository owns the retry lifecycle, under GetPath's shared deadline.
 // Parsing remains outside this boundary: invalid documents are never retried.
-func requestRepository(ctx context.Context, client *http.Client, request *http.Request) ([]byte, error) {
+func requestRepository(ctx context.Context, client repositoryClient, request *http.Request) ([]byte, error) {
 	var result repositoryAttempt
 	for attempt := 1; attempt <= repositoryMaxAttempts; attempt++ {
 		if err := ctx.Err(); err != nil {
@@ -47,7 +51,7 @@ func requestRepository(ctx context.Context, client *http.Client, request *http.R
 	return nil, result.err
 }
 
-func repositoryRequestAttempt(client *http.Client, request *http.Request) ([]byte, repositoryAttempt) {
+func repositoryRequestAttempt(client repositoryClient, request *http.Request) ([]byte, repositoryAttempt) {
 	result := repositoryAttempt{}
 	response, err := client.Do(request)
 	if response != nil && response.Body != nil {
