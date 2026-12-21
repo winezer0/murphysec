@@ -18,7 +18,7 @@ import (
 	"github.com/winezer0/murphysec/v3/projectlicense"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/murphysec/v3/toolver"
-	"github.com/winezer0/tanspec/dependencycache"
+	"github.com/winezer0/scago/dependencycache"
 )
 
 var ErrInvalidPath = errors.New("sca: project path must be an existing directory")

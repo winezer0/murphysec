@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/winezer0/tanspec/dependencycache"
+	"github.com/winezer0/scago/dependencycache"
 )
 
 const (

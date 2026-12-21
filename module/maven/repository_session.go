@@ -3,7 +3,7 @@ package maven
 import (
 	"context"
 
-	"github.com/winezer0/tanspec/dependencycache"
+	"github.com/winezer0/scago/dependencycache"
 )
 
 // RepositoryPolicy controls audit-only routes independently of Maven build settings.
