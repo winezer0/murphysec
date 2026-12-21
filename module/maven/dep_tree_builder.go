@@ -14,6 +14,7 @@ import (
 )
 
 const missingPomMetadata = "Maven POM metadata unavailable: %s"
+const cyclicMavenDependency = "cyclic Maven dependency omitted: %s -> %s"
 
 func BuildDepTree(ctx context.Context, resolver *PomResolver, coordinate Coordinate) *Dependency {
 	if ctx == nil {
@@ -93,6 +94,7 @@ func (d *depAnalyzer) analyze(coordinate Coordinate) *Dependency {
 		repositories [32]byte
 	}
 	visited := make(map[traversalKey]struct{})
+	graph := dependencyCycleGuard{edges: map[dependencyArtifact]map[dependencyArtifact]struct{}{}}
 	var rootManagement map[dependencyIdentity]gopom.Dependency
 outer:
 	for q.Len() > 0 {
@@ -118,6 +120,7 @@ outer:
 		}
 		if isRoot {
 			rootManagement = projectManagement(pom)
+			r.Identity = identityOf(gopom.Dependency{GroupID: pom.GroupId, ArtifactID: pom.ArtifactId, Type: pom.project.Packaging})
 		}
 		for _, dep := range pom.ListDependencies() {
 			identity := identityOf(dep)
@@ -145,6 +148,11 @@ outer:
 				declaredVersion, versionSource = "", model.VersionSourceResolved
 			}
 			depCoordinate.Version = choice.version
+			from, to := dependencyArtifact{cur.Identity, cur.Version}, dependencyArtifact{identity, choice.version}
+			if !graph.connect(from, to) {
+				scanerr.Add(d.Context, scanerr.Param{Kind: scanerr.KindMavenDependencyCycle, Content: fmt.Sprintf(cyclicMavenDependency, from, to)})
+				continue
+			}
 			child := &item{
 				Coordinate:      depCoordinate,
 				Exclusion:       newExclusionMap(cur.Exclusion, dep.Exclusions),
@@ -199,6 +207,60 @@ func (d *depAnalyzer) selectDependency(identity dependencyIdentity, requirement 
 	}
 	d.versionChosen[identity] = choice
 	return choice
+}
+
+// dependencyArtifact is independent of path scope/exclusion/repository state.
+// Those states control expansion, but cannot turn an artifact back edge into
+// an acyclic relationship when native results are flattened for SBOM export.
+type dependencyArtifact struct {
+	identity dependencyIdentity
+	version  string
+}
+
+func (a dependencyArtifact) String() string {
+	return fmt.Sprintf("%s:%s:%s:%s:%s", a.identity.group, a.identity.artifact, a.identity.typ, a.identity.classifier, a.version)
+}
+
+type dependencyCycleGuard struct {
+	edges map[dependencyArtifact]map[dependencyArtifact]struct{}
+}
+
+func (g *dependencyCycleGuard) connect(from, to dependencyArtifact) bool {
+	// An unresolved declaration is a retained leaf, not evidence of a cycle.
+	if from.version == "" || to.version == "" {
+		return true
+	}
+	if _, exists := g.edges[from][to]; exists {
+		return true
+	}
+	if from == to || g.reaches(to, from) {
+		return false
+	}
+	if g.edges[from] == nil {
+		g.edges[from] = map[dependencyArtifact]struct{}{}
+	}
+	g.edges[from][to] = struct{}{}
+	return true
+}
+
+func (g *dependencyCycleGuard) reaches(from, target dependencyArtifact) bool {
+	queue := []dependencyArtifact{from}
+	seen := map[dependencyArtifact]bool{}
+	for len(queue) > 0 {
+		node := queue[0]
+		queue = queue[1:]
+		if node == target {
+			return true
+		}
+		if seen[node] {
+			continue
+		}
+		seen[node] = true
+		for child := range g.edges[node] {
+			queue = append(queue, child)
+		}
+	}
+	return false
 }
 
 type exclusionMap struct {

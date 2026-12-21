@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/vifraa/gopom"
+	"github.com/winezer0/murphysec/v3/scanerr"
 )
 
 func TestExclusionMatchesCoordinates(t *testing.T) {
@@ -105,7 +106,7 @@ func TestExclusionContextIdentityAndInheritance(t *testing.T) {
 }
 
 func TestExclusionContextCycleTerminates(t *testing.T) {
-	ctx := context.Background()
+	ctx := scanerr.WithCtx(context.Background())
 	resolver := NewPomResolver(ctx, nil)
 	project, err := parsePom(strings.NewReader(`<project><modelVersion>4.0.0</modelVersion><groupId>fixture</groupId><artifactId>root</artifactId><version>1</version><dependencies><dependency><groupId>fixture</groupId><artifactId>root</artifactId><version>1</version><exclusions><exclusion><groupId>org.bouncycastle</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency></dependencies></project>`))
 	if err != nil {
@@ -113,7 +114,11 @@ func TestExclusionContextCycleTerminates(t *testing.T) {
 	}
 	resolver.addPom(&UnresolvedPom{Project: project})
 	tree := BuildDepTree(ctx, resolver, Coordinate{GroupId: "fixture", ArtifactId: "root", Version: "1"})
-	if len(tree.Children) != 1 || len(tree.Children[0].Children) != 1 || len(tree.Children[0].Children[0].Children) != 0 {
-		t.Fatalf("cycle did not stop at repeated coordinate/exclusion state: %+v", tree)
+	if len(tree.Children) != 0 {
+		t.Fatalf("source self-dependency must be rejected despite different exclusions: %+v", tree)
+	}
+	warnings := scanerr.GetAll(ctx)
+	if len(warnings) != 1 || warnings[0].Kind != scanerr.KindMavenDependencyCycle {
+		t.Fatalf("cycle diagnostic = %+v", warnings)
 	}
 }
