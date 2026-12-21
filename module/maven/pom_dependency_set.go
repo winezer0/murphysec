@@ -54,6 +54,16 @@ func (p *pomDependencySet) mergeAll(b []gopom.Dependency, override bool, ignoreI
 	}
 }
 
+// importManagement adds complete entries only. BOM imports never fill fields
+// of explicit management or of an earlier BOM's winning entry.
+func (p *pomDependencySet) importManagement(dependencies []gopom.Dependency) {
+	for _, dependency := range dependencies {
+		if _, exists := p.m.Get(identityOf(dependency)); !exists {
+			p.mergeItem(dependency, false, false)
+		}
+	}
+}
+
 func (p *pomDependencySet) mergeItem(b gopom.Dependency, override bool, ignoreIfNotExists bool) {
 	// The identity of a dependency is groupId:artifactId:type:classifier, not
 	// just the first two segments. A pom may declare the same artifact twice

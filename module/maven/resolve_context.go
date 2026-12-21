@@ -160,7 +160,7 @@ func (r *resolveContext) resolveDependencyManagementImport(ctx context.Context, 
 			}
 			continue
 		}
-		builder.depms.mergeAll(np.ListDependencyManagements(), false, false)
+		builder.depms.importManagement(np.ListDependencyManagements())
 	}
 }
 
