@@ -1,10 +1,15 @@
 package maven
 
-import "context"
+import (
+	"context"
+
+	"github.com/winezer0/tanspec/dependencycache"
+)
 
 // RepositoryPolicy controls audit-only routes independently of Maven build settings.
 // Public fallback is opt-in and never forwards native repository credentials.
 type RepositoryPolicy struct {
+	DependencyCache     dependencycache.Config
 	AuditPublicFallback bool
 }
 

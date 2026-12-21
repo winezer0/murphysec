@@ -18,12 +18,14 @@ import (
 	"github.com/winezer0/murphysec/v3/projectlicense"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/murphysec/v3/toolver"
+	"github.com/winezer0/tanspec/dependencycache"
 )
 
 var ErrInvalidPath = errors.New("sca: project path must be an existing directory")
 
 // Options controls local dependency scanning. Build defaults to auto.
 type Options struct {
+	DependencyCache          dependencycache.Config
 	MavenAuditPublicFallback bool
 	Path                     string
 	MavenModuleNames         []string
@@ -163,7 +165,7 @@ func withMavenCommand(ctx context.Context, command string) context.Context {
 }
 
 func withOptionsContext(ctx context.Context, options Options) context.Context {
-	ctx = maven.WithRepositoryPolicy(ctx, maven.RepositoryPolicy{AuditPublicFallback: options.MavenAuditPublicFallback})
+	ctx = maven.WithRepositoryPolicy(ctx, maven.RepositoryPolicy{AuditPublicFallback: options.MavenAuditPublicFallback, DependencyCache: options.DependencyCache})
 	ctx = withMavenCommand(ctx, options.MavenCommand)
 	if len(options.GradleProjectNames) > 0 {
 		ctx = context.WithValue(ctx, gradle.ProjectFilterCtxKey, gradle.ProjectFilter{

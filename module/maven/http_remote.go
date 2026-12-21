@@ -9,6 +9,8 @@ import (
 	"path"
 	"strings"
 	"time"
+
+	"github.com/winezer0/tanspec/dependencycache"
 )
 
 const (
@@ -59,6 +61,7 @@ func (h *httpRemote) GetPath(ctx context.Context, _path string) ([]byte, error) 
 	if h.network != nil {
 		client.Transport = h.network.transport(client.Transport)
 	}
+	client.Transport = dependencycache.New(client.Transport, RepositoryPolicyFrom(ctx).DependencyCache)
 	previousRedirect := client.CheckRedirect
 	client.CheckRedirect = func(next *http.Request, via []*http.Request) error {
 		if !strings.EqualFold(next.URL.Host, request.URL.Host) || next.URL.Scheme != request.URL.Scheme {

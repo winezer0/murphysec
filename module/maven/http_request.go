@@ -10,6 +10,7 @@ import (
 
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/scanerr"
+	"github.com/winezer0/tanspec/dependencycache"
 )
 
 // requestRepository owns the retry lifecycle, under GetPath's shared deadline.
@@ -61,6 +62,9 @@ func repositoryRequestAttempt(client *http.Client, request *http.Request) ([]byt
 			scanerr.Add(request.Context(), scanerr.Param{Kind: scanerr.KindInspectorFailed, Content: invalidMavenProxy})
 		}
 		return nil, result
+	}
+	if outcome := response.Header.Get(dependencycache.OutcomeHeader); outcome != "" {
+		logctx.Use(request.Context()).Sugar().Debugf(dependencycache.OutcomeLog, repositoryEndpoint(request.URL.String()), outcome)
 	}
 	result.status = response.StatusCode
 	if response.StatusCode == http.StatusNotFound {

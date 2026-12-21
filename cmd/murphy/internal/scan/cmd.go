@@ -13,6 +13,7 @@ import (
 	"github.com/winezer0/murphysec/v3/sca"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/murphysec/v3/toolver"
+	"github.com/winezer0/tanspec/dependencycache"
 )
 
 const (
@@ -53,6 +54,9 @@ func SbomScan() *cobra.Command {
 	cmd.Flags().StringArrayVar(&o.scan.MavenModuleNames, "maven-module-name", nil, "retain selected Maven modules")
 	cmd.Flags().StringArrayVar(&o.scan.GradleProjectNames, "gradle-project-name", nil, "retain selected Gradle projects")
 	cmd.Flags().StringVar(&o.scan.MavenCommand, "maven-command", "", "Maven executable path")
+	cmd.Flags().StringVar(&o.scan.DependencyCache.Directory, dependencycache.FlagDirectory, "", "persistent Maven download cache directory")
+	cmd.Flags().Int64Var(&o.scan.DependencyCache.MaxBytes, dependencycache.FlagMaxBytes, 0, "download cache capacity in bytes; zero selects 5 GiB")
+	cmd.Flags().BoolVar(&o.scan.DependencyCache.Refresh, dependencycache.FlagRefresh, false, "refresh persistent Maven download cache")
 	cmd.Flags().BoolVar(&o.scan.MavenAuditPublicFallback, auditPublicFallbackFlag, false, auditPublicFallbackHelp)
 	cmd.Flags().StringVar(&o.maven.MavenSettingPath, "maven-settings", "", "Maven settings path")
 	cmd.Flags().StringVar(&o.maven.MavenVersion, "maven-version", "", "native Maven semantics: 3, 4, or a concrete version; overrides project Wrapper evidence")
