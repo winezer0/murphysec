@@ -90,4 +90,4 @@ require (
 	gopkg.in/warnings.v0 v0.1.2 // indirect
 )
 
-require github.com/winezer0/scago v0.0.0-20261221144039-58c70d0c649c
+require github.com/winezer0/scago v0.1.0
