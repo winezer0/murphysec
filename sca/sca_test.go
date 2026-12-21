@@ -67,6 +67,31 @@ func TestScanEmptyDirectory(t *testing.T) {
 	}
 }
 
+func TestScanMavenExposesProjectRootWithoutDependencies(t *testing.T) {
+	path := t.TempDir()
+	if err := os.WriteFile(filepath.Join(path, "pom.xml"), []byte(`<project><modelVersion>4.0.0</modelVersion><groupId>fixture</groupId><artifactId>root</artifactId><version>1</version><packaging>pom</packaging></project>`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	result, err := sca.Scan(context.Background(), sca.Options{Path: path, Build: model.BuildOff})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Modules) != 1 {
+		t.Fatalf("modules = %+v", result.Modules)
+	}
+	project := result.Modules[0].Project
+	if project == nil || project.CompName != "fixture:root" || project.CompVersion != "1" || project.Ecosystem != "maven" {
+		t.Fatalf("project root = %+v", project)
+	}
+	data, err := result.MarshalSPDX()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"DESCRIBES"`) || !strings.Contains(string(data), "pkg:maven/fixture/root@1") {
+		t.Fatalf("project missing from SPDX: %s", data)
+	}
+}
+
 func TestScanGoModuleWithoutUI(t *testing.T) {
 	path := t.TempDir()
 	goMod := "module example.com/scan\n\ngo 1.24.0\n\nrequire github.com/fatih/color v1.18.0\n"

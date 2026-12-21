@@ -418,3 +418,11 @@ Final local candidate acceptance (590c355): Gateway CLI/SDK 193 components, 55 d
 - Targeted inspector/Python/scan-command tests passed; release parser matrix ./module/... and ./cmd/murphy passed. Network consumption acceptance remains separately tracked before release.
 
 - Final release-workflow package selection passed: version audit, inspector, all parser modules, scan command, SCA and command entry point; go vet passed. Three live-metadata snapshot consumption cases passed (250/596, 193/458, 279/698); CLI/SDK, database/API re-read and export agree. Evidence: Temp/murphysec-release-acceptance-9ci3k0xs.
+
+## 2026-12-21: Native Maven module ownership candidate
+
+- Isolated branch fix/maven-module-graph-20261221 starts at c73456d; main and released v3.22.4 remain unchanged. The engine keeps its own model and has no dependency on TanSpec.
+- Module.Project explicitly carries the source module identity, separate from dependency declarations. Maven supplies it for both static and command-based results, including aggregators with no dependencies. Native SPDX exports DESCRIBES and the owning module's direct dependency edges instead of flattening all Maven direct dependencies beneath the document.
+- Default Maven jar and omitted type are one export identity; classifier and non-default type remain distinct. A source module referenced by another module therefore remains one described package, with the inter-module edge retained.
+- Fixed regressions: inspector/module_roots_test.go TestBuildSpdxPreservesExplicitModuleOwnership checks three roots, a shared artifact, an internal module edge and exact relationships; sca/sca_test.go TestScanMavenExposesProjectRootWithoutDependencies checks scan-to-native-export for an empty aggregator. Existing Go root and output-filter tests still pass.
+- Targeted Maven/inspector/SCA/scan-command tests and vet passed. Cross-repository CLI/SDK consumption is recorded separately after completion; no tag or publication is authorized in this batch.

@@ -3,6 +3,9 @@ package model
 import "github.com/winezer0/murphysec/v3/utils"
 
 type Module struct {
+	// Project is the source module's resolved identity, separate from its dependencies.
+	// A nil value means the inspector has not supplied an explicit project root.
+	Project        *Component       `json:"project,omitempty"`
 	ModuleName     string           `json:"module_name"`
 	ModuleVersion  string           `json:"module_version"`
 	ModulePath     string           `json:"module_path"`

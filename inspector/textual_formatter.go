@@ -25,6 +25,9 @@ func (d *DependencyGraph) indexOf(component model.Component) int {
 	// paths selecting the same artifact must converge on one graph node.
 	identity := component
 	identity.DeclaredVersion, identity.VersionSource = "", ""
+	if identity.Ecosystem == "maven" && identity.MavenType == "jar" {
+		identity.MavenType = ""
+	}
 	if i, ok := d.nodeIndex[identity]; ok {
 		return i
 	}
@@ -68,6 +71,9 @@ func BuildSpdxWithNotes(task *model.ScanTask, notes []string) []byte {
 	var directNodes = make(map[int]struct{})
 	var projectRoots = make(map[int]struct{})
 	for _, module := range task.Modules {
+		if module.Project != nil {
+			projectRoots[g.indexOf(*module.Project)] = struct{}{}
+		}
 		for index, it := range module.Dependencies {
 			componentIndex := g.indexOf(it.Component)
 			if isGoModuleRoot(module, index, it) {
@@ -83,7 +89,10 @@ func BuildSpdxWithNotes(task *model.ScanTask, notes []string) []byte {
 			}
 			// Other inspectors already expose direct dependencies at the module
 			// boundary. Honor an explicit transitive relation when present.
-			if it.DependencyRelation != model.DependencyRelationTransitive {
+			if module.Project != nil && it.DependencyRelation != model.DependencyRelationTransitive {
+				g.putEdge(*module.Project, it.Component)
+			}
+			if module.Project == nil && it.DependencyRelation != model.DependencyRelationTransitive {
 				directNodes[componentIndex] = struct{}{}
 			}
 			for _, dependency := range it.Dependencies {

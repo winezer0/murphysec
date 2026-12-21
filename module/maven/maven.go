@@ -107,6 +107,9 @@ func ScanMavenProject(ctx context.Context, task *model.InspectionTask) ([]model.
 			preserveDeclarations(dependencies)
 		}
 		task.AddModule(model.Module{
+			Project: &model.Component{
+				CompName: entry.coordinate.Name(), CompVersion: entry.coordinate.Version, EcoRepo: EcoRepo,
+			},
 			PackageManager: "maven",
 			ModuleName:     entry.coordinate.Name(),
 			ModuleVersion:  entry.coordinate.Version,
