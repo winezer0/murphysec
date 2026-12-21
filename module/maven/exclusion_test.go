@@ -31,7 +31,7 @@ func TestExclusionMatchesCoordinates(t *testing.T) {
 	}
 }
 
-func TestExclusionPathsPreserveUnexcludedDependency(t *testing.T) {
+func TestExclusionPathsUseSelectedOccurrence(t *testing.T) {
 	for _, order := range []string{"restricted first", "unrestricted first", "restricted only"} {
 		t.Run(order, func(t *testing.T) {
 			restricted := `<dependency><groupId>fixture</groupId><artifactId>restricted</artifactId><version>1</version><exclusions><exclusion><groupId>org.bouncycastle</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>`
@@ -73,12 +73,12 @@ func TestExclusionPathsPreserveUnexcludedDependency(t *testing.T) {
 					t.Fatalf("shared dependency missing: %+v", branch)
 				}
 				leaves := branch.Children[0].Children
-				if branch.ArtifactId == "restricted" {
+				if order != "unrestricted first" {
 					if len(leaves) != 0 {
 						t.Fatalf("excluded path retains dependency: %+v", leaves)
 					}
-				} else if len(leaves) != 1 || leaves[0].Name() != "org.bouncycastle:bcprov-jdk15on" || leaves[0].Version != "1.70" {
-					t.Fatalf("unexcluded path lost dependency: %+v", leaves)
+				} else if branch.ArtifactId == "open" && (len(leaves) != 1 || leaves[0].Name() != "org.bouncycastle:bcprov-jdk15on" || leaves[0].Version != "1.70") {
+					t.Fatalf("selected unexcluded path lost dependency: %+v", leaves)
 				}
 			}
 		})
