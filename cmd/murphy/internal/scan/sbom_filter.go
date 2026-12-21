@@ -1,36 +1,17 @@
 package scan
 
-import "github.com/winezer0/murphysec/v3/model"
+import (
+	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/sca"
+)
 
 type outputFilters struct {
 	excludeDevDeps bool
 	directOnlyDeps bool
 }
 
-// apply filters only this invocation's output tree.
+// apply delegates all inventory scope semantics to the SDK projection.
 func (f outputFilters) apply(modules []model.Module) {
-	if !f.excludeDevDeps && !f.directOnlyDeps {
-		return
-	}
-	for i := range modules {
-		modules[i].Dependencies = f.filterDependencyItems(modules[i].Dependencies)
-	}
-}
-
-func (f outputFilters) filterDependencyItems(in []model.DependencyItem) []model.DependencyItem {
-	if len(in) == 0 {
-		return in
-	}
-	out := in[:0]
-	for _, dep := range in {
-		if f.excludeDevDeps && dep.DevOnly {
-			continue
-		}
-		if f.directOnlyDeps && dep.DependencyRelation != model.DependencyRelationDirect {
-			continue
-		}
-		dep.Dependencies = f.filterDependencyItems(dep.Dependencies)
-		out = append(out, dep)
-	}
-	return out
+	result := (&sca.Result{Modules: modules}).ForScope(sca.Scope{ExcludeDev: f.excludeDevDeps, DirectOnly: f.directOnlyDeps})
+	copy(modules, result.Modules)
 }

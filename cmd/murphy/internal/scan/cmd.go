@@ -93,6 +93,7 @@ func (o *sourceOptions) run(cmd *cobra.Command, args []string) (err error) {
 	if result == nil {
 		return scanErr
 	}
+	result = result.ForScope(sca.Scope{ExcludeDev: o.output.filters.excludeDevDeps, DirectOnly: o.output.filters.directOnlyDeps})
 	// Scan owns its diagnostic context; export that authoritative warning set.
 	for _, warning := range result.Warnings {
 		scanerr.Add(ctx, warning)

@@ -6,8 +6,10 @@ import (
 )
 
 type Param struct {
-	Kind    string `json:"kind"`
-	Content string `json:"content"`
+	// DependencyID links a component diagnostic to its scan-local node. Empty means task-level.
+	DependencyID string `json:"dependency_id,omitempty"`
+	Kind         string `json:"kind"`
+	Content      string `json:"content"`
 }
 
 type ctxKeyType string
@@ -65,3 +67,6 @@ const KindPythonResolutionDegraded = "python_resolution_degraded"
 // 这种 go.mod 通常没有 tidy 过。静态解析不重算 MVS，无法给出应当替代的版本，
 // 只能把组件按原样保留并告警：删掉组件会让它的漏洞一起消失。
 const KindGoModExcludeHit = "go_mod_exclude_hit"
+
+const KindDependencyVersionUnresolved = "dependency_version_unresolved"
+const DependencyVersionUndetermined = "actual dependency version is undetermined; declaration retained: "

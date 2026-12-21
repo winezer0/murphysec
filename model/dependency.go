@@ -1,6 +1,8 @@
 package model
 
 type DependencyItem struct {
+	// DiagnosticID is a scan-local identity retained across output projections.
+	DiagnosticID string `json:"-"`
 	Component
 	Dependencies       []DependencyItem   `json:"dependencies,omitempty"`
 	DependencyRelation DependencyRelation `json:"dependency_relation"`
