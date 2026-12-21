@@ -71,8 +71,14 @@ func BuildSpdxWithNotes(task *model.ScanTask, notes []string) []byte {
 	var directNodes = make(map[int]struct{})
 	var projectRoots = make(map[int]struct{})
 	for _, module := range task.Modules {
+		moduleRoot := -1
 		if module.Project != nil {
-			projectRoots[g.indexOf(*module.Project)] = struct{}{}
+			// A source module and that artifact consumed by another module
+			// may have different effective children after version mediation.
+			// Keep their SPDX roles separate even when their PURLs coincide.
+			moduleRoot = len(g.nodes)
+			g.nodes = append(g.nodes, *module.Project)
+			projectRoots[moduleRoot] = struct{}{}
 		}
 		for index, it := range module.Dependencies {
 			componentIndex := g.indexOf(it.Component)
@@ -90,7 +96,7 @@ func BuildSpdxWithNotes(task *model.ScanTask, notes []string) []byte {
 			// Other inspectors already expose direct dependencies at the module
 			// boundary. Honor an explicit transitive relation when present.
 			if module.Project != nil && it.DependencyRelation != model.DependencyRelationTransitive {
-				g.putEdge(*module.Project, it.Component)
+				g.edges[[2]int{moduleRoot, componentIndex}] = struct{}{}
 			}
 			if module.Project == nil && it.DependencyRelation != model.DependencyRelationTransitive {
 				directNodes[componentIndex] = struct{}{}

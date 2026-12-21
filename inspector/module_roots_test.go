@@ -7,6 +7,24 @@ import (
 	"github.com/winezer0/murphysec/v3/model"
 )
 
+func TestDependencyGraphMavenDefaultArtifactIdentity(t *testing.T) {
+	graph := DependencyGraph{nodeIndex: map[model.Component]int{}}
+	component := model.Component{CompName: "fixture:library", CompVersion: "1", EcoRepo: model.EcoRepo{Ecosystem: "maven"}}
+	unqualified := graph.indexOf(component)
+	component.MavenType = "jar"
+	if graph.indexOf(component) != unqualified {
+		t.Fatal("implicit and explicit jar produced distinct dependency nodes")
+	}
+	component.MavenClassifier = "tests"
+	if graph.indexOf(component) == unqualified {
+		t.Fatal("classifier variant merged into ordinary dependency")
+	}
+	component.MavenClassifier, component.MavenType = "", "pom"
+	if graph.indexOf(component) == unqualified {
+		t.Fatal("non-default type merged into ordinary dependency")
+	}
+}
+
 func TestBuildSpdxPreservesExplicitModuleOwnership(t *testing.T) {
 	component := func(name string) model.Component {
 		return model.Component{CompName: "com.mgtv.rc:" + name, CompVersion: "1.0-SNAPSHOT", EcoRepo: model.EcoRepo{Ecosystem: "maven"}}
@@ -33,19 +51,30 @@ func TestBuildSpdxPreservesExplicitModuleOwnership(t *testing.T) {
 	if err := json.Unmarshal(BuildSpdx(task), &document); err != nil {
 		t.Fatal(err)
 	}
-	ids := map[string]string{}
-	for _, pkg := range document.Packages {
-		ids[pkg.Name] = pkg.ID
+	described := map[string]bool{}
+	for _, edge := range document.Relationships {
+		if edge.Type == "DESCRIBES" {
+			described[edge.To] = true
+		}
 	}
-	if len(document.Packages) != 4 {
-		t.Fatalf("packages = %+v, want three roots and one library", document.Packages)
+	ids, roots := map[string]string{}, map[string]string{}
+	for _, pkg := range document.Packages {
+		if described[pkg.ID] {
+			roots[pkg.Name] = pkg.ID
+		} else {
+			ids[pkg.Name] = pkg.ID
+		}
+	}
+	if len(document.Packages) != 5 {
+		t.Fatalf("packages = %+v, want three source roots and two consumed artifacts", document.Packages)
 	}
 	want := map[string]bool{
-		"SPDXRef-DOCUMENT/DESCRIBES/" + ids["root"]:     true,
-		"SPDXRef-DOCUMENT/DESCRIBES/" + ids["common"]:   true,
-		"SPDXRef-DOCUMENT/DESCRIBES/" + ids["server"]:   true,
-		ids["common"] + "/DEPENDS_ON/" + ids["library"]: true,
-		ids["server"] + "/DEPENDS_ON/" + ids["common"]:  true,
+		"SPDXRef-DOCUMENT/DESCRIBES/" + roots["root"]:     true,
+		"SPDXRef-DOCUMENT/DESCRIBES/" + roots["common"]:   true,
+		"SPDXRef-DOCUMENT/DESCRIBES/" + roots["server"]:   true,
+		roots["common"] + "/DEPENDS_ON/" + ids["library"]: true,
+		roots["server"] + "/DEPENDS_ON/" + ids["common"]:  true,
+		ids["common"] + "/DEPENDS_ON/" + ids["library"]:   true,
 	}
 	for _, edge := range document.Relationships {
 		key := edge.From + "/" + edge.Type + "/" + edge.To
