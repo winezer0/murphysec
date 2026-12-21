@@ -474,3 +474,12 @@ Final local candidate acceptance (590c355): Gateway CLI/SDK 193 components, 55 d
 - User authorized merge after review; main fast-forwarded from c73456d to 6a746e1. No reverse TanSpec dependency or platform-specific protocol was introduced.
 - Related model/Maven/inspector/SCA/CLI scan package tests and vet passed on main. Rebuilt native CLI and TanSpec candidate SDK consumer from main and repeated three local snapshots through Worker, fresh SQLite, API readback and exports. Four-way OpenSCA/MurphySec CLI/SDK component, directness, root and edge sets match: Themis 250/43/1/582; Gateway 193/55/1/458; Rider 278/61/3/650. Five source POM hashes unchanged; existing partial-coverage diagnostics retained.
 - Evidence: C:/Users/windows/AppData/Local/Temp/module-graph-acceptance-20261221/verified-differences.json. Proposed next patch v3.22.5 awaits explicit publication approval. No push/tag/release or formal TanSpec dependency update; this batch's worktree remains until formal integration acceptance. No source lifecycle build, full/race, browser or advisory-accuracy acceptance claimed.
+
+
+## 2026-12-21: dependency evidence and scope diagnostics
+
+Fixed npm manifest declarations are classified as `declared_exact`; their installed version remains empty. Ranges remain declarations and cannot prove an installed release. Lockfile/installed evidence continues to use `actual`. No package installation or catalog lookup is introduced by facts normalization.
+
+The SDK result owns scope projection for inventory and diagnostics; the CLI applies that projection before report warnings and exit status. Task diagnostics and execution errors survive. MurphySec associates fact warnings with scan-local node IDs; OpenSCA keeps task diagnostics separate and derives node diagnostics from the projected graph. Same-name nodes, shared graph paths, cycles, and excluded parent subtrees are covered. This replaces output-only filtering and avoids guessing diagnostic ownership from package-name strings.
+
+Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages passed. Original TanSpec source replay and paired lockfile control are validated through the integration workspace.
