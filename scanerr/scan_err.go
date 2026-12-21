@@ -69,4 +69,4 @@ const KindPythonResolutionDegraded = "python_resolution_degraded"
 const KindGoModExcludeHit = "go_mod_exclude_hit"
 
 const KindDependencyVersionUnresolved = "dependency_version_unresolved"
-const DependencyVersionUndetermined = "actual dependency version is undetermined; declaration retained: "
+const DependencyVersionUndetermined = "actual dependency version is undetermined: "
