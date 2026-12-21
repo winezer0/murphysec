@@ -27,7 +27,7 @@ func (m Module) String() string {
 }
 
 func (m Module) IsZero() bool {
-	return len(m.Dependencies) == 0 && m.ModuleName == "" && m.ModuleVersion == ""
+	return m.Project == nil && len(m.Dependencies) == 0 && m.ModuleName == "" && m.ModuleVersion == ""
 }
 
 func (m Module) ComponentList() []Component {
