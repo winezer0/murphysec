@@ -85,16 +85,12 @@ func (d *depAnalyzer) analyze(coordinate Coordinate) *Dependency {
 	r := &item{Coordinate: coordinate, ctx: d.Context}
 	q.PushBack(r)
 
-	// The same POM can have different descendants under different path exclusions.
-	type traversalKey struct {
-		Coordinate
-		identity     dependencyIdentity
-		exclusions   string
-		scope        string
-		repositories [32]byte
+	// The same POM can have different descendants under different path contexts.
+	visited := make(map[dependencyTraversal]struct{})
+	graph := dependencyCycleGuard{
+		edges:      map[dependencyTraversal]map[dependencyTraversal]struct{}{},
+		byArtifact: map[dependencyArtifact][]dependencyTraversal{},
 	}
-	visited := make(map[traversalKey]struct{})
-	graph := dependencyCycleGuard{edges: map[dependencyArtifact]map[dependencyArtifact]struct{}{}}
 	var rootManagement map[dependencyIdentity]gopom.Dependency
 outer:
 	for q.Len() > 0 {
@@ -106,7 +102,7 @@ outer:
 
 		// trim
 		{
-			key := traversalKey{Coordinate: cur.Coordinate, identity: cur.Identity, exclusions: cur.Exclusion.key(), scope: cur.Scope, repositories: cacheKey(cur.ctx, cur.Coordinate).repositories}
+			key := traversalOf(cur.ctx, cur.Coordinate, cur.Identity, cur.Exclusion, cur.Scope)
 			if _, ok := visited[key]; ok {
 				continue outer
 			}
@@ -148,11 +144,6 @@ outer:
 				declaredVersion, versionSource = "", model.VersionSourceResolved
 			}
 			depCoordinate.Version = choice.version
-			from, to := dependencyArtifact{cur.Identity, cur.Version}, dependencyArtifact{identity, choice.version}
-			if !graph.connect(from, to) {
-				scanerr.Add(d.Context, scanerr.Param{Kind: scanerr.KindMavenDependencyCycle, Content: fmt.Sprintf(cyclicMavenDependency, from, to)})
-				continue
-			}
 			child := &item{
 				Coordinate:      depCoordinate,
 				Exclusion:       newExclusionMap(cur.Exclusion, dep.Exclusions),
@@ -164,6 +155,12 @@ outer:
 				DeclaredVersion: declaredVersion,
 				VersionSource:   versionSource,
 				ctx:             childCtx,
+			}
+			from := traversalOf(cur.ctx, cur.Coordinate, cur.Identity, cur.Exclusion, cur.Scope)
+			to := traversalOf(child.ctx, child.Coordinate, child.Identity, child.Exclusion, child.Scope)
+			if !graph.connect(from, to) {
+				scanerr.Add(d.Context, scanerr.Param{Kind: scanerr.KindMavenDependencyCycle, Content: fmt.Sprintf(cyclicMavenDependency, from.artifact(), to.artifact())})
+				continue
 			}
 			cur.Children = append(cur.Children, child)
 			// System artifacts are local files, not repository POM graphs.
@@ -209,9 +206,7 @@ func (d *depAnalyzer) selectDependency(identity dependencyIdentity, requirement 
 	return choice
 }
 
-// dependencyArtifact is independent of path scope/exclusion/repository state.
-// Those states control expansion, but cannot turn an artifact back edge into
-// an acyclic relationship when native results are flattened for SBOM export.
+// dependencyArtifact distinguishes Maven artifacts including platform variants.
 type dependencyArtifact struct {
 	identity dependencyIdentity
 	version  string
@@ -222,30 +217,62 @@ func (a dependencyArtifact) String() string {
 }
 
 type dependencyCycleGuard struct {
-	edges map[dependencyArtifact]map[dependencyArtifact]struct{}
+	edges      map[dependencyTraversal]map[dependencyTraversal]struct{}
+	byArtifact map[dependencyArtifact][]dependencyTraversal
 }
 
-func (g *dependencyCycleGuard) connect(from, to dependencyArtifact) bool {
+// dependencyTraversal preserves the path conditions used by expansion. Joining
+// these states by artifact alone would let an excluded test path suppress a
+// valid production dependency.
+type dependencyTraversal struct {
+	Coordinate
+	identity     dependencyIdentity
+	exclusions   string
+	scope        string
+	repositories [32]byte
+}
+
+func traversalOf(ctx context.Context, coordinate Coordinate, identity dependencyIdentity, exclusions *exclusionMap, scope string) dependencyTraversal {
+	return dependencyTraversal{Coordinate: coordinate, identity: identity, exclusions: exclusions.key(), scope: scope, repositories: cacheKey(ctx, coordinate).repositories}
+}
+
+func (s dependencyTraversal) artifact() dependencyArtifact {
+	return dependencyArtifact{s.identity, s.Version}
+}
+
+func (g *dependencyCycleGuard) connect(from, to dependencyTraversal) bool {
 	// An unresolved declaration is a retained leaf, not evidence of a cycle.
-	if from.version == "" || to.version == "" {
+	if from.Version == "" || to.Version == "" {
 		return true
 	}
 	if _, exists := g.edges[from][to]; exists {
 		return true
 	}
-	if from == to || g.reaches(to, from) {
-		return false
+	g.register(from)
+	// Reject an artifact ancestor across contexts, but require an actual
+	// path to this parent. Unrelated scope/exclusion paths are not cycles.
+	for _, candidate := range g.byArtifact[to.artifact()] {
+		if g.reaches(candidate, from) {
+			return false
+		}
 	}
-	if g.edges[from] == nil {
-		g.edges[from] = map[dependencyArtifact]struct{}{}
-	}
+	g.register(to)
 	g.edges[from][to] = struct{}{}
 	return true
 }
 
-func (g *dependencyCycleGuard) reaches(from, target dependencyArtifact) bool {
-	queue := []dependencyArtifact{from}
-	seen := map[dependencyArtifact]bool{}
+func (g *dependencyCycleGuard) register(node dependencyTraversal) {
+	if _, exists := g.edges[node]; exists {
+		return
+	}
+	g.edges[node] = map[dependencyTraversal]struct{}{}
+	artifact := node.artifact()
+	g.byArtifact[artifact] = append(g.byArtifact[artifact], node)
+}
+
+func (g *dependencyCycleGuard) reaches(from, target dependencyTraversal) bool {
+	queue := []dependencyTraversal{from}
+	seen := map[dependencyTraversal]bool{}
 	for len(queue) > 0 {
 		node := queue[0]
 		queue = queue[1:]

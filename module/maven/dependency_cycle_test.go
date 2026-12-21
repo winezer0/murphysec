@@ -15,11 +15,13 @@ func TestMavenCycleAndSharedPathContract(t *testing.T) {
 		t.Run(map[bool]string{false: "diamond", true: "different exclusion contexts"}[cycle], func(t *testing.T) {
 			ctx := scanerr.WithCtx(context.Background())
 			back := ""
+			leftExclusions := `<exclusions><exclusion><groupId>fixture</groupId><artifactId>unrelated-left</artifactId></exclusion></exclusions>`
 			if cycle {
 				back = fixtureDependency("left", "1", `<exclusions><exclusion><groupId>fixture</groupId><artifactId>unrelated</artifactId></exclusion></exclusions>`)
+				leftExclusions = ""
 			}
 			resolver := mediationResolver(t, ctx, `<dependencies>`+fixtureDependency("left", "1", "")+fixtureDependency("right", "1", "")+`</dependencies>`,
-				fixturePom("left", "1", `<dependencies>`+fixtureDependency("shared", "1", `<exclusions><exclusion><groupId>fixture</groupId><artifactId>unrelated-left</artifactId></exclusion></exclusions>`)+`</dependencies>`),
+				fixturePom("left", "1", `<dependencies>`+fixtureDependency("shared", "1", leftExclusions)+`</dependencies>`),
 				fixturePom("right", "1", `<dependencies>`+fixtureDependency("shared", "1", "")+`</dependencies>`),
 				fixturePom("shared", "1", `<dependencies>`+back+fixtureDependency("leaf", "1", "")+`</dependencies>`), fixturePom("leaf", "1", ""))
 			tree := BuildDepTree(ctx, resolver, Coordinate{GroupId: "fixture", ArtifactId: "root", Version: "1"})
@@ -83,6 +85,26 @@ func TestMavenSupersededCycleDiagnosticIsNotRetained(t *testing.T) {
 	for _, warning := range scanerr.GetAll(ctx) {
 		if warning.Kind == scanerr.KindMavenDependencyCycle {
 			t.Fatalf("discarded graph left a stale diagnostic: %+v", warning)
+		}
+	}
+}
+
+func TestMavenCycleGuardDoesNotMixExcludedTestAndProductionPaths(t *testing.T) {
+	ctx := scanerr.WithCtx(context.Background())
+	exclude := func(name string) string {
+		return `<exclusions><exclusion><groupId>fixture</groupId><artifactId>` + name + `</artifactId></exclusion></exclusions>`
+	}
+	resolver := mediationResolver(t, ctx, `<dependencies>`+fixtureDependency("left", "1", `<scope>test</scope>`+exclude("left"))+fixtureDependency("right", "1", exclude("right"))+`</dependencies>`,
+		fixturePom("left", "1", `<dependencies>`+fixtureDependency("right", "1", "")+`</dependencies>`),
+		fixturePom("right", "1", `<dependencies>`+fixtureDependency("left", "1", "")+`</dependencies>`))
+	tree := BuildDepTree(ctx, resolver, Coordinate{GroupId: "fixture", ArtifactId: "root", Version: "1"})
+	production := tree.Children[1]
+	if production.Scope != scopeCompile || len(production.Children) != 1 || production.Children[0].ArtifactId != "left" || production.Children[0].Scope != scopeCompile {
+		t.Fatalf("earlier excluded test path suppressed a production dependency: %+v", production)
+	}
+	for _, warning := range scanerr.GetAll(ctx) {
+		if warning.Kind == scanerr.KindMavenDependencyCycle {
+			t.Fatalf("exclusions already break both path cycles: %+v", warning)
 		}
 	}
 }
