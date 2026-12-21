@@ -99,8 +99,11 @@ func TestMavenCycleGuardDoesNotMixExcludedTestAndProductionPaths(t *testing.T) {
 		fixturePom("right", "1", `<dependencies>`+fixtureDependency("left", "1", "")+`</dependencies>`))
 	tree := BuildDepTree(ctx, resolver, Coordinate{GroupId: "fixture", ArtifactId: "root", Version: "1"})
 	production := tree.Children[1]
-	if production.Scope != scopeCompile || len(production.Children) != 1 || production.Children[0].ArtifactId != "left" || production.Children[0].Scope != scopeCompile {
-		t.Fatalf("earlier excluded test path suppressed a production dependency: %+v", production)
+	if production.Scope != scopeCompile || len(tree.Children) != 2 || tree.Children[0].Scope != scopeTest {
+		t.Fatalf("effective direct scopes or source declarations lost: %+v", tree)
+	}
+	if len(production.Children) != 0 || len(tree.Children[0].Children) != 1 || tree.Children[0].Children[0].ArtifactId != "right" {
+		t.Fatalf("omitted cross-branch references restored an effective graph cycle: %+v", tree)
 	}
 	for _, warning := range scanerr.GetAll(ctx) {
 		if warning.Kind == scanerr.KindMavenDependencyCycle {

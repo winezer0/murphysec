@@ -78,17 +78,14 @@ func TestMavenSharedProductionAndTestPaths(t *testing.T) {
 			tree := mediationTree(t, `<dependencies>`+root+`</dependencies>`, fixturePom("tests", "1", shared), fixturePom("prod", "1", shared),
 				fixturePom("shared", "1", `<dependencies>`+fixtureDependency("leaf", "1", "")+`</dependencies>`), fixturePom("leaf", "1", ""))
 			for _, branch := range tree.Children {
-				want := "compile"
-				if branch.ArtifactId == "tests" {
-					want = "test"
-				}
+				want := scopeCompile
 				if len(branch.Children) != 1 || len(branch.Children[0].Children) != 1 || branch.Children[0].Children[0].Scope != want {
 					t.Fatalf("shared descendants lost or scope contaminated: %+v", branch)
 				}
 			}
 			for _, item := range convDeps(tree.Children) {
-				if item.DevOnly != (item.CompName == "fixture:tests") || item.Dependencies[0].DevOnly != item.DevOnly {
-					t.Fatalf("DevOnly does not follow path scope: %+v", item)
+				if item.DevOnly != (item.CompName == "fixture:tests") || item.Dependencies[0].DevOnly {
+					t.Fatalf("effective shared production scope lost: %+v", item)
 				}
 			}
 		})

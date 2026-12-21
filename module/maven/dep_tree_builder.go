@@ -35,55 +35,11 @@ type depAnalyzer struct {
 }
 
 func (d *depAnalyzer) analyze(coordinate Coordinate) *Dependency {
-	type item struct {
-		Coordinate
-		Children        []*item
-		Exclusion       *exclusionMap
-		Parent          *item
-		Scope           string
-		Identity        dependencyIdentity
-		DeclaredScope   string
-		Optional        bool
-		DeclaredVersion string
-		VersionSource   string
-		ctx             context.Context
-	}
-
-	var _convToTree func(it *item) *Dependency
-	_convToTree = func(it *item) *Dependency {
-		if it == nil {
-			return nil
-		}
-		d := &Dependency{
-			Coordinate:      it.Coordinate,
-			Children:        []Dependency{},
-			Scope:           it.Scope,
-			Type:            it.Identity.typ,
-			Classifier:      it.Identity.classifier,
-			DeclaredScope:   it.DeclaredScope,
-			Optional:        it.Optional,
-			DeclaredVersion: it.DeclaredVersion,
-			VersionSource:   it.VersionSource,
-		}
-		if d.Coordinate.IsBad() && !strings.ContainsAny(d.Coordinate.Version, "[(") {
-			d.Coordinate.Version = ""
-		}
-		for _, it := range it.Children {
-			if it == nil {
-				continue
-			}
-			r := _convToTree(it)
-			if r == nil {
-				continue
-			}
-			d.Children = append(d.Children, *r)
-		}
-		return d
-	}
-
-	q := list.New[*item]()
-	r := &item{Coordinate: coordinate, ctx: d.Context}
+	q := list.New[*dependencyOccurrence]()
+	r := &dependencyOccurrence{Coordinate: coordinate, ctx: d.Context}
 	q.PushBack(r)
+	selectedOccurrences := map[dependencyArtifact]*dependencyOccurrence{}
+	var omitted []*dependencyOccurrence
 
 	// The same POM can have different descendants under different path contexts.
 	visited := make(map[dependencyTraversal]struct{})
@@ -99,6 +55,21 @@ outer:
 		}
 		cur := q.Front().Value
 		q.Remove(q.Front())
+		cur.Selected = cur
+		if cur != r && cur.Version != "" {
+			artifact := dependencyArtifact{cur.Identity, cur.Version}
+			if winner := selectedOccurrences[artifact]; winner != nil {
+				cur.Selected = winner
+				continue
+			}
+			// A hard requirement can reject a nearer literal version. Its
+			// rewritten reference cannot supply the winner's path context.
+			if cur.RequirementVersion != cur.Version && !hardVersionRequirement(cur.RequirementVersion) {
+				omitted = append(omitted, cur)
+				continue
+			}
+			selectedOccurrences[artifact] = cur
+		}
 
 		// trim
 		{
@@ -117,16 +88,17 @@ outer:
 		if isRoot {
 			rootManagement = projectManagement(pom)
 			r.Identity = identityOf(gopom.Dependency{GroupID: pom.GroupId, ArtifactID: pom.ArtifactId, Type: pom.project.Packaging})
+			selectedOccurrences[dependencyArtifact{r.Identity, r.Version}] = r
 		}
 		for _, dep := range pom.ListDependencies() {
 			identity := identityOf(dep)
-			declaredScope := dep.Scope
 			// Only the scanned project's effective management controls its
 			// transitive graph. Library management is already applied by its POM
 			// resolver and must not leak into unrelated descendant libraries.
 			if !isRoot {
 				dep = manageTransitiveDependency(dep, rootManagement[identity])
 			}
+			declaredScope := dep.Scope
 			if cur.Exclusion.Has(dep.GroupID, dep.ArtifactID) {
 				continue
 			}
@@ -144,17 +116,18 @@ outer:
 				declaredVersion, versionSource = "", model.VersionSourceResolved
 			}
 			depCoordinate.Version = choice.version
-			child := &item{
-				Coordinate:      depCoordinate,
-				Exclusion:       newExclusionMap(cur.Exclusion, dep.Exclusions),
-				Parent:          cur,
-				Scope:           scope,
-				Identity:        identity,
-				DeclaredScope:   declaredScope,
-				Optional:        dep.Optional == optionalTrue,
-				DeclaredVersion: declaredVersion,
-				VersionSource:   versionSource,
-				ctx:             childCtx,
+			child := &dependencyOccurrence{
+				Coordinate:         depCoordinate,
+				Exclusion:          newExclusionMap(cur.Exclusion, dep.Exclusions),
+				Parent:             cur,
+				Scope:              scope,
+				Identity:           identity,
+				DeclaredScope:      declaredScope,
+				Optional:           dep.Optional == optionalTrue,
+				DeclaredVersion:    declaredVersion,
+				RequirementVersion: dep.Version,
+				VersionSource:      versionSource,
+				ctx:                childCtx,
 			}
 			from := traversalOf(cur.ctx, cur.Coordinate, cur.Identity, cur.Exclusion, cur.Scope)
 			to := traversalOf(child.ctx, child.Coordinate, child.Identity, child.Exclusion, child.Scope)
@@ -167,12 +140,19 @@ outer:
 			// Other own declarations retain their scoped descendants so CLI
 			// and SDK can apply the same explicit test-dependency filter.
 			if scope == scopeSystem {
+				child.Selected = child
+				selectedOccurrences[dependencyArtifact{child.Identity, child.Version}] = child
 				continue
 			}
 			q.PushBack(child)
 		}
 	}
-	return _convToTree(r)
+	for _, occurrence := range omitted {
+		if winner := selectedOccurrences[dependencyArtifact{occurrence.Identity, occurrence.Version}]; winner != nil {
+			occurrence.Selected = winner
+		}
+	}
+	return effectiveDependencyTree(r)
 }
 
 func (d *depAnalyzer) resolveNodeModel(ctx context.Context, coordinate Coordinate, isRoot bool) *Pom {
