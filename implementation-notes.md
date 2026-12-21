@@ -1,6 +1,6 @@
 ## README and main-branch publication scope (2026-12-21)
 
-- User authorized documentation cleanup and pushing main only, with no archive merge, tag or Release. Both READMEs now present current installation, CLI/SDK usage, build/network behavior, result codes and limitations. Detailed cumulative changes and migration/configuration notes moved to user-requested changlog.md; existing CHANGELOG.zh-CN.md remains the published-version history. Unreleased candidate acceptance is distinguished from published versions.
+- User authorized documentation cleanup and pushing main only, with no archive merge, tag or Release. Both READMEs now present current installation, CLI/SDK usage, build/network behavior, result codes and limitations. Detailed cumulative changes and migration/configuration notes moved to user-requested CHANGELOG.md; published release history is consolidated into that Chinese changelog. Unreleased candidate acceptance is distinguished from published versions.
 - Corrected obsolete README claims about document-level Maven root edges, mandatory format selection, development-only filtering (provided/system are not test-only), and the SDK example's missing model import/partial-result handling. No product code, SDK dependencies, assets or formal versions changed. Documentation validation checks local links, Markdown fences, SDK example compilation and current CLI help.
 
 ## Maven 4 inference final candidate acceptance (2026-12-21, unreleased)

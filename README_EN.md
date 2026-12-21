@@ -1,15 +1,15 @@
 # MurphySec
 
-[中文](README.md) | English | [Change log](changlog.md)
+[中文](README.md) | English | [Full change log](CHANGELOG.md)
 
-A local dependency resolver based on [murphysecurity/murphysec](https://github.com/murphysecurity/murphysec), with a CLI and Go SDK. It exports SPDX 2.3 SBOMs containing PURLs and dependency relationships. No platform token or remote vulnerability audit API is required; other scanners can consume the SBOM for vulnerability matching.
+MurphySec is a local dependency resolver and SBOM tool with a CLI and Go SDK. It exports SPDX 2.3 inventories with PURLs and dependency relationships. It does not require a platform token or call a remote vulnerability audit API; dependency resolution may still access repositories for metadata, according to the resolver and Maven settings.
 
 ## Features
 
-- Parse source manifests, lockfiles and transitive dependencies, preserving modules, relationships and diagnostics.
-- Support Maven, Gradle, npm, Yarn, pnpm, Go, Python, NuGet, Composer, Cargo and other ecosystems.
-- Export SPDX JSON or `msdx1.1+json`, with development and direct-dependency filters.
-- Collect installed components through `envscan`.
+- Parse project manifests, lockfiles and transitive dependencies, preserving project modules, relationships and coverage diagnostics.
+- Support Maven, Gradle, Ivy, SBT, npm, Yarn, pnpm, Go, Python/Poetry, NuGet, Composer, Cargo, Bundler, Pub, CocoaPods, Conan, LuaRocks, Perl, rebar3, R/renv and ArkTS/ohpm. Results depend on the input files and available tools and metadata.
+- Export SPDX 2.3 JSON with PURLs when an ecosystem mapping is available, or MurphySec `msdx1.1+json`, with development and transitive-dependency filters.
+- Collect installed components through `envscan`, optionally including running processes.
 
 ## Installation
 
@@ -22,7 +22,14 @@ go build -o murphysec .
 ./murphysec --help
 ```
 
-On Windows, build with `go build -o murphysec.exe .` and run `.\murphysec.exe`. Main may contain changes absent from published binaries. See [go.mod](go.mod) for build requirements.
+On Windows PowerShell:
+
+```powershell
+go build -o murphysec.exe .
+.\murphysec.exe --help
+```
+
+Main may contain changes absent from published binaries. See [go.mod](go.mod) for the required Go version.
 
 ## CLI usage
 
@@ -40,7 +47,7 @@ murphysec sbom /path/to/project --build off --exclude-dev --direct-only --out di
 murphysec envscan --out environment.spdx.json
 ```
 
-`sbom` accepts a project directory and defaults to `spdx.json` in the working directory; `envscan` defaults to stdout. Output directories must exist. Existing files are overwritten.
+`sbom` accepts a project directory; `envscan` takes no positional arguments. The output directory must exist, and existing files are overwritten.
 
 | Common option | Meaning |
 | --- | --- |
@@ -49,12 +56,14 @@ murphysec envscan --out environment.spdx.json
 | `--exclude-dev` | Filter inspector-marked development dependencies; Maven test is excluded, provided/system are retained |
 | `--direct-only` | Keep direct dependencies and filter their relationships accordingly |
 | `--build off\|auto\|on` | External-tool policy for source scans; defaults to `auto` |
+| `--maven-module-name <NAME>` | Keep selected Maven modules; repeatable |
+| `--gradle-project-name <NAME>` | Keep selected Gradle projects; repeatable |
 | `--maven-settings <FILE>` | Select a user settings file |
 | `--maven-version <VERSION>` | Select native Maven semantics, such as `3` or `4` |
 | `--maven-command <PATH>` | Select the Maven executable |
 | `--maven-arg=<ARG>` | Append a repeatable Maven argument; use `--maven-prepend-arg` to prepend |
 
-`--build` applies only to `sbom`: `off` prohibits external dependency tools, `auto` uses ecosystem-specific resolution and fallback strategies, and `on` prefers tools while diagnosing unmet requirements. Build policy does not control network access; static resolution may still contact dependency repositories.
+`--build` applies only to `sbom`: `off` prohibits external dependency tools, `auto` uses ecosystem-specific resolution and fallback strategies, and `on` prefers tools while diagnosing unmet requirements. It is not an offline switch; static resolution may still contact dependency repositories.
 
 Maven example:
 
@@ -63,6 +72,8 @@ murphysec sbom /path/to/java-project --build off --maven-settings /path/to/setti
 ```
 
 See `murphysec sbom --help` and `murphysec envscan --help` for the full option lists and module-selection options.
+
+`sbom` defaults to SPDX JSON at `spdx.json` in the working directory; `envscan` defaults to stdout. Use `--out -` to select stdout explicitly. The output directory must exist, and an existing file is overwritten. `spdx-json` (also accepts `spdx`) writes SPDX 2.3; it includes PURLs where an ecosystem mapping exists and reports missing mappings as diagnostics. `msdx1.1+json` is MurphySec's format with scan diagnostics but without SPDX PURLs.
 
 ## Go SDK
 
@@ -103,9 +114,9 @@ The SDK also defaults to `auto`. Callers should inspect `Result.Warnings`; diagn
 | `2` | Scan or output failure; no usable result |
 | `3` | Completed without recognized dependencies; a valid empty SBOM is still written |
 
-Missing POMs, caches or repository access can limit transitive resolution. Maven 4 semantics require an explicit version or project Wrapper evidence, rather than a guess based on the installed Maven. Complete 4.1.0 models remain unsupported. Unresolved versions and unsupported features retain known facts with diagnostics.
+Missing POMs, caches or repository access can limit transitive resolution; known dependency facts are retained where possible and partial results are reported through exit codes and output diagnostics. Maven 4 semantics require an explicit version or project Wrapper evidence, rather than a guess based on the installed Maven. Complete 4.1.0 models remain unsupported. A resolved version means the static dependency graph selected it; it does not prove a build or inspect JAR contents.
 
-Dependency resolution and filtering do not prove actual build or JAR contents. An empty inventory does not mean there are no vulnerabilities. See the [detailed change log](changlog.md) for Maven configuration, migration and parser boundaries, and the [OSV compatibility record](osv-scanner%20%E5%85%BC%E5%AE%B9%E6%80%A7%E8%AE%B0%E5%BD%95.md) for external scanner integration.
+An empty SBOM does not mean there are no vulnerabilities. See the [full change log](CHANGELOG.md) for Maven configuration, parser boundaries and migration notes, and the [OSV compatibility record](osv-scanner%20%E5%85%BC%E5%AE%B9%E6%80%A7%E8%AE%B0%E5%BD%95.md) for external scanner integration.
 
 ## Development and license
 
@@ -116,8 +127,3 @@ go test ./module/maven ./inspector ./sca ./cmd/murphy/internal/scan ./toolver
 OSV integration tests additionally require `OSV_SCANNER`; see the compatibility record for environment requirements. Engineering decisions and acceptance boundaries are recorded in [implementation-notes.md](implementation-notes.md).
 
 Licensed under the [Apache License 2.0](LICENSE), retaining the original project's copyright and license notices.
-
-
-### Maven repository network diagnostics
-
-Maven POM and metadata requests share a 30-second budget, including retry waits; shorter caller deadlines take precedence. TLS/connection timeouts, interrupted or truncated responses, and HTTP 408/429/502/503/504 receive at most one retry, waiting at least 250ms and respecting Retry-After. Certificate failures, authentication failures, 404, invalid documents and oversized responses are not retried. Cancellation stops waits and further requests. Configured repository and mirror routing remains authoritative. Debug logs report connection wait, DNS, TCP, TLS, first-byte, read and total durations without endpoint user information, queries or fragments.

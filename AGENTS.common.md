@@ -1,6 +1,6 @@
 # General Development Guidelines
 
-This file defines development requirements that can be reused across projects. The root project and every independently openable subproject must explicitly reference this file in their own `AGENTS.md`; subprojects record only their differences and specific requirements. Project architecture, data contracts, fixed paths, and project-specific commands are maintained by the project-specific guidelines, whose single entry point is [`AGENTS.md`](AGENTS.en.md).
+This file defines development requirements that can be reused across projects. The root project and every independently openable subproject must explicitly reference this file in their own `AGENTS.md`; subprojects record only their differences and specific requirements. Project architecture, data contracts, fixed paths, and project-specific commands are maintained by the project-specific guidelines, whose single entry point is [`AGENTS.md`](AGENTS.md).
 
 ## I. General Principles
 
