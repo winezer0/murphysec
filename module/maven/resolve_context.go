@@ -3,7 +3,7 @@ package maven
 import (
 	"context"
 	"fmt"
-	"github.com/winezer0/scago/versionaudit"
+	"github.com/winezer0/scago/versionaudit/mavenversion"
 
 	"github.com/vifraa/gopom"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
@@ -260,7 +260,7 @@ func (r *resolveContext) resolveCoordinate(builder *pomBuilder) error {
 	}
 	// A range parent may supply management, but its selected version cannot
 	// manufacture a valid version for a project that inherits the range.
-	if versionaudit.IsMavenHardRequirement(builder.properties.Resolve(builder.pom.Coordinate().Version)) {
+	if mavenversion.IsHardRequirement(builder.properties.Resolve(builder.pom.Coordinate().Version)) {
 		v = ""
 	}
 	coordinate := Coordinate{

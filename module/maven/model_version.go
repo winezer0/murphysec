@@ -3,14 +3,14 @@ package maven
 import (
 	"context"
 	"fmt"
-	"github.com/winezer0/scago/versionaudit"
+	"github.com/winezer0/scago/versionaudit/mavenversion"
 )
 
 func (r *PomResolver) selectModelCoordinate(ctx context.Context, coordinate Coordinate) (Coordinate, error) {
 	if err := ctx.Err(); err != nil {
 		return Coordinate{}, err
 	}
-	if !versionaudit.IsMavenHardRequirement(coordinate.Version) {
+	if !mavenversion.IsHardRequirement(coordinate.Version) {
 		return coordinate, nil
 	}
 	selector := versionSelector{ctx: ctx, resolver: r, catalogs: r.modelCatalogs}
@@ -31,9 +31,9 @@ func modelMatchesReference(actual, requested Coordinate) bool {
 	if !actual.Complete() || actual.Name() != requested.Name() {
 		return false
 	}
-	if !versionaudit.IsMavenHardRequirement(requested.Version) {
+	if !mavenversion.IsHardRequirement(requested.Version) {
 		return actual.Version == requested.Version
 	}
-	constraint, err := versionaudit.ParseMavenConstraints([]string{requested.Version})
+	constraint, err := mavenversion.ParseConstraints([]string{requested.Version})
 	return err == nil && constraint.Matches(actual.Version)
 }

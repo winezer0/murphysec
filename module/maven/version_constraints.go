@@ -5,7 +5,7 @@ import (
 
 	"deps.dev/util/semver"
 	"github.com/winezer0/murphysec/v3/model"
-	"github.com/winezer0/scago/versionaudit"
+	"github.com/winezer0/scago/versionaudit/mavenversion"
 )
 
 const (
@@ -53,9 +53,9 @@ func (m *versionSelector) chooseVersion(identity dependencyIdentity, requirement
 	var hard bool
 	for _, requirement := range requirements {
 		raw = append(raw, requirement.version)
-		hard = hard || versionaudit.IsMavenHardRequirement(requirement.version)
+		hard = hard || mavenversion.IsHardRequirement(requirement.version)
 	}
-	constraints, err := versionaudit.ParseMavenConstraints(raw)
+	constraints, err := mavenversion.ParseConstraints(raw)
 	if err != nil {
 		return versionChoice{resolved: true, issue: mavenRangeInvalid}
 	}
