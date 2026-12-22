@@ -53,8 +53,8 @@ func (o *outputOptions) print(ctx context.Context, task *model.ScanTask) (err er
 		if e != nil {
 			return e
 		}
-		for _, warning := range scanWarningDetails(ctx) {
-			document.Diagnostics = append(document.Diagnostics, inventory.Diagnostic{Code: inventory.StatusPartial, Message: warning})
+		for _, warning := range scanerr.GetAll(ctx) {
+			document.Diagnostics = append(document.Diagnostics, warning.Diagnostic())
 		}
 		data, e := inventory.Marshal(document)
 		if e != nil {

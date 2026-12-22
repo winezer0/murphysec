@@ -2,7 +2,9 @@ package maven
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/versionaudit/mavenversion"
 	"sort"
 	"strings"
@@ -172,7 +174,11 @@ func (d *depAnalyzer) resolveNodeModel(ctx context.Context, coordinate Coordinat
 	}
 	d.logger.Warn("Resolve dependency failed", zap.Error(err), zap.Any("coordinate", coordinate))
 	if d.Context.Err() == nil {
-		scanerr.Add(d.Context, scanerr.Param{Kind: scanerr.KindInspectorFailed, Content: fmt.Sprintf(missingPomMetadata, coordinate)})
+		code := inventory.MetadataFailureCode(err)
+		if errors.Is(err, ErrArtifactNotFound) || errors.Is(err, ErrRemoteNoResource) {
+			code = inventory.MetadataNotFound
+		}
+		scanerr.Add(d.Context, scanerr.Param{Kind: scanerr.KindInspectorFailed, Code: code, POM: coordinate.String(), Content: fmt.Sprintf(missingPomMetadata, coordinate)})
 	}
 	return nil
 }

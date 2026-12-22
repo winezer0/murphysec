@@ -19,12 +19,14 @@ import (
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/murphysec/v3/toolver"
 	"github.com/winezer0/scago/dependencycache"
+	"github.com/winezer0/scago/inventory"
 )
 
 var ErrInvalidPath = errors.New("sca: project path must be an existing directory")
 
 // Options controls local dependency scanning. Build defaults to auto.
 type Options struct {
+	MavenEnvironment         *inventory.MavenEnvironment
 	DependencyCache          dependencycache.Config
 	MavenAuditPublicFallback bool
 	Path                     string
@@ -165,6 +167,11 @@ func withMavenCommand(ctx context.Context, command string) context.Context {
 }
 
 func withOptionsContext(ctx context.Context, options Options) context.Context {
+	var target inventory.MavenEnvironment
+	if options.MavenEnvironment != nil {
+		target = *options.MavenEnvironment
+	}
+	ctx = maven.WithTargetEnvironment(ctx, target)
 	ctx = maven.WithRepositoryPolicy(ctx, maven.RepositoryPolicy{AuditPublicFallback: options.MavenAuditPublicFallback, DependencyCache: options.DependencyCache})
 	ctx = withMavenCommand(ctx, options.MavenCommand)
 	if len(options.GradleProjectNames) > 0 {

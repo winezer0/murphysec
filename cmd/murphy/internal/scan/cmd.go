@@ -2,6 +2,9 @@ package scan
 
 import (
 	"context"
+	"encoding/json"
+	"github.com/winezer0/scago/inventory"
+	"os"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -40,9 +43,10 @@ func (o *outputOptions) flags(cmd *cobra.Command, path string) {
 }
 
 type sourceOptions struct {
-	scan   sca.Options
-	output outputOptions
-	maven  toolver.Maven
+	mavenEnvironmentPath string
+	scan                 sca.Options
+	output               outputOptions
+	maven                toolver.Maven
 }
 
 // SbomScan creates the single source dependency and SBOM export command.
@@ -54,6 +58,7 @@ func SbomScan() *cobra.Command {
 	cmd.Flags().StringArrayVar(&o.scan.MavenModuleNames, "maven-module-name", nil, "retain selected Maven modules")
 	cmd.Flags().StringArrayVar(&o.scan.GradleProjectNames, "gradle-project-name", nil, "retain selected Gradle projects")
 	cmd.Flags().StringVar(&o.scan.MavenCommand, "maven-command", "", "Maven executable path")
+	cmd.Flags().StringVar(&o.mavenEnvironmentPath, inventory.FlagMavenEnvironment, "", "explicit target Maven environment JSON file; empty fields remain unknown")
 	cmd.Flags().StringVar(&o.scan.DependencyCache.Directory, dependencycache.FlagDirectory, "", "persistent Maven download cache directory")
 	cmd.Flags().Int64Var(&o.scan.DependencyCache.MaxBytes, dependencycache.FlagMaxBytes, 0, "download cache capacity in bytes; zero selects 5 GiB")
 	cmd.Flags().BoolVar(&o.scan.DependencyCache.Refresh, dependencycache.FlagRefresh, false, "refresh persistent Maven download cache")
@@ -95,6 +100,17 @@ func (o *sourceOptions) run(cmd *cobra.Command, args []string) (err error) {
 		config.Maven.AdditionalArgs = append([]string(nil), o.maven.AdditionalArgs...)
 	}
 	ctx = toolver.WithConfig(ctx, config)
+	if o.mavenEnvironmentPath != "" {
+		data, readErr := os.ReadFile(o.mavenEnvironmentPath)
+		if readErr != nil {
+			return readErr
+		}
+		var target inventory.MavenEnvironment
+		if decodeErr := json.Unmarshal(data, &target); decodeErr != nil {
+			return decodeErr
+		}
+		o.scan.MavenEnvironment = &target
+	}
 	o.scan.Path = args[0]
 	result, scanErr := sca.Scan(ctx, o.scan)
 	if result == nil {
@@ -106,7 +122,13 @@ func (o *sourceOptions) run(cmd *cobra.Command, args []string) (err error) {
 		scanerr.Add(ctx, warning)
 	}
 	warnings := scanWarningDetails(ctx)
-	code := sbomScanExitCode(result.Task, scanErr, warnings)
+	var coverageWarnings []string
+	for _, warning := range result.Warnings {
+		if warning.Diagnostic().Incomplete() {
+			coverageWarnings = append(coverageWarnings, warning.Content)
+		}
+	}
+	code := sbomScanExitCode(result.Task, scanErr, coverageWarnings)
 	exitcode.Set(code)
 	reportSBOMScanOutcome(code, scanErr, warnings)
 	return o.output.print(ctx, result.Task)

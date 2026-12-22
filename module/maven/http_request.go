@@ -3,7 +3,6 @@ package maven
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/scago/dependencycache"
+	"github.com/winezer0/scago/inventory"
 )
 
 type repositoryClient interface {
@@ -76,7 +76,7 @@ func repositoryRequestAttempt(client repositoryClient, request *http.Request) ([
 		return nil, result
 	}
 	if response.StatusCode != http.StatusOK {
-		result.err = fmt.Errorf(repositoryStatusError, response.StatusCode)
+		result.err = inventory.MetadataHTTPError{Status: response.StatusCode}
 		result.retry = retryableRepositoryStatus(response.StatusCode)
 		result.delay = repositoryRetryAfter(response.Header.Get("Retry-After"), time.Now())
 		return nil, result

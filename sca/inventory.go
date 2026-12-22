@@ -12,7 +12,11 @@ func (result *Result) Inventory() (inventory.Document, error) {
 	if result == nil {
 		return inventory.Document{}, errors.New("sca: result is nil")
 	}
-	return inspector.BuildInventory(&model.ScanTask{ProjectPath: result.ProjectPath, Modules: result.Modules})
+	document, err := inspector.BuildInventory(&model.ScanTask{ProjectPath: result.ProjectPath, Modules: result.Modules})
+	for _, warning := range result.Warnings {
+		document.Diagnostics = append(document.Diagnostics, warning.Diagnostic())
+	}
+	return document, err
 }
 
 // MarshalInventory serializes the same evidence used by the SDK and CLI.

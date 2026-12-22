@@ -3,13 +3,30 @@ package scanerr
 import (
 	"context"
 	list "github.com/bahlo/generic-list-go"
+	"github.com/winezer0/scago/inventory"
 )
 
 type Param struct {
+	Code              string   `json:"code,omitempty"`
+	POM               string   `json:"pom,omitempty"`
+	Profile           string   `json:"profile,omitempty"`
+	UnknownConditions []string `json:"unknown_conditions,omitempty"`
 	// DependencyID links a component diagnostic to its scan-local node. Empty means task-level.
 	DependencyID string `json:"dependency_id,omitempty"`
 	Kind         string `json:"kind"`
 	Content      string `json:"content"`
+}
+
+// Diagnostic maps the native warning once for SDK and CLI inventory exports.
+func (warning Param) Diagnostic() inventory.Diagnostic {
+	diagnostic := inventory.Diagnostic{Code: warning.Kind, Message: warning.Content, Category: inventory.DiagnosticCoverage, CoverageImpact: inventory.CoverageIncomplete, ComponentRef: warning.DependencyID, POM: warning.POM, Profile: warning.Profile, UnknownConditions: warning.UnknownConditions}
+	if warning.Code != "" {
+		diagnostic.Code = warning.Code
+	}
+	if warning.Kind == inventory.DiagnosticBuildDisabled {
+		diagnostic.Category, diagnostic.CoverageImpact = inventory.DiagnosticPolicy, inventory.CoverageNone
+	}
+	return diagnostic
 }
 
 type ctxKeyType string
@@ -42,11 +59,11 @@ func GetAll(ctx context.Context) []Param {
 
 const KindMavenNotFound = "mvn_not_found"
 const KindMavenFailed = "mvn_failed"
-const KindBuildDisabled = "build_disabled"
+const KindBuildDisabled = inventory.DiagnosticBuildDisabled
 const KindBuildRequirementUnmet = "build_requirement_unmet"
 const KindMavenTimeout = "mvn_timeout_killed"
 const KindMavenProfileResolution = "mvn_profile_resolution"
-const KindMavenProfileActivationUnknown = "mvn_profile_activation_unknown"
+const KindMavenProfileActivationUnknown = inventory.DiagnosticProfileActivationUnknown
 const KindMavenVersionResolution = "mvn_version_resolution"
 const KindMavenSettingsResolution = "mvn_settings_resolution"
 const KindMavenSettingsUnsupported = "mvn_settings_unsupported"

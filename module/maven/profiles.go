@@ -16,6 +16,7 @@ import (
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/murphysec/v3/toolver"
+	"github.com/winezer0/scago/inventory"
 )
 
 type mavenProfileSettingsKey struct{}
@@ -33,6 +34,9 @@ func mavenProfileArgs(ctx context.Context) []string {
 	if settings != nil && len(settings.activeProfiles) > 0 {
 		args = append([]string{"-P" + strings.Join(settings.activeProfiles, ",")}, args...)
 	}
+	if target, ok := ctx.Value(targetEnvironmentKey{}).(inventory.MavenEnvironment); ok && len(target.Profiles) > 0 {
+		args = append(args, "-P"+strings.Join(target.Profiles, ","))
+	}
 	return args
 }
 
@@ -47,6 +51,11 @@ func mavenProfileProperties(ctx context.Context, args []string) map[string]strin
 	for key, value := range userProperties {
 		properties[key] = value
 	}
+	if target, ok := ctx.Value(targetEnvironmentKey{}).(inventory.MavenEnvironment); ok {
+		for key, value := range target.Properties {
+			properties[key] = value
+		}
+	}
 	return properties
 }
 
@@ -55,6 +64,9 @@ func activeMavenProfiles(ctx context.Context, project *gopom.Project, pomPath st
 }
 
 func selectMavenProfiles(ctx context.Context, project *gopom.Project, pomPath string, args []string) []gopom.Profile {
+	if target, ok := ctx.Value(targetEnvironmentKey{}).(inventory.MavenEnvironment); ok {
+		return selectTargetMavenProfiles(ctx, project, pomPath, target)
+	}
 	logger := logctx.Use(ctx)
 	explicit, disabled, _ := parseMavenProfileArgs(args)
 	systemProperties := mavenProfileProperties(ctx, args)
@@ -154,6 +166,9 @@ func profileActivationMatches(ctx context.Context, a gopom.Activation, baseDir s
 }
 
 func configuredJavaVersion(ctx context.Context) string {
+	if target, ok := ctx.Value(targetEnvironmentKey{}).(inventory.MavenEnvironment); ok {
+		return target.JDK
+	}
 	config := toolver.Get(ctx).Maven
 	if config.JdkVersion != "" {
 		return config.JdkVersion

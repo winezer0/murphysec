@@ -2,6 +2,8 @@ package maven
 
 import (
 	"fmt"
+	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
@@ -110,11 +112,11 @@ func (m *dependencyMediation) report(choices map[dependencyIdentity]versionChoic
 			warnings = append(warnings, scanerr.Param{Kind: scanerr.KindMavenVersionResolution, Content: fmt.Sprintf(mavenVersionDiagnostic, choice.issue, identity.group, identity.artifact, identity.typ, identity.classifier)})
 		}
 	}
-	seen := map[scanerr.Param]bool{}
+	var seen []scanerr.Param
 	for _, warning := range warnings {
-		if !seen[warning] {
+		if !slices.ContainsFunc(seen, func(previous scanerr.Param) bool { return reflect.DeepEqual(previous, warning) }) {
 			scanerr.Add(m.ctx, warning)
-			seen[warning] = true
+			seen = append(seen, warning)
 		}
 	}
 }

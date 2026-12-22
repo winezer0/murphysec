@@ -1,3 +1,10 @@
+## 2026-12-22: Structured Maven diagnostics and explicit target environment
+
+- SDK and inventory CLI export one scanerr.Param.Diagnostic mapping, retaining stable codes, POM, Profile and unknown conditions. build_disabled is a policy notice with no coverage impact; real warnings retain incomplete coverage. HTTP status and invalid parser failures preserve typed causes through repository fallback.
+- sca.Options accepts MavenEnvironment; the CLI accepts --maven-environment pointing to the same JSON contract. The Scan entry defaults to an unknown target environment, without reading scan-host Java/OS/files as target evidence. Existing settings and command-selected profiles/properties are retained, with explicit task properties applied afterward.
+- Shared JDK activation matching lives in scago/versionaudit/mavenversion; unsupported ranges remain unknown instead of silently excluding dependencies.
+- Regression found that an early target-mode implementation discarded settings/command profile selections, breaking settings precedence and Maven 4 module tests. Fixed the composition boundary to preserve explicit settings while preventing implicit host-environment inference. Tests cover typed authentication/invalid-POM failures, fallback recovery, unknown activation, model/settings and module graphs. No parser algorithm migration or release is included.
+
 ## Cache lifetime option B and main integration (2026-12-21)
 
 - User approved release POM success TTL 30 days, snapshot POM and version metadata success TTL 1 hour. Negative cache lifetimes remain release POM 12 hours and mutable resources 5 minutes. Forced refresh remains available. Earlier 7-day / 10-minute entries below describe the previous candidate, not current policy.

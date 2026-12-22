@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/winezer0/murphysec/v3/errors"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/scago/inventory"
 	"path"
 	"strings"
 	"sync"
@@ -98,7 +99,7 @@ func (f *fetcher) _fetchPom(ctx context.Context, coordinate Coordinate) (*Unreso
 		}
 		pom, e := parseUnresolvedPom(data)
 		if e != nil {
-			lastErr = fmt.Errorf("parse pom %s: %w", coordinate, e)
+			lastErr = fmt.Errorf("parse pom %s: %w: %w", coordinate, inventory.ErrInvalidMetadata, e)
 			continue
 		}
 		if err := ctx.Err(); err != nil {
@@ -128,7 +129,7 @@ func fetchMetadata(ctx context.Context, coordinate Coordinate, remote M2Remote) 
 	}
 	meta, e := parsePomVersionMeta(bytes.NewReader(data))
 	if e != nil {
-		return nil, fmt.Errorf("parse metadata failed, %v %v ", coordinate, e)
+		return nil, fmt.Errorf("parse metadata failed, %v: %w: %w", coordinate, inventory.ErrInvalidMetadata, e)
 	}
 	return meta, nil
 }
