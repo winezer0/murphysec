@@ -43,7 +43,7 @@ require (
 
 require (
 	deps.dev/util/semver v0.0.0-20261117043703-02e0c2773eee
-	github.com/shyim/go-version v0.0.0-20260726121354-c0841a28db20
+	github.com/shyim/go-version v0.0.0-20260726121354-c0841a28db20 // indirect
 )
 
 require (
@@ -90,4 +90,7 @@ require (
 	gopkg.in/warnings.v0 v0.1.2 // indirect
 )
 
-require github.com/winezer0/scago v0.1.0
+require (
+	github.com/package-url/packageurl-go v0.1.3
+	github.com/winezer0/scago v0.1.1-0.20261222092353-8891a35a3e8d
+)
