@@ -3,6 +3,9 @@ package model
 import "github.com/winezer0/scago/inventory"
 
 type DependencyItem struct {
+	// InstanceRef identifies a parser-local installed node. Repeated references
+	// share its verified children without expanding a dependency graph into a tree.
+	InstanceRef string `json:"-"`
 	// Declaration retains syntax attached to this occurrence before graph export.
 	Declaration *inventory.Declaration `json:"-"`
 	// DiagnosticID is a scan-local identity retained across output projections.

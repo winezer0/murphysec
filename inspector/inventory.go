@@ -38,6 +38,8 @@ func nativeInventoryComponent(native model.Component) inventory.Component {
 
 func retainModuleEvidence(document *inventory.Document, module model.Module, moduleIndex int, indexes map[string]int) error {
 	moduleRef := fmt.Sprint(moduleIndex, ":", module.ModulePath)
+	nodeIndexes := make(map[string]int)
+	relationIndexes := make(map[string]int)
 	for _, decision := range module.Decisions {
 		decision.Evidence = append(append([]inventory.Reference(nil), decision.Evidence...), inventory.Reference{NodeID: moduleRef, Location: &inventory.Location{Path: module.ModulePath, LineBase: -1, ColumnBase: -1}})
 		document.Decisions = append(document.Decisions, decision)
@@ -86,16 +88,34 @@ func retainModuleEvidence(document *inventory.Document, module model.Module, mod
 		}
 		dep := current.dependency
 		component := nativeInventoryComponent(dep.Component)
-		component.BOMRef = current.path
+		reference := current.path
+		if dep.InstanceRef != "" {
+			reference = moduleRef + "/" + dep.InstanceRef
+		}
+		component.BOMRef = reference
 		component.Direct = current.direct || dep.IsDirectDependency
 		component.ID = inventory.ComponentID(component, document.Origin)
-		node := inventory.Occurrence(component, document.Origin, current.path, map[string]string{"module": module.ModulePath})
+		node := inventory.Occurrence(component, document.Origin, reference, map[string]string{"module": module.ModulePath})
 		node.Project = current.project
-		evidence := inventory.Reference{NodeID: current.path, Location: &inventory.Location{Path: module.ModulePath, LineBase: -1, ColumnBase: -1}}
-		node.Evidence = []inventory.Reference{evidence}
-		document.Nodes = append(document.Nodes, node)
+		evidence := inventory.Reference{NodeID: reference, Location: &inventory.Location{Path: module.ModulePath, LineBase: -1, ColumnBase: -1}}
+		relationIndex := -1
 		if current.parent != "" {
-			document.Relations = append(document.Relations, inventory.Dependency(current.parent, node.ID))
+			relation := inventory.Dependency(current.parent, node.ID)
+			evidence.EdgeID = relation.ID
+			var exists bool
+			relationIndex, exists = relationIndexes[relation.ID]
+			if !exists {
+				relationIndex = len(document.Relations)
+				relationIndexes[relation.ID] = relationIndex
+				document.Relations = append(document.Relations, relation)
+			}
+		}
+		node.Evidence = []inventory.Reference{evidence}
+		if index, exists := nodeIndexes[node.ID]; exists {
+			document.Nodes[index].Evidence = append(document.Nodes[index].Evidence, evidence)
+		} else {
+			nodeIndexes[node.ID] = len(document.Nodes)
+			document.Nodes = append(document.Nodes, node)
 		}
 		if current.project {
 			document.ProjectComponents = append(document.ProjectComponents, component)
@@ -121,7 +141,11 @@ func retainModuleEvidence(document *inventory.Document, module model.Module, mod
 				optional := dep.MavenOptional
 				declaration.Optional = &optional
 			}
+			declaration.ID = inventory.DeclarationID(component.ID, declaration)
 			target.Declarations = append(target.Declarations, declaration)
+			if relationIndex >= 0 {
+				document.Relations[relationIndex].DeclarationIDs = append(document.Relations[relationIndex].DeclarationIDs, declaration.ID)
+			}
 			if dep.VersionSource == model.VersionSourceResolved && dep.DeclaredVersion != "" && dep.CompVersion != "" && dep.DeclaredVersion != dep.CompVersion {
 				document.Decisions = append(document.Decisions, inventory.Decision{Kind: inventory.DecisionMediation, Original: dep.DeclaredVersion, Effective: dep.CompVersion, Context: node.Context, Evidence: []inventory.Reference{evidence}})
 			}
