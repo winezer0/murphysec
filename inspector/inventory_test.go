@@ -10,6 +10,9 @@ import (
 func TestInventoryKeepsIndependentOccurrencesAndDevelopmentDeclarations(t *testing.T) {
 	dependency := model.DependencyItem{Component: model.Component{CompName: "fixture:library", CompVersion: "1", DeclaredVersion: "[1,2)", EcoRepo: model.EcoRepo{Ecosystem: "maven"}, MavenClassifier: "tests"}, DependencyRelation: model.DependencyRelationDirect, MavenDeclaredScope: "test", MavenOptional: true, DevOnly: true}
 	task := &model.ScanTask{Modules: []model.Module{{ModuleName: "first", ModulePath: "first/pom.xml", Dependencies: []model.DependencyItem{dependency}}, {ModuleName: "second", ModulePath: "second/pom.xml", Dependencies: []model.DependencyItem{dependency}}}}
+	for i := range task.Modules {
+		task.Modules[i].Dependencies[0].VersionSource = model.VersionSourceResolved
+	}
 	doc, err := BuildInventory(task)
 	if err != nil {
 		t.Fatal(err)
@@ -18,6 +21,9 @@ func TestInventoryKeepsIndependentOccurrencesAndDevelopmentDeclarations(t *testi
 		t.Fatalf("graph counts: components=%d roots=%d nodes=%d relations=%d", len(doc.Components), len(doc.ProjectComponents), len(doc.Nodes), len(doc.Relations))
 	}
 	component := doc.Components[0]
+	if len(inventory.DeclarationResolutions(doc)) != 2 {
+		t.Fatal("mediation lost declaration/occurrence references")
+	}
 	if len(component.Declarations) != 2 || component.Declarations[0].Optional == nil || !*component.Declarations[0].Optional || !inventory.DevelopmentOnly(component) {
 		t.Fatalf("declarations=%+v", component.Declarations)
 	}

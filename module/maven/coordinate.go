@@ -1,6 +1,7 @@
 package maven
 
 import (
+	"github.com/winezer0/scago/versionaudit"
 	"regexp"
 	"strings"
 )
@@ -67,7 +68,7 @@ func (c Coordinate) Complete() bool {
 func (c Coordinate) modelReferenceComplete() bool {
 	c = c.Normalize()
 	return c.Complete() || c.GroupId != "" && c.ArtifactId != "" &&
-		!strings.ContainsAny(c.GroupId+c.ArtifactId, "${}") && hardVersionRequirement(c.Version)
+		!strings.ContainsAny(c.GroupId+c.ArtifactId, "${}") && versionaudit.IsMavenHardRequirement(c.Version)
 }
 
 func (c Coordinate) Compare(o Coordinate) int {

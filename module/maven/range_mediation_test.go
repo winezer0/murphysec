@@ -2,6 +2,7 @@ package maven
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -46,6 +47,45 @@ func TestMavenHardRequirementsMediateIndependentlyOfOrder(t *testing.T) {
 				}
 				if tc.issue != "" && (len(warnings) != 1 || warnings[0].Kind != scanerr.KindMavenVersionResolution || !strings.HasPrefix(warnings[0].Content, tc.issue)) {
 					t.Fatalf("missing range diagnostic: %+v", warnings)
+				}
+			})
+		}
+	}
+}
+
+func TestMavenDirectPreferenceWithTransitiveLiteralRange(t *testing.T) {
+	for _, tc := range []struct{ name, direct, want string }{
+		{"ordinary", "33.7.2-jre", "33.7.2-jre"},
+		{"strict", "[33.7.2-jre]", "33.7.2-jre"},
+		{"outside range", "9.0", "33.8.0-jre"},
+	} {
+		for _, reversed := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/reversed=%t", tc.name, reversed), func(t *testing.T) {
+				roots := fixtureDependency("target", tc.direct, "") + fixtureDependency("bridge", "1", "")
+				if reversed {
+					roots = fixtureDependency("bridge", "1", "") + fixtureDependency("target", tc.direct, "")
+				}
+				ctx := scanerr.WithCtx(context.Background())
+				resolver := mediationResolver(t, ctx, "<dependencies>"+roots+"</dependencies>",
+					fixturePom("bridge", "1", "<dependencies>"+fixtureDependency("target", "[10.+,)", "")+"</dependencies>"),
+					fixturePom("target", "9.0", ""), fixturePom("target", "33.7.2-jre", ""), fixturePom("target", "33.8.0-jre", ""))
+				tree := BuildDepTree(ctx, resolver, Coordinate{GroupId: "fixture", ArtifactId: "root", Version: "1"})
+				var visit func(*Dependency)
+				found := 0
+				visit = func(dep *Dependency) {
+					if dep.ArtifactId == "target" {
+						found++
+						if dep.Version != tc.want {
+							t.Fatalf("version=%q declaration=%q want=%q", dep.Version, dep.DeclaredVersion, tc.want)
+						}
+					}
+					for i := range dep.Children {
+						visit(&dep.Children[i])
+					}
+				}
+				visit(tree)
+				if found != 2 || len(scanerr.GetAll(ctx)) != 0 {
+					t.Fatalf("occurrences=%d diagnostics=%+v", found, scanerr.GetAll(ctx))
 				}
 			})
 		}

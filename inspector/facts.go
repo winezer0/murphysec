@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/winezer0/murphysec/v3/internal/versionaudit"
+	"github.com/winezer0/scago/versionaudit"
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/scanerr"
 )

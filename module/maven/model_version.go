@@ -3,15 +3,14 @@ package maven
 import (
 	"context"
 	"fmt"
-
-	"deps.dev/util/semver"
+	"github.com/winezer0/scago/versionaudit"
 )
 
 func (r *PomResolver) selectModelCoordinate(ctx context.Context, coordinate Coordinate) (Coordinate, error) {
 	if err := ctx.Err(); err != nil {
 		return Coordinate{}, err
 	}
-	if !hardVersionRequirement(coordinate.Version) {
+	if !versionaudit.IsMavenHardRequirement(coordinate.Version) {
 		return coordinate, nil
 	}
 	selector := versionSelector{ctx: ctx, resolver: r, catalogs: r.modelCatalogs}
@@ -32,9 +31,9 @@ func modelMatchesReference(actual, requested Coordinate) bool {
 	if !actual.Complete() || actual.Name() != requested.Name() {
 		return false
 	}
-	if !hardVersionRequirement(requested.Version) {
+	if !versionaudit.IsMavenHardRequirement(requested.Version) {
 		return actual.Version == requested.Version
 	}
-	constraint, err := semver.Maven.ParseConstraint(requested.Version)
-	return err == nil && matchesRequirements(actual.Version, []*semver.Constraint{constraint})
+	constraint, err := versionaudit.ParseMavenConstraints([]string{requested.Version})
+	return err == nil && constraint.Matches(actual.Version)
 }

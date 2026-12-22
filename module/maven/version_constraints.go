@@ -2,11 +2,10 @@ package maven
 
 import (
 	"context"
-	"strings"
 
 	"deps.dev/util/semver"
-	"github.com/winezer0/murphysec/v3/internal/versionaudit"
 	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/scago/versionaudit"
 )
 
 const (
@@ -47,38 +46,28 @@ type versionSelector struct {
 	catalogs map[pomCacheKey]versionCatalog
 }
 
-func hardVersionRequirement(version string) bool {
-	version = strings.TrimSpace(version)
-	return strings.HasPrefix(version, "[") || strings.HasPrefix(version, "(")
-}
-
 // chooseVersion intersects hard requirements; ordinary versions remain nearest
 // definition preferences. Literal endpoints are never a catalog substitute.
 func (m *versionSelector) chooseVersion(identity dependencyIdentity, requirements []versionRequirement) versionChoice {
-	var constraints []*semver.Constraint
-	var exact string
+	var raw []string
+	var hard bool
 	for _, requirement := range requirements {
-		if !hardVersionRequirement(requirement.version) {
-			continue
-		}
-		request, err := versionaudit.ParseDeclaration(versionaudit.Declaration{Ecosystem: EcoRepo.Ecosystem, Constraint: requirement.version})
-		if err != nil {
-			return versionChoice{resolved: true, issue: mavenRangeInvalid}
-		}
-		constraint, err := semver.Maven.ParseConstraint(request.Constraint)
-		if err != nil {
-			return versionChoice{resolved: true, issue: mavenRangeInvalid}
-		}
-		constraints = append(constraints, constraint)
-		if request.Exact != "" {
-			exact = request.Exact
-		}
+		raw = append(raw, requirement.version)
+		hard = hard || versionaudit.IsMavenHardRequirement(requirement.version)
 	}
-	if len(constraints) == 0 {
+	constraints, err := versionaudit.ParseMavenConstraints(raw)
+	if err != nil {
+		return versionChoice{resolved: true, issue: mavenRangeInvalid}
+	}
+	exact := constraints.Pin
+	if !hard {
 		if requirements[0].version == "" {
 			return versionChoice{resolved: true, issue: mavenVersionMissing}
 		}
 		return versionChoice{version: requirements[0].version}
+	}
+	if preferred := constraints.Preferred(raw); preferred != "" {
+		return versionChoice{version: preferred, resolved: true}
 	}
 	versions := []string{exact}
 	if exact == "" {
@@ -89,7 +78,7 @@ func (m *versionSelector) chooseVersion(identity dependencyIdentity, requirement
 	}
 	choice := versionChoice{resolved: true, issue: mavenRangeConflict}
 	for _, raw := range versions {
-		if !matchesRequirements(raw, constraints) {
+		if !constraints.Matches(raw) {
 			continue
 		}
 		comparison := semver.Maven.Compare(raw, choice.version)
@@ -98,20 +87,4 @@ func (m *versionSelector) chooseVersion(identity dependencyIdentity, requirement
 		}
 	}
 	return choice
-}
-
-func matchesRequirements(raw string, constraints []*semver.Constraint) bool {
-	if versionaudit.IsConstraint(raw) || strings.ContainsAny(raw, "${}") {
-		return false
-	}
-	version, err := semver.Maven.Parse(raw)
-	if err != nil || raw == "" {
-		return false
-	}
-	for _, constraint := range constraints {
-		if !constraint.MatchVersion(version) {
-			return false
-		}
-	}
-	return true
 }

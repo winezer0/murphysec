@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/winezer0/murphysec/v3/internal/versionaudit"
+	"github.com/winezer0/scago/versionaudit"
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/scanerr"
 )
@@ -19,11 +19,11 @@ func AuditCandidates(ctx context.Context, deps []model.DependencyItem) ([]model.
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	settings, err := (versionaudit.Settings{}).Environment()
+	settings, err := (versionaudit.Settings{}).Environment("murphysec")
 	if err != nil {
 		return nil, err
 	}
-	directory, err := settings.Directory()
+	directory, err := settings.Directory(nil)
 	if err != nil {
 		return nil, err
 	}

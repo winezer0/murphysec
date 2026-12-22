@@ -3,6 +3,7 @@ package maven
 import (
 	"context"
 	"fmt"
+	"github.com/winezer0/scago/versionaudit"
 	"sort"
 	"strings"
 
@@ -64,7 +65,7 @@ outer:
 			}
 			// A hard requirement can reject a nearer literal version. Its
 			// rewritten reference cannot supply the winner's path context.
-			if cur.RequirementVersion != cur.Version && !hardVersionRequirement(cur.RequirementVersion) {
+			if cur.RequirementVersion != cur.Version && !versionaudit.IsMavenHardRequirement(cur.RequirementVersion) {
 				omitted = append(omitted, cur)
 				continue
 			}
@@ -162,7 +163,7 @@ func (d *depAnalyzer) resolveNodeModel(ctx context.Context, coordinate Coordinat
 	if isRoot && d.mediation.project != nil {
 		return d.mediation.project
 	}
-	if coordinate.Version == "" || hardVersionRequirement(coordinate.Version) {
+	if coordinate.Version == "" || versionaudit.IsMavenHardRequirement(coordinate.Version) {
 		return nil
 	}
 	pom, err := d.resolver.ResolvePom(ctx, coordinate)
