@@ -3,6 +3,7 @@ package maven
 import (
 	"context"
 	"fmt"
+	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/versionaudit/mavenversion"
 
 	"github.com/vifraa/gopom"
@@ -21,6 +22,7 @@ type pomBuilder struct {
 	pom              *UnresolvedPom
 	repositories     []gopom.Repository
 	inferredVersions map[dependencyIdentity]string
+	declarations     map[dependencyIdentity]inventory.Declaration
 }
 
 func newPomBuilder() *pomBuilder {
@@ -62,6 +64,7 @@ func (p *pomBuilder) build() *Pom {
 		properties:       p.properties,
 		repositories:     p.repositories,
 		inferredVersions: p.resolvedInferredVersions(),
+		declarations:     p.declarations,
 	}
 }
 
@@ -139,6 +142,12 @@ func (r *resolveContext) resolveRawModel(ctx context.Context, rawPom *Unresolved
 	builder.parentCoordinate = rawPom.ParentCoordinate()
 	r.resolveInheritance(ctx, builder)
 	_ = r.resolveCoordinate(builder)
+	builder.declarations = map[dependencyIdentity]inventory.Declaration{}
+	for _, dep := range builder.deps.listAll() {
+		identity := identityOf((Pom{properties: builder.properties}).resolveDependencyProperty(dep))
+		source := builder.deps.sources[identityOf(dep)]
+		builder.declarations[identity] = inventory.Declaration{Version: dep.Version, Evidence: []inventory.Reference{mavenDeclarationReference(source)}}
+	}
 	ctx = withRepositories(ctx, builder.repositories)
 	// Resolve identity properties before matching management to declarations.
 	builder.deps.mergeProperty(builder.properties)
@@ -169,7 +178,7 @@ func (r *resolveContext) resolveDependencyManagementImport(ctx context.Context, 
 			}
 			continue
 		}
-		builder.depms.importManagement(np.ListDependencyManagements())
+		builder.depms.importManagement(np)
 	}
 }
 
@@ -212,6 +221,13 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 	utils.Reverse(poms)
 	for _, pom := range poms {
 		project := pom.Project
+		source := pom.Path
+		if source == "" {
+			source = pom.evidencePath
+		}
+		if source == "" {
+			source = pom.Coordinate().String()
+		}
 
 		// merge property
 		builder.properties.PutMap(project.Properties.Entries)
@@ -221,15 +237,17 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 		}
 
 		// merge dependency management
-		builder.depms.mergeManagement(project.DependencyManagement.Dependencies)
+		builder.depms.mergeManagement(project.DependencyManagement.Dependencies, source)
 		for _, profile := range profiles {
-			builder.depms.mergeManagement(profile.DependencyManagement.Dependencies)
+			builder.depms.mergeManagement(profile.DependencyManagement.Dependencies, source)
 		}
 
 		// merge dependencies
 		builder.mergeSourceDependencies(project.Dependencies, pom.inferredVersions)
+		builder.recordDependencySources(project.Dependencies, source)
 		for _, profile := range profiles {
 			builder.mergeSourceDependencies(profile.Dependencies, nil)
+			builder.recordDependencySources(profile.Dependencies, source)
 		}
 	}
 

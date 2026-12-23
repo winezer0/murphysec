@@ -11,7 +11,8 @@ import (
 // dependencyOccurrence retains incoming declaration/path evidence separately
 // from the selected occurrence whose POM contributes effective descendants.
 type dependencyOccurrence struct {
-	Diagnostics []inventory.Diagnostic
+	Evidence, VersionEvidence []inventory.Reference
+	Diagnostics               []inventory.Diagnostic
 	Coordinate
 	Children                                             []*dependencyOccurrence
 	Parent, Selected                                     *dependencyOccurrence
@@ -151,6 +152,10 @@ func (g effectiveDependencyGraph) project(root *dependencyOccurrence, scopes map
 			dep.DeclaredVersion = edge.occurrence.DeclaredVersion
 			dep.DeclaredScope = edge.occurrence.DeclaredScope
 			dep.VersionSource = edge.occurrence.VersionSource
+			dep.Evidence = append([]inventory.Reference(nil), edge.occurrence.Evidence...)
+			dep.VersionEvidence = append([]inventory.Reference(nil), edge.occurrence.VersionEvidence...)
+			dep.Optional = edge.occurrence.Optional
+			dep.Exclusions = append([]string(nil), edge.occurrence.DeclaredExclusions...)
 			child := &output{dependency: dep, node: edge.target, test: current.test || dep.Scope == scopeTest}
 			current.children = append(current.children, child)
 			queue = append(queue, child)

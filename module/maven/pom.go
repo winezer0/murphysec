@@ -8,14 +8,17 @@ import (
 	"github.com/vifraa/gopom"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/scanerr"
+	"github.com/winezer0/scago/inventory"
 	"golang.org/x/text/encoding/ianaindex"
 	"io"
 	"os"
 )
 
 type UnresolvedPom struct {
-	Project           *gopom.Project
-	Path              string
+	Project *gopom.Project
+	Path    string
+	// evidencePath records repository storage without enabling relative-parent resolution.
+	evidencePath      string
 	sourceParent      *sourceParent
 	inferredVersions  map[dependencyIdentity]string
 	versionExpression string
@@ -60,6 +63,7 @@ type Pom struct {
 	properties       *properties
 	repositories     []gopom.Repository
 	inferredVersions map[dependencyIdentity]string
+	declarations     map[dependencyIdentity]inventory.Declaration
 }
 
 // ListDependencies 返回全部已解析属性的依赖

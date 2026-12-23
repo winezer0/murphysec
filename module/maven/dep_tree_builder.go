@@ -51,6 +51,7 @@ func (d *depAnalyzer) analyze(coordinate Coordinate) *Dependency {
 		byArtifact: map[dependencyArtifact][]dependencyTraversal{},
 	}
 	var rootManagement map[dependencyIdentity]gopom.Dependency
+	var rootPom *Pom
 outer:
 	for q.Len() > 0 {
 		if d.Context.Err() != nil {
@@ -94,16 +95,25 @@ outer:
 			continue
 		}
 		if isRoot {
+			rootPom = pom
 			rootManagement = projectManagement(pom)
 			r.Identity = identityOf(gopom.Dependency{GroupID: pom.GroupId, ArtifactID: pom.ArtifactId, Type: pom.project.Packaging})
 			selectedOccurrences[dependencyArtifact{r.Identity, r.Version}] = r
 		}
 		for _, dep := range pom.ListDependencies() {
 			identity := identityOf(dep)
+			declaration := pom.dependencyDeclaration(dep)
+			var versionEvidence []inventory.Reference
+			if declaration.Version != dep.Version {
+				versionEvidence = append(versionEvidence, pom.managementEvidence(identity)...)
+			}
 			// Only the scanned project's effective management controls its
 			// transitive graph. Library management is already applied by its POM
 			// resolver and must not leak into unrelated descendant libraries.
 			if !isRoot {
+				if managed := rootManagement[identity]; managed.Version != "" && managed.Version != dep.Version {
+					versionEvidence = append(versionEvidence, rootPom.managementEvidence(identity)...)
+				}
 				dep = manageTransitiveDependency(dep, rootManagement[identity])
 			}
 			declaredScope := dep.Scope
@@ -119,12 +129,14 @@ outer:
 			childCtx := withRepositories(cur.ctx, pom.repositories)
 			requirement := versionRequirement{version: dep.Version, ctx: childCtx}
 			choice := d.selectDependency(verKey, requirement)
-			declaredVersion, versionSource := dep.Version, choice.source()
+			declaredVersion, versionSource := declaration.Version, choice.source()
 			if inferred := pom.inferredVersions[identity]; versionSource == "" && inferred != "" && inferred == dep.Version {
 				declaredVersion, versionSource = "", model.VersionSourceResolved
 			}
 			depCoordinate.Version = choice.version
 			child := &dependencyOccurrence{
+				Evidence:           append([]inventory.Reference(nil), declaration.Evidence...),
+				VersionEvidence:    versionEvidence,
 				Coordinate:         depCoordinate,
 				Exclusion:          newExclusionMap(cur.Exclusion, dep.Exclusions),
 				Parent:             cur,
