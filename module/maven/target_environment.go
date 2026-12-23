@@ -59,6 +59,9 @@ func targetActivationMatches(a gopom.Activation, target inventory.MavenEnvironme
 }
 
 func selectTargetMavenProfiles(ctx context.Context, project *gopom.Project, pomPath string, target inventory.MavenEnvironment) []gopom.Profile {
+	if scenario := mavenversion.ScenarioFrom(ctx); scenario != nil {
+		return scenarioMavenProfiles(ctx, project, pomPath, target, scenario)
+	}
 	if pomPath == "" {
 		// Repository models have no source file, but their inherited coordinate
 		// still identifies the POM which owns the activation condition.
@@ -97,6 +100,51 @@ func selectTargetMavenProfiles(ctx context.Context, project *gopom.Project, pomP
 	}
 	if !definite {
 		active = append(active, defaults...)
+	}
+	return active
+}
+
+func scenarioMavenProfiles(ctx context.Context, project *gopom.Project, path string, target inventory.MavenEnvironment, scenario *mavenversion.Scenario) []gopom.Profile {
+	explicit, disabled, _ := parseMavenProfileArgs(mavenProfileArgs(ctx))
+	target.Properties = mavenProfileProperties(ctx, mavenProfileArgs(ctx))
+	if path == "" {
+		path = (UnresolvedPom{Project: project}).Coordinate().String()
+	}
+	var active, defaults []gopom.Profile
+	for _, profile := range project.Profiles {
+		if disabled[profile.ID] {
+			continue
+		}
+		if explicit[profile.ID] {
+			active = append(active, profile)
+			continue
+		}
+		a := profile.Activation
+		matches := true
+		if a.JDK != "" {
+			matches = scenario.JDK(a.JDK)
+			d := scenario.ProfileDecision(path, profile.ID, a.JDK, matches)
+			scanerr.Add(ctx, scanerr.Param{Kind: d.Code, Content: d.Message, POM: d.POM, Profile: d.Profile, Evidence: d.Evidence, UnknownConditions: d.UnknownConditions, Information: d.CoverageImpact == inventory.CoverageNone})
+			a.JDK = ""
+		}
+		unknowns := targetActivationUnknowns(a, target)
+		if matches && len(unknowns) > 0 {
+			matches = scenario.Choose(fmt.Sprintf("profile:%s:%s:%+v", path, profile.ID, a))
+		}
+		name := strings.TrimPrefix(a.Property.Name, "!")
+		_, configured := target.Properties[name]
+		if name != "" && !(strings.HasPrefix(name, "env.") && !configured) {
+			matches = matches && matchesActivationProperty(a.Property, target.Properties)
+		}
+		hasCondition := profile.Activation.JDK != "" || name != "" || len(unknowns) > 0
+		if matches && hasCondition {
+			active = append(active, profile)
+		} else if profile.Activation.ActiveByDefault {
+			defaults = append(defaults, profile)
+		}
+	}
+	if len(active) == 0 {
+		return defaults
 	}
 	return active
 }

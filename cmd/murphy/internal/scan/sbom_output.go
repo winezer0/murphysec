@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/repeale/fp-go"
 	"github.com/samber/lo"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/inspector"
@@ -87,14 +86,26 @@ func (o *outputOptions) print(ctx context.Context, task *model.ScanTask) (err er
 // cannot tell a degraded graph from a complete one will trust an incomplete
 // dependency list.
 func scanWarningCodes(ctx context.Context) []string {
-	return lo.Uniq(fp.Map(func(it scanerr.Param) string { return it.Kind })(scanerr.GetAll(ctx)))
+	var codes []string
+	for _, item := range scanerr.GetAll(ctx) {
+		if !item.Information {
+			codes = append(codes, item.Kind)
+		}
+	}
+	return lo.Uniq(codes)
 }
 
 func scanWarningDetails(ctx context.Context) []string {
-	return lo.Uniq(fp.Map(func(it scanerr.Param) string {
-		if it.Content == "" {
-			return it.Kind
+	var details []string
+	for _, item := range scanerr.GetAll(ctx) {
+		if item.Information {
+			continue
 		}
-		return it.Kind + ": " + it.Content
-	})(scanerr.GetAll(ctx)))
+		message := item.Kind
+		if item.Content != "" {
+			message += ": " + item.Content
+		}
+		details = append(details, message)
+	}
+	return lo.Uniq(details)
 }

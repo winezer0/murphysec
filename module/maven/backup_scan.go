@@ -5,11 +5,20 @@ import (
 	"fmt"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/scanerr"
+	"github.com/winezer0/scago/inventory"
+	"github.com/winezer0/scago/versionaudit/mavenversion"
 	"go.uber.org/zap"
 	"path/filepath"
 )
 
 func BackupResolve(ctx context.Context, projectDir string) (*DepsMap, error) {
+	if target, ok := ctx.Value(targetEnvironmentKey{}).(inventory.MavenEnvironment); ok && (target.JDK != "" || target.JDKPolicy != "") && mavenversion.ScenarioFrom(ctx) == nil {
+		return resolveTargetScenarios(ctx, projectDir, target)
+	}
+	return backupResolve(ctx, projectDir)
+}
+
+func backupResolve(ctx context.Context, projectDir string) (*DepsMap, error) {
 	projectDir, err := filepath.Abs(projectDir)
 	if err != nil {
 		return nil, err

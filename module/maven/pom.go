@@ -9,6 +9,7 @@ import (
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/scago/inventory"
+	"github.com/winezer0/scago/versionaudit/mavenversion"
 	"golang.org/x/text/encoding/ianaindex"
 	"io"
 	"os"
@@ -129,6 +130,7 @@ func readUnresolvedPomFile(ctx context.Context, path string) (*UnresolvedPom, er
 		return nil, e
 	}
 	project.Path = path
+	recordJavaDeclarations(ctx, data, path)
 	reportMavenModelCapabilities(ctx, project.Project)
 	return project, nil
 }
@@ -139,6 +141,16 @@ func parseUnresolvedPom(data []byte) (*UnresolvedPom, error) {
 		return nil, err
 	}
 	return &UnresolvedPom{Project: &project.Project, sourceParent: project.Parent, versionExpression: project.Project.Version}, nil
+}
+
+func recordJavaDeclarations(ctx context.Context, data []byte, path string) {
+	diagnostics, candidates := mavenversion.JavaDeclarations(data, path)
+	for _, d := range diagnostics {
+		scanerr.Add(ctx, scanerr.Param{Kind: d.Code, Content: d.Message, POM: path, Profile: d.Profile, Evidence: d.Evidence, Information: true})
+	}
+	if scenario := mavenversion.ScenarioFrom(ctx); scenario != nil {
+		scenario.Candidates(candidates)
+	}
 }
 
 // sourceProject retains Maven 4 declarations omitted by the dependency's model.

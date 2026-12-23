@@ -330,13 +330,13 @@ func matchesActivationProperty(a gopom.ActivationProperty, properties map[string
 		return !exists
 	}
 	value, exists := activationPropertyValue(name, properties)
-	if !exists {
-		return false
-	}
 	if a.Value == "" {
-		return true
+		return exists
 	}
 	negated := strings.HasPrefix(a.Value, "!")
+	if !exists {
+		return negated
+	}
 	match := value == strings.TrimPrefix(a.Value, "!")
 	return match != negated
 }

@@ -1,3 +1,10 @@
+## 2026-12-24: Maven target scenarios and conditional inventory
+
+- Target JDK lists and `java>=7/v1` use shared scago native-Maven predicates. Each hypothesis rebuilds native POM/resolver state and mediates independently; completed dependency paths are merged afterwards with declaration conditions. No component-specific filtering or source POM editing.
+- Local and repository POM Java declarations retain original/profile evidence and contribute candidates to fallback analysis. Information diagnostics never turn a complete CLI scan into a partial result; unsupported predicates retain coverage warnings.
+- The existing environment JSON CLI accepts the policy and exposes the shared `--maven-target-scenarios-v1` assertion. Official old binaries remain separate and are not assumed capable.
+- Targeted Maven/SBOM tests and source-built CLI/SDK parity passed using the four-module TanSpec workspace. Parent-managed XStream jdk4 and ordinary Xerces control fixtures passed. No release or permanent local module replacement was made.
+
 ## 2026-12-24: Distinguish property expansion from management injection
 
 - TanSpec's real cross-engine decision comparison found unused BOM evidence on property-based declarations: comparing raw ${...} syntax with the effective value treated interpolation as management. Version selection and package sets were unchanged, but the decision provenance was incorrect. A public synthetic property-not-managed-bom project fails against the old evidence and agrees with real Maven/OpenSCA after the fix.
