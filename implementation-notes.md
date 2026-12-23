@@ -1,3 +1,11 @@
+## 2026-12-23: Duplicate BOM imports, incomplete declarations and Python evidence
+
+- Root cause of the real SLF4J disagreement: dynamic-datasource 4.6.0 repeats the Spring Boot BOM import (3.5.16, then 3.5.7). Ordinary dependency normalization incorrectly selected the last import. Maven 3.10.3's model builder at dependency-model validation level selects the first imported BOM; ordinary dependency duplicate normalization remains separate. Both import orders have regression coverage.
+- An empty or uninterpolated version declaration no longer enters package-wide version mediation. It remains an unresolved occurrence with an attached coverage diagnostic; a separate concrete transitive occurrence retains its own version and source. The previously failing missing-direct/concrete-transitive regression now passes.
+- Python retains its existing import-discovery and distribution-name behavior. Source references now record manifest/import/installation origin, original module spelling, relative file path, available one-based import line and why a version is unavailable. Manifest evidence is keyed by its exact declaration, preventing a version from being attributed to a different requirements file. Unresolved declarations have a deterministic ordering.
+- Native inventory exports retain declaration source references. Maven and inspector package tests passed; Python tests and targeted vet passed through TanSpec's local go.work against the amended scago contract. No mediation capability was extracted or shared.
+- Real next replay: hk-ft-videocenter now has 112 dependency components in each engine, with identical PURL sets; SLF4J is 2.0.18, and commons-pool2's unresolved direct occurrence remains separate from transitive 2.12.1. The private project parent is unavailable locally, so this is not a claim that the entire Maven project builds successfully.
+
 ## 2026-12-23: 16-character inventory identity release candidate
 
 - Pinned scago v0.1.2; MurphySec uses the shared inventory identity generator without a duplicate ID implementation.

@@ -29,3 +29,20 @@ func parsePyImport(input string) []string {
 	}
 	return rs
 }
+
+// originalPythonImport retains the full module spelling while dependency
+// identification continues to use the existing top-level import heuristic.
+func originalPythonImport(line, name string) string {
+	fields := strings.Fields(line)
+	if len(fields) > 1 && fields[0] == "from" {
+		return fields[1]
+	}
+	imports := strings.TrimPrefix(pyImportPattern1.FindString(line), "import")
+	for _, value := range strings.Split(imports, ",") {
+		value = strings.TrimSpace(value)
+		if strings.Split(value, ".")[0] == name {
+			return value
+		}
+	}
+	return name
+}

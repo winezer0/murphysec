@@ -54,6 +54,25 @@ func (p *pomDependencySet) mergeAll(b []gopom.Dependency, override bool, ignoreI
 	}
 }
 
+// mergeManagement keeps the first repeated BOM import within one source list.
+// Maven does not apply ordinary dependency duplicate normalization to imports.
+// Parent/child dominance is still handled by mergeAll across source lists.
+func (p *pomDependencySet) mergeManagement(dependencies []gopom.Dependency) {
+	var declarations []gopom.Dependency
+	imports := map[dependencyIdentity]bool{}
+	for _, dependency := range dependencies {
+		identity := identityOf(dependency)
+		if dependency.Scope == scopeImport {
+			if imports[identity] {
+				continue
+			}
+			imports[identity] = true
+		}
+		declarations = append(declarations, dependency)
+	}
+	p.mergeAll(declarations, true, false)
+}
+
 // importManagement adds complete entries only. BOM imports never fill fields
 // of explicit management or of an earlier BOM's winning entry.
 func (p *pomDependencySet) importManagement(dependencies []gopom.Dependency) {

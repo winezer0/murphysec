@@ -137,6 +137,11 @@ outer:
 				VersionSource:      versionSource,
 				ctx:                childCtx,
 			}
+			if dep.Version == "" || strings.Contains(dep.Version, "${") {
+				warning := scanerr.Param{Kind: scanerr.KindMavenVersionResolution, Content: fmt.Sprintf(mavenVersionDiagnostic, choice.issue, identity.group, identity.artifact, identity.typ, identity.classifier), Attached: true}
+				child.Diagnostics = append(child.Diagnostics, warning.Diagnostic())
+				scanerr.Add(d.Context, warning)
+			}
 			for _, excluded := range dep.Exclusions {
 				child.DeclaredExclusions = append(child.DeclaredExclusions, excluded.GroupID+":"+excluded.ArtifactID)
 			}
@@ -199,6 +204,11 @@ func metadataWarning(coordinate Coordinate, err error) scanerr.Param {
 }
 
 func (d *depAnalyzer) selectDependency(identity dependencyIdentity, requirement versionRequirement) versionChoice {
+	// An incomplete model is evidence about this occurrence, not a version
+	// preference capable of suppressing concrete declarations on other paths.
+	if requirement.version == "" || strings.Contains(requirement.version, "${") {
+		return versionChoice{resolved: true, issue: mavenVersionMissing}
+	}
 	d.requirements[identity] = append(d.requirements[identity], requirement)
 	if choice, ok := d.versionChosen[identity]; ok {
 		return choice

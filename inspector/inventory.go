@@ -159,7 +159,7 @@ func retainModuleEvidence(document *inventory.Document, module model.Module, mod
 			if dep.VersionSource == model.VersionSourceResolved && dep.DeclaredVersion != "" && dep.CompVersion != "" && dep.DeclaredVersion != dep.CompVersion {
 				document.Decisions = append(document.Decisions, inventory.Decision{Kind: inventory.DecisionMediation, NodeID: node.ID, DeclarationIDs: []string{declaration.ID}, Original: dep.DeclaredVersion, Effective: dep.CompVersion, Context: node.Context, Evidence: []inventory.Reference{evidence}})
 			}
-			target.Evidence = append(target.Evidence, evidence)
+			target.Evidence = append(target.Evidence, declaration.Evidence...)
 			target.Direct = target.Direct || component.Direct
 		}
 		for i := range dep.Dependencies {

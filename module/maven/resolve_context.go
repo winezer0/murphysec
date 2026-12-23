@@ -221,9 +221,9 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 		}
 
 		// merge dependency management
-		builder.depms.mergeAll(project.DependencyManagement.Dependencies, true, false)
+		builder.depms.mergeManagement(project.DependencyManagement.Dependencies)
 		for _, profile := range profiles {
-			builder.depms.mergeAll(profile.DependencyManagement.Dependencies, true, false)
+			builder.depms.mergeManagement(profile.DependencyManagement.Dependencies)
 		}
 
 		// merge dependencies
