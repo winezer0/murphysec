@@ -32,3 +32,40 @@ func TestMavenDeclarationSurvivesMediationAndManagement(t *testing.T) {
 		})
 	}
 }
+
+func TestMavenDecisionEvidenceRequiresActualManagementInjection(t *testing.T) {
+	deps := func(s string) string { return "<dependencies>" + s + "</dependencies>" }
+	managed := func(s string) string { return "<dependencyManagement>" + deps(s) + "</dependencyManagement>" }
+	bomImport := managed(fixtureDependency("bom", "2", "<type>pom</type><scope>import</scope>"))
+	properties := "<properties><target.version>2</target.version></properties>"
+	for _, tc := range []struct {
+		name, root, raw, effective, manager string
+		transitive                          bool
+	}{
+		{"property only", properties + bomImport + deps(fixtureDependency("target", "${target.version}", "")), "${target.version}", "2", "", false},
+		{"literal only", bomImport + deps(fixtureDependency("target", "2", "")), "2", "2", "", false},
+		{"injected BOM", bomImport + deps(fixtureDependency("target", "", "")), "", "2", "fixture:bom:2", false},
+		{"root override", managed(fixtureDependency("target", "3", "")) + deps(fixtureDependency("left", "1", "")), "${target.version}", "3", "fixture:root:1", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tree := mediationTree(t, tc.root,
+				fixturePom("bom", "2", "<packaging>pom</packaging>"+managed(fixtureDependency("target", "2", ""))),
+				fixturePom("left", "1", properties+bomImport+deps(fixtureDependency("target", "${target.version}", ""))),
+				fixturePom("target", "2", ""), fixturePom("target", "3", ""))
+			dep := tree.Children[0]
+			if tc.transitive {
+				dep = dep.Children[0]
+			}
+			if dep.Version != tc.effective || dep.DeclaredVersion != tc.raw {
+				t.Fatalf("version selection changed: %+v", dep)
+			}
+			if tc.manager == "" {
+				if len(dep.VersionEvidence) != 0 {
+					t.Fatalf("unused management attributed to decision: %+v", dep.VersionEvidence)
+				}
+			} else if len(dep.VersionEvidence) != 1 || dep.VersionEvidence[0].Location.Path != tc.manager {
+				t.Fatalf("actual management source missing: %+v", dep.VersionEvidence)
+			}
+		})
+	}
+}

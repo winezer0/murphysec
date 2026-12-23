@@ -60,10 +60,11 @@ type Pom struct {
 	// dependencyManagement
 	depmSet *pomDependencySet
 	Coordinate
-	properties       *properties
-	repositories     []gopom.Repository
-	inferredVersions map[dependencyIdentity]string
-	declarations     map[dependencyIdentity]inventory.Declaration
+	properties        *properties
+	repositories      []gopom.Repository
+	inferredVersions  map[dependencyIdentity]string
+	declarations      map[dependencyIdentity]inventory.Declaration
+	appliedManagement map[dependencyIdentity]bool
 }
 
 // ListDependencies 返回全部已解析属性的依赖

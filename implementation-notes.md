@@ -1,3 +1,9 @@
+## 2026-12-24: Distinguish property expansion from management injection
+
+- TanSpec's real cross-engine decision comparison found unused BOM evidence on property-based declarations: comparing raw ${...} syntax with the effective value treated interpolation as management. Version selection and package sets were unchanged, but the decision provenance was incorrect. A public synthetic property-not-managed-bom project fails against the old evidence and agrees with real Maven/OpenSCA after the fix.
+- Capture appliedManagement on the effective model immediately before dependency-management injection, after property interpolation and BOM resolution. Traversal consumes that explicit result instead of reconstructing management use from raw syntax. Actual root version overrides retain their own management source. This changes provenance only; no mediation algorithm, public schema, dependency pin or scago extraction is added.
+- Four native unit cases cover property-only, literal-only, injected BOM and transitive root override. Maven/inspector suites and vet pass. TanSpec verifies 27 real-Maven scenarios and 22 Worker/SQLite cases; three real Java rescans retain dependency counts 112/309/192, deduplicated query counts 99/281/192 and exact 8/2/1 vulnerability associations. Former decision-source differences 15/13/15 are eliminated. Local go.work integration only; no main merge or tag.
+
 ## 2026-12-24: Preserve Maven declaration and management provenance
 
 - Root cause: effective model management overwrote source versions before dependency collection; conversion copied DeclaredVersion only for some resolution sources, so ordinary nearest/first mediation then replaced losing declarations with the selected version. Capture per-identity source declarations before property/management injection, retain management-owner paths through inheritance/BOM imports, and carry incoming-edge evidence through effective-graph projection and native inventory decisions.

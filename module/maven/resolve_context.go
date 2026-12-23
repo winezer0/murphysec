@@ -154,9 +154,19 @@ func (r *resolveContext) resolveRawModel(ctx context.Context, rawPom *Unresolved
 	builder.depms.mergeProperty(builder.properties)
 	// resolve & merge dependencyManagement.type==import
 	r.resolveDependencyManagementImport(ctx, builder)
+	// Track actual version injection after interpolation. A raw property
+	// expression differing from its effective value does not imply management.
+	appliedManagement := map[dependencyIdentity]bool{}
+	for _, dep := range builder.deps.listAll() {
+		identity := identityOf(dep)
+		if managed, exists := builder.depms.m.Get(identity); exists && dep.Version == "" && managed.Version != "" {
+			appliedManagement[identity] = true
+		}
+	}
 	// merge dependencyManagement into dependencies
 	builder.deps.mergeAll(builder.depms.listAll(), false, true)
 	pom := builder.build()
+	pom.appliedManagement = appliedManagement
 	pom.diagnostics = scanerr.GetAll(ctx)
 	for _, warning := range pom.diagnostics {
 		warning.Attached = true

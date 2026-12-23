@@ -104,7 +104,7 @@ outer:
 			identity := identityOf(dep)
 			declaration := pom.dependencyDeclaration(dep)
 			var versionEvidence []inventory.Reference
-			if declaration.Version != dep.Version {
+			if pom.appliedManagement[identity] {
 				versionEvidence = append(versionEvidence, pom.managementEvidence(identity)...)
 			}
 			// Only the scanned project's effective management controls its
