@@ -10,6 +10,7 @@ import (
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/inspector"
 	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/sca"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/scago/inventory"
 	"io"
@@ -49,12 +50,11 @@ func (o *outputOptions) print(ctx context.Context, task *model.ScanTask) (err er
 	}()
 
 	if o.format.String() == inventory.FormatJSON {
-		document, e := inspector.BuildInventory(task)
+		// The SDK owns diagnostic attribution and aggregation for both entry points.
+		result := &sca.Result{ProjectPath: task.ProjectPath, Modules: task.Modules, Warnings: scanerr.GetAll(ctx)}
+		document, e := result.Inventory()
 		if e != nil {
 			return e
-		}
-		for _, warning := range scanerr.GetAll(ctx) {
-			document.Diagnostics = append(document.Diagnostics, warning.Diagnostic())
 		}
 		data, e := inventory.Marshal(document)
 		if e != nil {
