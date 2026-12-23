@@ -592,3 +592,8 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 - Resolved POMs retain typed native diagnostics, including inherited parent/BOM warnings. Final effective dependency occurrences carry these records into model.DependencyItem and the common inventory. Missing POMs retain their coordinate and typed failure reason. Project-model issues remain unscoped; unknown attribution stays incomplete.
 - The native Attached flag identifies graph-owned warnings for exact structured de-duplication. It is not serialized. Final graph records replace their duplicate global warning; task-level records are never discarded by wording or Profile name. Generic unresolved-version DiagnosticID references are bound to actual common nodes/declarations.
 - Tests cover shared test/production paths, repeated model-cache hits, final mediation, parent/BOM failures, native inventory and existing Maven regressions. Module/maven statement coverage was 86.5%, sca 80.6%, inspector 70.2%. Local integration used TanSpec's existing isolated workspace; no published dependency version or release is claimed.
+
+## 2026-12-23: Unified inventory v3.22.9 acceptance
+
+- Fast-forwarded `feat/unified-inventory` into main. The released module dependency now uses scago v0.1.1, which contains the shared diagnostic contract and compact 32-character internal identities.
+- Verified independently of `go.work`: `GOWORK=off go test ./...` passed 941 tests across 71 packages; `GOWORK=off go vet ./...` passed.
