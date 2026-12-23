@@ -1,3 +1,9 @@
+## 2026-12-23: Repository POM ownership acceptance
+
+- Browser readback exposed unknown-activation diagnostics with an empty POM for fetched models. The model already contains its Maven coordinate; retain the original source path when present, otherwise use the complete coordinate with inherited parent group/version. This preserves distinct owners during shared diagnostic normalization rather than collapsing unrelated parent POMs. No activation or dependency-selection rule changed.
+- Source-file and repository-model ownership tests pass. Maven, SDK and scan-command suites and Maven vet pass. Real hk-media-structured-platform-main SDK/CLI parity passes for both unknown JDK and JDK25: 309 component identities per entry point, respectively 276 and 112 identical diagnostics. Increased counts represent retained distinct owners; components remain unchanged. TanSpec's real SQLite/API/report/browser readback confirms no unknown-activation diagnostic lacks its available POM owner.
+- Acceptance build correction: ./cmd/murphy is an importable command package, so go build -o produced an archive despite the .exe suffix. Building the repository root produces the actual executable. Re-ran both real SDK/CLI cases successfully; no runtime workaround was added. Local feature-branch source only; no release or main merge.
+
 ## 2026-12-22: Structured Maven diagnostics and explicit target environment
 
 - SDK and inventory CLI export one scanerr.Param.Diagnostic mapping, retaining stable codes, POM, Profile and unknown conditions. build_disabled is a policy notice with no coverage impact; real warnings retain incomplete coverage. HTTP status and invalid parser failures preserve typed causes through repository fallback.

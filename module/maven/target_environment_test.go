@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/vifraa/gopom"
+	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/scago/inventory"
 )
 
@@ -24,6 +25,25 @@ func TestTargetEnvironmentRemainsExplicitAndFrozen(t *testing.T) {
 	}
 	if got := mavenProfileProperties(ctx, nil)["env.TARGET"]; got != "release" {
 		t.Fatalf("target properties changed: %q", got)
+	}
+}
+
+func TestTargetProfileDiagnosticKeepsModelOwner(t *testing.T) {
+	for _, tc := range []struct {
+		name, path, want string
+	}{
+		{name: "source file", path: "module/pom.xml", want: "module/pom.xml"},
+		{name: "repository model", want: "org.example:child:1.2"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := scanerr.WithCtx(WithTargetEnvironment(context.Background(), inventory.MavenEnvironment{}))
+			project := &gopom.Project{ArtifactID: "child", Parent: gopom.Parent{GroupID: "org.example", Version: "1.2"}, Profiles: []gopom.Profile{{ID: "target", Activation: gopom.Activation{JDK: "25"}}}}
+			selectTargetMavenProfiles(ctx, project, tc.path, inventory.MavenEnvironment{})
+			diagnostics := scanerr.GetAll(ctx)
+			if len(diagnostics) != 1 || diagnostics[0].POM != tc.want || diagnostics[0].Profile != "target" {
+				t.Fatalf("lost model owner: %+v", diagnostics)
+			}
+		})
 	}
 }
 

@@ -59,6 +59,14 @@ func targetActivationMatches(a gopom.Activation, target inventory.MavenEnvironme
 }
 
 func selectTargetMavenProfiles(ctx context.Context, project *gopom.Project, pomPath string, target inventory.MavenEnvironment) []gopom.Profile {
+	if pomPath == "" {
+		// Repository models have no source file, but their inherited coordinate
+		// still identifies the POM which owns the activation condition.
+		coordinate := (UnresolvedPom{Project: project}).Coordinate()
+		if coordinate.modelReferenceComplete() {
+			pomPath = coordinate.String()
+		}
+	}
 	args := mavenProfileArgs(ctx)
 	explicit, disabled, _ := parseMavenProfileArgs(args)
 	target.Properties = mavenProfileProperties(ctx, args)
