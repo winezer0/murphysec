@@ -74,8 +74,8 @@ jobs:
       - name: Download Go modules
         run: go mod download
 
-      - name: Test local version audit, inspectors and parsers
-        run: go test -mod=readonly ./internal/versionaudit ./inspector ./module/... ./cmd/murphy/internal/scan ./sca ./cmd/murphy
+      - name: Test shared version audit, inspectors and parsers
+        run: go test -mod=readonly github.com/winezer0/scago/versionaudit/... ./inspector ./module/... ./cmd/murphy/internal/scan ./sca ./cmd/murphy
 
   build:
     needs: [resolve-version, test]
