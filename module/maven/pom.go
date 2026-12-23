@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/vifraa/gopom"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/scanerr"
 	"golang.org/x/text/encoding/ianaindex"
 	"io"
 	"os"
@@ -48,8 +49,9 @@ func (u UnresolvedPom) ParentCoordinate() *Coordinate {
 }
 
 type Pom struct {
-	dir     string
-	project *gopom.Project
+	diagnostics []scanerr.Param
+	dir         string
+	project     *gopom.Project
 	// dependencies
 	depSet *pomDependencySet
 	// dependencyManagement

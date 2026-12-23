@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/scanerr"
 	"go.uber.org/zap"
 )
 
@@ -63,7 +64,16 @@ func (r *PomResolver) ResolvePom(ctx context.Context, coordinate Coordinate) (*P
 	}
 	c := newResolveContext(ctx)
 	c.resolver = r
-	pom, err := c._resolve(ctx, coordinate)
+	modelContext := scanerr.WithCtx(ctx)
+	pom, err := c._resolve(modelContext, coordinate)
+	warnings := scanerr.GetAll(modelContext)
+	for _, warning := range warnings {
+		warning.Attached = true
+		scanerr.Add(ctx, warning)
+	}
+	if pom != nil {
+		pom.diagnostics = warnings
+	}
 	if err != nil {
 		if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
 			r.resolvedCache.storeErr(key, err)

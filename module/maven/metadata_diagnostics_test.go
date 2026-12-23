@@ -18,7 +18,7 @@ func TestFetcherPreservesMetadataFailureCode(t *testing.T) {
 		body, code string
 	}{
 		{"authentication", http.StatusUnauthorized, "", inventory.MetadataAuthentication},
-		{"forbidden", http.StatusForbidden, "", inventory.MetadataAuthentication},
+		{"forbidden", http.StatusForbidden, "", inventory.MetadataAuthorization},
 		{"invalid POM", http.StatusOK, "<project>", inventory.MetadataInvalid},
 	} {
 		t.Run(test.name, func(t *testing.T) {

@@ -132,6 +132,8 @@ func (r *resolveContext) _resolve(ctx context.Context, coordinate Coordinate) (*
 // resolveRawModel evaluates a source model without treating its identity as a
 // repository reference. Invalid project versions do not prevent dependency audit.
 func (r *resolveContext) resolveRawModel(ctx context.Context, rawPom *UnresolvedPom) *Pom {
+	parentContext := ctx
+	ctx = scanerr.WithCtx(ctx)
 	builder := newPomBuilder()
 	builder.pom = rawPom
 	builder.parentCoordinate = rawPom.ParentCoordinate()
@@ -145,7 +147,13 @@ func (r *resolveContext) resolveRawModel(ctx context.Context, rawPom *Unresolved
 	r.resolveDependencyManagementImport(ctx, builder)
 	// merge dependencyManagement into dependencies
 	builder.deps.mergeAll(builder.depms.listAll(), false, true)
-	return builder.build()
+	pom := builder.build()
+	pom.diagnostics = scanerr.GetAll(ctx)
+	for _, warning := range pom.diagnostics {
+		warning.Attached = true
+		scanerr.Add(parentContext, warning)
+	}
+	return pom
 }
 
 func (r *resolveContext) resolveDependencyManagementImport(ctx context.Context, builder *pomBuilder) {
@@ -157,7 +165,7 @@ func (r *resolveContext) resolveDependencyManagementImport(ctx context.Context, 
 		np, e := r._resolve(ctx, coordinate)
 		if e != nil {
 			if ctx.Err() == nil {
-				scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindInspectorFailed, Content: fmt.Sprintf(missingPomMetadata, coordinate)})
+				scanerr.Add(ctx, metadataWarning(coordinate, e))
 			}
 			continue
 		}
@@ -187,7 +195,7 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 		if e != nil {
 			logger.Warn("Fetch parent failed", zap.Any("coordinate", *coordinate), zap.Error(e))
 			if ctx.Err() == nil {
-				scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindInspectorFailed, Content: fmt.Sprintf(missingPomMetadata, *coordinate)})
+				scanerr.Add(ctx, metadataWarning(*coordinate, e))
 			}
 			break
 		}

@@ -46,6 +46,12 @@ func buildProjectDepTree(ctx context.Context, resolver *PomResolver, source *Unr
 	resolution := newResolveContext(ctx)
 	resolution.resolver = resolver
 	project := resolution.resolveRawModel(ctx, source)
+	// Project model gaps affect the module itself; they cannot be suppressed by
+	// finding the same inherited POM only on an excluded dependency path.
+	for _, warning := range project.diagnostics {
+		warning.Attached = false
+		scanerr.Add(ctx, warning)
+	}
 	if project.Version == "" || project.Coordinate.IsBad() {
 		scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindMavenModelUnsupported, Content: fmt.Sprintf(invalidProjectVersion, source.Coordinate())})
 		project.Version = ""

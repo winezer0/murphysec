@@ -5,11 +5,13 @@ import (
 	"strings"
 
 	"github.com/vifraa/gopom"
+	"github.com/winezer0/scago/inventory"
 )
 
 // dependencyOccurrence retains incoming declaration/path evidence separately
 // from the selected occurrence whose POM contributes effective descendants.
 type dependencyOccurrence struct {
+	Diagnostics []inventory.Diagnostic
 	Coordinate
 	Children                                             []*dependencyOccurrence
 	Parent, Selected                                     *dependencyOccurrence
@@ -168,6 +170,7 @@ func (g effectiveDependencyGraph) project(root *dependencyOccurrence, scopes map
 
 func occurrenceDependency(node *dependencyOccurrence, scope string) Dependency {
 	dep := Dependency{Exclusions: append([]string(nil), node.DeclaredExclusions...), Coordinate: node.Coordinate, Scope: scope, Type: node.Identity.typ, Classifier: node.Identity.classifier, DeclaredScope: node.DeclaredScope, Optional: node.Optional, DeclaredVersion: node.DeclaredVersion, VersionSource: node.VersionSource}
+	dep.Diagnostics = node.Diagnostics
 	if dep.Coordinate.IsBad() && !strings.ContainsAny(dep.Version, "[(") {
 		dep.Version = ""
 	}

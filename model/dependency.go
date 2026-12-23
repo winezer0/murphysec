@@ -3,6 +3,7 @@ package model
 import "github.com/winezer0/scago/inventory"
 
 type DependencyItem struct {
+	Diagnostics []inventory.Diagnostic `json:"diagnostics,omitempty"`
 	// InstanceRef identifies a parser-local installed node. Repeated references
 	// share its verified children without expanding a dependency graph into a tree.
 	InstanceRef string `json:"-"`

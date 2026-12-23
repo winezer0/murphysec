@@ -98,6 +98,9 @@ func mediationState(choices map[dependencyIdentity]versionChoice) string {
 
 func retainMediationWarnings(retained, warnings []scanerr.Param) []scanerr.Param {
 	for _, warning := range warnings {
+		if warning.Attached {
+			continue
+		}
 		// Missing POMs and cycles in superseded graphs are not final coverage gaps.
 		if warning.Kind != scanerr.KindMavenDependencyCycle && !strings.HasPrefix(warning.Content, strings.TrimSuffix(missingPomMetadata, "%s")) {
 			retained = append(retained, warning)

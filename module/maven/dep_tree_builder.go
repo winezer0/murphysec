@@ -84,7 +84,12 @@ outer:
 		}
 
 		isRoot := cur == r
-		pom := d.resolveNodeModel(cur.ctx, cur.Coordinate, isRoot)
+		pom, warnings := d.resolveNodeModel(cur.ctx, cur.Coordinate, isRoot)
+		for _, warning := range warnings {
+			cur.Diagnostics = append(cur.Diagnostics, warning.Diagnostic())
+			warning.Attached = !isRoot
+			scanerr.Add(d.Context, warning)
+		}
 		if pom == nil {
 			continue
 		}
@@ -161,26 +166,36 @@ outer:
 	return effectiveDependencyTree(r)
 }
 
-func (d *depAnalyzer) resolveNodeModel(ctx context.Context, coordinate Coordinate, isRoot bool) *Pom {
+func (d *depAnalyzer) resolveNodeModel(ctx context.Context, coordinate Coordinate, isRoot bool) (*Pom, []scanerr.Param) {
 	if isRoot && d.mediation.project != nil {
-		return d.mediation.project
+		return d.mediation.project, d.mediation.project.diagnostics
 	}
 	if coordinate.Version == "" || mavenversion.IsHardRequirement(coordinate.Version) {
-		return nil
+		return nil, nil
 	}
-	pom, err := d.resolver.ResolvePom(ctx, coordinate)
+	// The model owns diagnostics even on cache hits. Replaying onto the final
+	// selected occurrence avoids attributing warnings from superseded graphs.
+	modelContext := scanerr.WithCtx(ctx)
+	pom, err := d.resolver.ResolvePom(modelContext, coordinate)
 	if err == nil {
-		return pom
+		return pom, pom.diagnostics
 	}
 	d.logger.Warn("Resolve dependency failed", zap.Error(err), zap.Any("coordinate", coordinate))
 	if d.Context.Err() == nil {
-		code := inventory.MetadataFailureCode(err)
-		if errors.Is(err, ErrArtifactNotFound) || errors.Is(err, ErrRemoteNoResource) {
-			code = inventory.MetadataNotFound
-		}
-		scanerr.Add(d.Context, scanerr.Param{Kind: scanerr.KindInspectorFailed, Code: code, POM: coordinate.String(), Content: fmt.Sprintf(missingPomMetadata, coordinate)})
+		warning := metadataWarning(coordinate, err)
+		return nil, append(scanerr.GetAll(modelContext), warning)
 	}
-	return nil
+	return nil, nil
+}
+
+func metadataWarning(coordinate Coordinate, err error) scanerr.Param {
+	code := inventory.MetadataFailureCode(err)
+	if errors.Is(err, ErrArtifactNotFound) || errors.Is(err, ErrRemoteNoResource) {
+		code = inventory.MetadataNotFound
+	} else if errors.Is(err, ErrParsePomFailed) {
+		code = inventory.MetadataInvalid
+	}
+	return scanerr.Param{Kind: scanerr.KindInspectorFailed, Code: code, POM: coordinate.String(), Content: fmt.Sprintf(missingPomMetadata, coordinate)}
 }
 
 func (d *depAnalyzer) selectDependency(identity dependencyIdentity, requirement versionRequirement) versionChoice {

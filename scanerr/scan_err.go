@@ -7,6 +7,8 @@ import (
 )
 
 type Param struct {
+	// Attached indicates model diagnostics retained on the native dependency graph.
+	Attached          bool     `json:"-"`
 	Code              string   `json:"code,omitempty"`
 	POM               string   `json:"pom,omitempty"`
 	Profile           string   `json:"profile,omitempty"`

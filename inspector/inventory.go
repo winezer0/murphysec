@@ -96,6 +96,7 @@ func retainModuleEvidence(document *inventory.Document, module model.Module, mod
 		component.Direct = current.direct || dep.IsDirectDependency
 		component.ID = inventory.ComponentID(component, document.Origin)
 		node := inventory.Occurrence(component, document.Origin, reference, map[string]string{"module": module.ModulePath})
+		node.DiagnosticRef = dep.DiagnosticID
 		node.Project = current.project
 		evidence := inventory.Reference{NodeID: reference, Location: &inventory.Location{Path: module.ModulePath, LineBase: -1, ColumnBase: -1}}
 		relationIndex := -1
@@ -111,6 +112,15 @@ func retainModuleEvidence(document *inventory.Document, module model.Module, mod
 			}
 		}
 		node.Evidence = []inventory.Reference{evidence}
+		for _, diagnostic := range dep.Diagnostics {
+			scope := dep.MavenScope
+			if dep.DevOnly {
+				scope = inventory.ScopeDevelopment
+			}
+			diagnostic.Occurrences = []inventory.DiagnosticOccurrence{{ComponentRef: component.ID, NodeRef: node.ID, Module: module.ModulePath, Scope: scope, DeclaredScope: dep.MavenDeclaredScope, EffectiveScope: dep.MavenScope, Evidence: []inventory.Reference{evidence}}}
+			diagnostic.AttributionComplete = true
+			document.Diagnostics = append(document.Diagnostics, diagnostic)
+		}
 		if index, exists := nodeIndexes[node.ID]; exists {
 			document.Nodes[index].Evidence = append(document.Nodes[index].Evidence, evidence)
 		} else {

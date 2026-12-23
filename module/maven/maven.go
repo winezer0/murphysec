@@ -10,11 +10,13 @@ import (
 	"github.com/winezer0/murphysec/v3/infra/ui"
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/scanerr"
+	"github.com/winezer0/scago/inventory"
 	"go.uber.org/zap"
 )
 
 type Dependency struct {
-	Exclusions []string `json:"exclusions,omitempty"`
+	Diagnostics []inventory.Diagnostic `json:"diagnostics,omitempty"`
+	Exclusions  []string               `json:"exclusions,omitempty"`
 	Coordinate
 	Children        []Dependency `json:"children,omitempty"`
 	Scope           string       `json:"scope"`
@@ -140,6 +142,7 @@ func _convDep(dep Dependency) *model.DependencyItem {
 		return nil
 	}
 	d := &model.DependencyItem{
+		Diagnostics: dep.Diagnostics,
 		Component: model.Component{
 			MavenType:       dep.Type,
 			MavenClassifier: dep.Classifier,
