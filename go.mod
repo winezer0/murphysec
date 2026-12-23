@@ -92,5 +92,5 @@ require (
 
 require (
 	github.com/package-url/packageurl-go v0.1.3
-	github.com/winezer0/scago v0.1.1
+	github.com/winezer0/scago v0.1.2
 )

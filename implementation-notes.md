@@ -1,3 +1,8 @@
+## 2026-12-23: 16-character inventory identity release candidate
+
+- Pinned scago v0.1.2; MurphySec uses the shared inventory identity generator without a duplicate ID implementation.
+- `GOWORK=off go test ./...` passed 941 tests across 71 packages. `go vet ./...`, `go mod verify`, `go mod tidy -diff` and `go build ./cmd/murphy` passed.
+
 ## 2026-12-23: Repository POM ownership acceptance
 
 - Browser readback exposed unknown-activation diagnostics with an empty POM for fetched models. The model already contains its Maven coordinate; retain the original source path when present, otherwise use the complete coordinate with inherited parent group/version. This preserves distinct owners during shared diagnostic normalization rather than collapsing unrelated parent POMs. No activation or dependency-selection rule changed.
