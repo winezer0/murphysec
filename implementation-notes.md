@@ -623,3 +623,10 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 
 - Fast-forwarded `feat/unified-inventory` into main. The released module dependency now uses scago v0.1.1, which contains the shared diagnostic contract and compact 32-character internal identities.
 - Verified independently of `go.work`: `GOWORK=off go test ./...` passed 941 tests across 71 packages; `GOWORK=off go vet ./...` passed.
+
+
+## 2026-12-24: v3.22.11 dependency pin and tag publication
+
+- Retained the accepted Maven declaration/decision/source fixes and pinned github.com/winezer0/scago to released v0.1.3. go.sum was populated through the downloaded module; no local replace or workspace is required.
+- GOWORK=off go test -mod=readonly ./module/maven ./inspector -count=1 and go vet passed. Windows amd64 CGO_ENABLED=0 CLI build and version smoke check passed with release version v3.22.11. Prior fixed-commit TanSpec real-project acceptance remains recorded in TanSpec implementation-notes.md; this tag-only delivery does not change TanSpec dependencies or restart services.
+- Release from the existing feat/unified-inventory branch; no main merge. Push the annotated version tag only. Remote build artifacts and workflow outcomes are separate from successful tag publication.
