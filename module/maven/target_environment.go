@@ -100,7 +100,7 @@ func selectTargetMavenProfiles(ctx context.Context, project *gopom.Project, pomP
 		}
 		reasons := targetActivationUnknowns(profile.Activation, target)
 		if len(reasons) > 0 {
-			scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindMavenProfileActivationUnknown, POM: pomPath, Profile: profile.ID, UnknownConditions: reasons, Content: fmt.Sprintf(unknownTargetActivationMessage, profile.ID, pomPath, strings.Join(reasons, ", "))})
+			scanerr.Add(ctx, targetProfileDiagnostic(ctx, project, profile, pomPath, reasons))
 		} else {
 			definite = true
 		}
@@ -175,13 +175,13 @@ func scenarioMavenProfiles(ctx context.Context, project *gopom.Project, path str
 			if deferredProfileStore(ctx) != nil && !graphDefault && len(profile.Properties.Entries) > 0 && !profileHasDirectGraphEffects(ctx, profile) {
 				conditionsCopy := append([]mavenversion.ActivationCondition(nil), conditions...)
 				deferredProfileStore(ctx).store(project, profile.ID, conditionsCopy)
-				scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindMavenProfileActivationUnknown, POM: path, Profile: profile.ID, UnknownConditions: unknowns, Content: fmt.Sprintf(unknownTargetActivationMessage, profile.ID, path, strings.Join(unknowns, ", "))})
+				scanerr.Add(ctx, targetProfileDiagnostic(ctx, project, profile, path, unknowns))
 			} else if graphDefault || profileAffectsDependencyGraph(ctx, profile) {
 				matches = scenario.Activate(conditions...)
 			} else {
 				// Build-only profiles cannot change this static dependency model.
 				// Keep their uncertainty without multiplying identical graphs.
-				scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindMavenProfileActivationUnknown, POM: path, Profile: profile.ID, UnknownConditions: unknowns, Content: fmt.Sprintf(unknownTargetActivationMessage, profile.ID, path, strings.Join(unknowns, ", "))})
+				scanerr.Add(ctx, targetProfileDiagnostic(ctx, project, profile, path, unknowns))
 			}
 		}
 		if a.JDK != "" {
@@ -219,4 +219,17 @@ func profileAffectsDependencyGraph(ctx context.Context, profile gopom.Profile) b
 func profileHasDirectGraphEffects(ctx context.Context, profile gopom.Profile) bool {
 	modules, configured := ctx.Value(moduleDiscoveryKey{}).(bool)
 	return len(profile.Dependencies) > 0 || len(profile.DependencyManagement.Dependencies) > 0 || len(profile.Repositories) > 0 || (!configured || modules) && len(profile.Modules) > 0
+}
+
+// targetProfileDiagnostic records uncertainty separately from its coverage
+// impact. Properties may be consumed across inheritance, and even a neutral
+// Profile may suppress a dependency/property-bearing default sibling.
+func targetProfileDiagnostic(ctx context.Context, project *gopom.Project, profile gopom.Profile, path string, unknowns []string) scanerr.Param {
+	information := !profileAffectsDependencyGraph(ctx, profile)
+	for _, candidate := range project.Profiles {
+		if candidate.Activation.ActiveByDefault && profileAffectsDependencyGraph(ctx, candidate) {
+			information = false
+		}
+	}
+	return scanerr.Param{Kind: scanerr.KindMavenProfileActivationUnknown, Information: information, POM: path, Profile: profile.ID, UnknownConditions: unknowns, Content: fmt.Sprintf(unknownTargetActivationMessage, profile.ID, path, strings.Join(unknowns, ", "))}
 }
