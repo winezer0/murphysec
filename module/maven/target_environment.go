@@ -111,6 +111,10 @@ func scenarioMavenProfiles(ctx context.Context, project *gopom.Project, path str
 		path = (UnresolvedPom{Project: project}).Coordinate().String()
 	}
 	var active, defaults []gopom.Profile
+	graphDefault := false
+	for _, profile := range project.Profiles {
+		graphDefault = graphDefault || profile.Activation.ActiveByDefault && profileAffectsDependencyGraph(profile)
+	}
 	for _, profile := range project.Profiles {
 		if disabled[profile.ID] {
 			continue
@@ -129,7 +133,13 @@ func scenarioMavenProfiles(ctx context.Context, project *gopom.Project, path str
 		}
 		unknowns := targetActivationUnknowns(a, target)
 		if matches && len(unknowns) > 0 {
-			matches = scenario.Choose(fmt.Sprintf("profile:%s:%s:%+v", path, profile.ID, a))
+			if graphDefault || profileAffectsDependencyGraph(profile) {
+				matches = scenario.Choose(fmt.Sprintf("profile:%s:%s:%+v", path, profile.ID, a))
+			} else {
+				// Build-only profiles cannot change this static dependency model.
+				// Keep their uncertainty without multiplying identical graphs.
+				scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindMavenProfileActivationUnknown, POM: path, Profile: profile.ID, UnknownConditions: unknowns, Content: fmt.Sprintf(unknownTargetActivationMessage, profile.ID, path, strings.Join(unknowns, ", "))})
+			}
 		}
 		name := strings.TrimPrefix(a.Property.Name, "!")
 		_, configured := target.Properties[name]
@@ -147,4 +157,9 @@ func scenarioMavenProfiles(ctx context.Context, project *gopom.Project, path str
 		return defaults
 	}
 	return active
+}
+
+func profileAffectsDependencyGraph(profile gopom.Profile) bool {
+	return len(profile.Dependencies) > 0 || len(profile.DependencyManagement.Dependencies) > 0 ||
+		len(profile.Properties.Entries) > 0 || len(profile.Modules) > 0 || len(profile.Repositories) > 0
 }
