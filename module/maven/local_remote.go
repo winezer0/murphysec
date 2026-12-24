@@ -3,6 +3,7 @@ package maven
 import (
 	"context"
 	"fmt"
+	"github.com/winezer0/scago/dependencycache"
 	"os"
 	"path/filepath"
 	"strings"
@@ -33,8 +34,11 @@ type localRemote struct {
 	basePath string
 }
 
-func (l *localRemote) GetPath(_ context.Context, path string) ([]byte, error) {
-	data, e := os.ReadFile(filepath.Join(l.basePath, path))
+func (l *localRemote) GetPath(ctx context.Context, path string) ([]byte, error) {
+	data, e := dependencycache.ReadFile(ctx, filepath.Join(l.basePath, path))
+	if ctx != nil && ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	if e != nil {
 		return nil, ErrRemoteNoResource
 	}
