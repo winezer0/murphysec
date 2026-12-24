@@ -3,6 +3,8 @@ package model
 import "github.com/winezer0/scago/inventory"
 
 type DependencyItem struct {
+	// Decisions retain parser-reported version choices for this declaration occurrence.
+	Decisions   []inventory.Decision   `json:"decisions,omitempty"`
 	Diagnostics []inventory.Diagnostic `json:"diagnostics,omitempty"`
 	// InstanceRef identifies a parser-local installed node. Repeated references
 	// share its verified children without expanding a dependency graph into a tree.

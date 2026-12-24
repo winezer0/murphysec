@@ -68,6 +68,33 @@ func TestMavenVersionMediation(t *testing.T) {
 	}
 }
 
+func TestMavenMissingVersionDoesNotMediateConcretePaths(t *testing.T) {
+	tree := mediationTree(t, `<dependencies>`+fixtureDependency("target", "", "")+fixtureDependency("left", "1", "")+`</dependencies>`,
+		fixturePom("left", "1", `<dependencies>`+fixtureDependency("target", "2", "")+`</dependencies>`), fixturePom("target", "2", ""))
+	if tree.Children[0].Version != "" || tree.Children[1].Children[0].Version != "2" {
+		t.Fatalf("missing direct declaration changed concrete transitive fact: %+v", tree)
+	}
+	if tree.Children[1].Children[0].DeclaredVersion != "2" {
+		t.Fatal("transitive version declaration lost")
+	}
+}
+
+func TestMavenDuplicateBOMImportUsesFirstImport(t *testing.T) {
+	for _, versions := range [][2]string{{"2", "3"}, {"3", "2"}} {
+		t.Run(versions[0]+"_then_"+versions[1], func(t *testing.T) {
+			imports := fixtureDependency("bom", versions[0], `<type>pom</type><scope>import</scope>`) + fixtureDependency("bom", versions[1], `<type>pom</type><scope>import</scope>`)
+			tree := mediationTree(t, `<dependencies>`+fixtureDependency("left", "1", "")+`</dependencies>`,
+				fixturePom("left", "1", `<dependencyManagement><dependencies>`+imports+`</dependencies></dependencyManagement><dependencies>`+fixtureDependency("target", "", "")+`</dependencies>`),
+				fixturePom("bom", "2", `<packaging>pom</packaging><dependencyManagement><dependencies>`+fixtureDependency("target", "2", "")+`</dependencies></dependencyManagement>`),
+				fixturePom("bom", "3", `<packaging>pom</packaging><dependencyManagement><dependencies>`+fixtureDependency("target", "3", "")+`</dependencies></dependencyManagement>`),
+				fixturePom("target", "2", ""), fixturePom("target", "3", ""))
+			if got := tree.Children[0].Children[0].Version; got != versions[0] {
+				t.Fatalf("duplicate imported BOM selected %s, want first import %s", got, versions[0])
+			}
+		})
+	}
+}
+
 func TestMavenManagedFastjsonRetainsOnlyEffectiveVersion(t *testing.T) {
 	dep := func(version string) string {
 		return `<dependency><groupId>com.alibaba</groupId><artifactId>fastjson</artifactId><version>` + version + `</version></dependency>`

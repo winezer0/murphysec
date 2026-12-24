@@ -21,6 +21,8 @@ import (
 
 type mavenProfileSettingsKey struct{}
 
+type moduleDiscoveryKey struct{}
+
 // Settings are frozen for one resolver and never written into global tool config.
 type mavenProfileSettings struct {
 	activeProfiles []string
@@ -60,6 +62,11 @@ func mavenProfileProperties(ctx context.Context, args []string) map[string]strin
 }
 
 func activeMavenProfiles(ctx context.Context, project *gopom.Project, pomPath string) []gopom.Profile {
+	// Model inheritance never imports the parent's reactor modules. Only the
+	// explicit source-discovery pass can make a module-only Profile relevant.
+	if ctx.Value(moduleDiscoveryKey{}) == nil {
+		ctx = context.WithValue(ctx, moduleDiscoveryKey{}, false)
+	}
 	return selectMavenProfiles(ctx, project, pomPath, mavenProfileArgs(ctx))
 }
 
@@ -330,13 +337,13 @@ func matchesActivationProperty(a gopom.ActivationProperty, properties map[string
 		return !exists
 	}
 	value, exists := activationPropertyValue(name, properties)
-	if !exists {
-		return false
-	}
 	if a.Value == "" {
-		return true
+		return exists
 	}
 	negated := strings.HasPrefix(a.Value, "!")
+	if !exists {
+		return negated
+	}
 	match := value == strings.TrimPrefix(a.Value, "!")
 	return match != negated
 }

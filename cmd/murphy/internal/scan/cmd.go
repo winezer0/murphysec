@@ -54,6 +54,7 @@ func SbomScan() *cobra.Command {
 	o := &sourceOptions{scan: sca.Options{Build: model.BuildAuto}}
 	cmd := &cobra.Command{Use: "sbom <DIR>", Short: "Resolve project dependencies and export a local SBOM", Args: cobra.ExactArgs(1), RunE: o.run}
 	o.output.flags(cmd, defaultSourceOutput)
+	cmd.Flags().Bool(inventory.FlagMavenTargetEvaluation, false, inventory.MavenTargetEvaluationHelp)
 	cmd.Flags().Var(&o.scan.Build, "build", "external tools: off, auto (default), or on; independent of metadata networking")
 	cmd.Flags().StringArrayVar(&o.scan.MavenModuleNames, "maven-module-name", nil, "retain selected Maven modules")
 	cmd.Flags().StringArrayVar(&o.scan.GradleProjectNames, "gradle-project-name", nil, "retain selected Gradle projects")

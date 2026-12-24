@@ -9,11 +9,12 @@ import (
 )
 
 type pomDependencySet struct {
-	m *orderedmap.OrderedMap[dependencyIdentity, *gopom.Dependency]
+	m       *orderedmap.OrderedMap[dependencyIdentity, *gopom.Dependency]
+	sources map[dependencyIdentity]string
 }
 
 func newPomDependencySet() *pomDependencySet {
-	return &pomDependencySet{m: orderedmap.New[dependencyIdentity, *gopom.Dependency]()}
+	return &pomDependencySet{m: orderedmap.New[dependencyIdentity, *gopom.Dependency](), sources: map[dependencyIdentity]string{}}
 }
 
 func (p *pomDependencySet) String() string {
@@ -34,14 +35,21 @@ func (p *pomDependencySet) listAll() []gopom.Dependency {
 
 func (p *pomDependencySet) mergeProperty(property *properties) {
 	entries := p.listAll()
+	sources := p.sources
+	p.sources = map[dependencyIdentity]string{}
 	p.m = orderedmap.New[dependencyIdentity, *gopom.Dependency]()
 	for i, entry := range entries {
 		entries[i] = (Pom{properties: property}).resolveDependencyProperty(entry)
+		p.sources[identityOf(entries[i])] = sources[identityOf(entry)]
 	}
 	p.mergeAll(entries, true, false)
 }
 
 func (p *pomDependencySet) mergeAll(b []gopom.Dependency, override bool, ignoreIfNotExists bool) {
+	p.mergeFromSource(b, override, ignoreIfNotExists, "")
+}
+
+func (p *pomDependencySet) mergeFromSource(b []gopom.Dependency, override bool, ignoreIfNotExists bool, source string) {
 	// Maven normalizes duplicates within one declaration list by retaining
 	// the last complete declaration at the first occurrence's position.
 	// This differs from field inheritance across parent/child models.
@@ -50,17 +58,50 @@ func (p *pomDependencySet) mergeAll(b []gopom.Dependency, override bool, ignoreI
 		normalized.Set(identityOf(dependency), dependency)
 	}
 	for pair := normalized.Oldest(); pair != nil; pair = pair.Next() {
+		old, exists := p.m.Get(pair.Key)
+		if source != "" && (!exists || old.Version == "" || override && pair.Value.Version != "") {
+			p.sources[pair.Key] = source
+		}
 		p.mergeItem(pair.Value, override, ignoreIfNotExists)
 	}
 }
 
+// mergeManagement keeps the first repeated BOM import within one source list.
+// Maven does not apply ordinary dependency duplicate normalization to imports.
+// Parent/child dominance is still handled by mergeAll across source lists.
+func (p *pomDependencySet) mergeManagement(dependencies []gopom.Dependency, source string) {
+	var declarations []gopom.Dependency
+	imports := map[dependencyIdentity]bool{}
+	for _, dependency := range dependencies {
+		identity := identityOf(dependency)
+		if dependency.Scope == scopeImport {
+			if imports[identity] {
+				continue
+			}
+			imports[identity] = true
+		}
+		declarations = append(declarations, dependency)
+	}
+	p.mergeFromSource(declarations, true, false, source)
+}
+
 // importManagement adds complete entries only. BOM imports never fill fields
 // of explicit management or of an earlier BOM's winning entry.
-func (p *pomDependencySet) importManagement(dependencies []gopom.Dependency) {
-	for _, dependency := range dependencies {
+func (p *pomDependencySet) importManagement(other *Pom) {
+	for _, dependency := range other.ListDependencyManagements() {
 		if _, exists := p.m.Get(identityOf(dependency)); !exists {
 			p.mergeItem(dependency, false, false)
+			p.sources[identityOf(dependency)] = other.depmSet.sources[identityOf(dependency)]
 		}
+	}
+}
+
+// injectManagement is distinct from model inheritance: Maven does not inject
+// managed optional into an existing dependency declaration.
+func (p *pomDependencySet) injectManagement(management []gopom.Dependency) {
+	for _, managed := range management {
+		managed.Optional = ""
+		p.mergeItem(managed, false, true)
 	}
 }
 

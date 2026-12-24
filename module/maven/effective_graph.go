@@ -11,17 +11,18 @@ import (
 // dependencyOccurrence retains incoming declaration/path evidence separately
 // from the selected occurrence whose POM contributes effective descendants.
 type dependencyOccurrence struct {
-	Diagnostics []inventory.Diagnostic
+	Evidence, VersionEvidence []inventory.Reference
+	Diagnostics               []inventory.Diagnostic
 	Coordinate
-	Children                                             []*dependencyOccurrence
-	Parent, Selected                                     *dependencyOccurrence
-	Exclusion                                            *exclusionMap
-	Identity                                             dependencyIdentity
-	Scope, DeclaredScope, DeclaredVersion, VersionSource string
-	RequirementVersion                                   string
-	Optional                                             bool
-	DeclaredExclusions                                   []string
-	ctx                                                  context.Context
+	Children                                                           []*dependencyOccurrence
+	Parent, Selected                                                   *dependencyOccurrence
+	Exclusion                                                          *exclusionMap
+	Identity                                                           dependencyIdentity
+	Scope, ManagedScope, DeclaredScope, DeclaredVersion, VersionSource string
+	RequirementVersion                                                 string
+	Optional                                                           bool
+	DeclaredExclusions                                                 []string
+	ctx                                                                context.Context
 }
 
 type effectiveDependencyEdge struct{ occurrence, target *dependencyOccurrence }
@@ -96,7 +97,7 @@ func (g effectiveDependencyGraph) scopes(root *dependencyOccurrence) map[*depend
 			if direct[child] {
 				continue
 			}
-			scope, included := dependencyScope(scopes[parent], gopom.Dependency{Scope: edge.occurrence.DeclaredScope}, false)
+			scope, included := dependencyScope(scopes[parent], gopom.Dependency{Scope: edge.occurrence.ManagedScope}, false)
 			if included && effectiveScopeRank(scope) > effectiveScopeRank(scopes[child]) {
 				scopes[child] = scope
 				queue = append(queue, child)
@@ -151,6 +152,10 @@ func (g effectiveDependencyGraph) project(root *dependencyOccurrence, scopes map
 			dep.DeclaredVersion = edge.occurrence.DeclaredVersion
 			dep.DeclaredScope = edge.occurrence.DeclaredScope
 			dep.VersionSource = edge.occurrence.VersionSource
+			dep.Evidence = append([]inventory.Reference(nil), edge.occurrence.Evidence...)
+			dep.VersionEvidence = append([]inventory.Reference(nil), edge.occurrence.VersionEvidence...)
+			dep.Optional = edge.occurrence.Optional
+			dep.Exclusions = append([]string(nil), edge.occurrence.DeclaredExclusions...)
 			child := &output{dependency: dep, node: edge.target, test: current.test || dep.Scope == scopeTest}
 			current.children = append(current.children, child)
 			queue = append(queue, child)

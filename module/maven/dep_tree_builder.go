@@ -51,6 +51,8 @@ func (d *depAnalyzer) analyze(coordinate Coordinate) *Dependency {
 		byArtifact: map[dependencyArtifact][]dependencyTraversal{},
 	}
 	var rootManagement map[dependencyIdentity]gopom.Dependency
+	var rootPom *Pom
+	var unpropagated []inventory.Declaration
 outer:
 	for q.Len() > 0 {
 		if d.Context.Err() != nil {
@@ -94,19 +96,34 @@ outer:
 			continue
 		}
 		if isRoot {
+			rootPom = pom
 			rootManagement = projectManagement(pom)
 			r.Identity = identityOf(gopom.Dependency{GroupID: pom.GroupId, ArtifactID: pom.ArtifactId, Type: pom.project.Packaging})
 			selectedOccurrences[dependencyArtifact{r.Identity, r.Version}] = r
 		}
 		for _, dep := range pom.ListDependencies() {
 			identity := identityOf(dep)
+			declaredScope := dep.Scope
+			if !isRoot && !transitiveDependencyEligible(dep) {
+				if dep.Optional == optionalTrue {
+					unpropagated = append(unpropagated, optionalDeclaration(pom, cur, dep))
+				}
+				continue
+			}
+			declaration := pom.dependencyDeclaration(dep)
+			var versionEvidence []inventory.Reference
+			if pom.appliedManagement[identity] {
+				versionEvidence = append(versionEvidence, pom.managementEvidence(identity)...)
+			}
 			// Only the scanned project's effective management controls its
 			// transitive graph. Library management is already applied by its POM
 			// resolver and must not leak into unrelated descendant libraries.
 			if !isRoot {
+				if managed := rootManagement[identity]; managed.Version != "" && managed.Version != dep.Version {
+					versionEvidence = append(versionEvidence, rootPom.managementEvidence(identity)...)
+				}
 				dep = manageTransitiveDependency(dep, rootManagement[identity])
 			}
-			declaredScope := dep.Scope
 			if cur.Exclusion.Has(dep.GroupID, dep.ArtifactID) {
 				continue
 			}
@@ -119,16 +136,19 @@ outer:
 			childCtx := withRepositories(cur.ctx, pom.repositories)
 			requirement := versionRequirement{version: dep.Version, ctx: childCtx}
 			choice := d.selectDependency(verKey, requirement)
-			declaredVersion, versionSource := dep.Version, choice.source()
+			declaredVersion, versionSource := declaration.Version, choice.source()
 			if inferred := pom.inferredVersions[identity]; versionSource == "" && inferred != "" && inferred == dep.Version {
 				declaredVersion, versionSource = "", model.VersionSourceResolved
 			}
 			depCoordinate.Version = choice.version
 			child := &dependencyOccurrence{
+				Evidence:           append([]inventory.Reference(nil), declaration.Evidence...),
+				VersionEvidence:    versionEvidence,
 				Coordinate:         depCoordinate,
 				Exclusion:          newExclusionMap(cur.Exclusion, dep.Exclusions),
 				Parent:             cur,
 				Scope:              scope,
+				ManagedScope:       dep.Scope,
 				Identity:           identity,
 				DeclaredScope:      declaredScope,
 				Optional:           dep.Optional == optionalTrue,
@@ -136,6 +156,11 @@ outer:
 				RequirementVersion: dep.Version,
 				VersionSource:      versionSource,
 				ctx:                childCtx,
+			}
+			if dep.Version == "" || strings.Contains(dep.Version, "${") {
+				warning := scanerr.Param{Kind: scanerr.KindMavenVersionResolution, Content: fmt.Sprintf(mavenVersionDiagnostic, choice.issue, identity.group, identity.artifact, identity.typ, identity.classifier), Attached: true}
+				child.Diagnostics = append(child.Diagnostics, warning.Diagnostic())
+				scanerr.Add(d.Context, warning)
 			}
 			for _, excluded := range dep.Exclusions {
 				child.DeclaredExclusions = append(child.DeclaredExclusions, excluded.GroupID+":"+excluded.ArtifactID)
@@ -163,7 +188,9 @@ outer:
 			occurrence.Selected = winner
 		}
 	}
-	return effectiveDependencyTree(r)
+	result := effectiveDependencyTree(r)
+	result.UnpropagatedDeclarations = inventory.NormalizeStandaloneDeclarations(unpropagated)
+	return result
 }
 
 func (d *depAnalyzer) resolveNodeModel(ctx context.Context, coordinate Coordinate, isRoot bool) (*Pom, []scanerr.Param) {
@@ -199,6 +226,11 @@ func metadataWarning(coordinate Coordinate, err error) scanerr.Param {
 }
 
 func (d *depAnalyzer) selectDependency(identity dependencyIdentity, requirement versionRequirement) versionChoice {
+	// An incomplete model is evidence about this occurrence, not a version
+	// preference capable of suppressing concrete declarations on other paths.
+	if requirement.version == "" || strings.Contains(requirement.version, "${") {
+		return versionChoice{resolved: true, issue: mavenVersionMissing}
+	}
 	d.requirements[identity] = append(d.requirements[identity], requirement)
 	if choice, ok := d.versionChosen[identity]; ok {
 		return choice

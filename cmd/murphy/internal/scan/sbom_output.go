@@ -5,11 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/repeale/fp-go"
 	"github.com/samber/lo"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/inspector"
 	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v3/sca"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/scago/inventory"
 	"io"
@@ -49,12 +49,11 @@ func (o *outputOptions) print(ctx context.Context, task *model.ScanTask) (err er
 	}()
 
 	if o.format.String() == inventory.FormatJSON {
-		document, e := inspector.BuildInventory(task)
+		// The SDK owns diagnostic attribution and aggregation for both entry points.
+		result := &sca.Result{ProjectPath: task.ProjectPath, Modules: task.Modules, Warnings: scanerr.GetAll(ctx)}
+		document, e := result.Inventory()
 		if e != nil {
 			return e
-		}
-		for _, warning := range scanerr.GetAll(ctx) {
-			document.Diagnostics = append(document.Diagnostics, warning.Diagnostic())
 		}
 		data, e := inventory.Marshal(document)
 		if e != nil {
@@ -87,14 +86,26 @@ func (o *outputOptions) print(ctx context.Context, task *model.ScanTask) (err er
 // cannot tell a degraded graph from a complete one will trust an incomplete
 // dependency list.
 func scanWarningCodes(ctx context.Context) []string {
-	return lo.Uniq(fp.Map(func(it scanerr.Param) string { return it.Kind })(scanerr.GetAll(ctx)))
+	var codes []string
+	for _, item := range scanerr.GetAll(ctx) {
+		if !item.Information {
+			codes = append(codes, item.Kind)
+		}
+	}
+	return lo.Uniq(codes)
 }
 
 func scanWarningDetails(ctx context.Context) []string {
-	return lo.Uniq(fp.Map(func(it scanerr.Param) string {
-		if it.Content == "" {
-			return it.Kind
+	var details []string
+	for _, item := range scanerr.GetAll(ctx) {
+		if item.Information {
+			continue
 		}
-		return it.Kind + ": " + it.Content
-	})(scanerr.GetAll(ctx)))
+		message := item.Kind
+		if item.Content != "" {
+			message += ": " + item.Content
+		}
+		details = append(details, message)
+	}
+	return lo.Uniq(details)
 }

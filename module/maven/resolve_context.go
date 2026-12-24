@@ -3,6 +3,7 @@ package maven
 import (
 	"context"
 	"fmt"
+	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/versionaudit/mavenversion"
 
 	"github.com/vifraa/gopom"
@@ -21,6 +22,7 @@ type pomBuilder struct {
 	pom              *UnresolvedPom
 	repositories     []gopom.Repository
 	inferredVersions map[dependencyIdentity]string
+	declarations     map[dependencyIdentity]inventory.Declaration
 }
 
 func newPomBuilder() *pomBuilder {
@@ -62,6 +64,7 @@ func (p *pomBuilder) build() *Pom {
 		properties:       p.properties,
 		repositories:     p.repositories,
 		inferredVersions: p.resolvedInferredVersions(),
+		declarations:     p.declarations,
 	}
 }
 
@@ -139,15 +142,31 @@ func (r *resolveContext) resolveRawModel(ctx context.Context, rawPom *Unresolved
 	builder.parentCoordinate = rawPom.ParentCoordinate()
 	r.resolveInheritance(ctx, builder)
 	_ = r.resolveCoordinate(builder)
+	builder.declarations = map[dependencyIdentity]inventory.Declaration{}
+	for _, dep := range builder.deps.listAll() {
+		identity := identityOf((Pom{properties: builder.properties}).resolveDependencyProperty(dep))
+		source := builder.deps.sources[identityOf(dep)]
+		builder.declarations[identity] = inventory.Declaration{Version: dep.Version, Evidence: []inventory.Reference{mavenDeclarationReference(source)}}
+	}
 	ctx = withRepositories(ctx, builder.repositories)
 	// Resolve identity properties before matching management to declarations.
 	builder.deps.mergeProperty(builder.properties)
 	builder.depms.mergeProperty(builder.properties)
 	// resolve & merge dependencyManagement.type==import
 	r.resolveDependencyManagementImport(ctx, builder)
+	// Track actual version injection after interpolation. A raw property
+	// expression differing from its effective value does not imply management.
+	appliedManagement := map[dependencyIdentity]bool{}
+	for _, dep := range builder.deps.listAll() {
+		identity := identityOf(dep)
+		if managed, exists := builder.depms.m.Get(identity); exists && dep.Version == "" && managed.Version != "" {
+			appliedManagement[identity] = true
+		}
+	}
 	// merge dependencyManagement into dependencies
-	builder.deps.mergeAll(builder.depms.listAll(), false, true)
+	builder.deps.injectManagement(builder.depms.listAll())
 	pom := builder.build()
+	pom.appliedManagement = appliedManagement
 	pom.diagnostics = scanerr.GetAll(ctx)
 	for _, warning := range pom.diagnostics {
 		warning.Attached = true
@@ -169,7 +188,7 @@ func (r *resolveContext) resolveDependencyManagementImport(ctx context.Context, 
 			}
 			continue
 		}
-		builder.depms.importManagement(np.ListDependencyManagements())
+		builder.depms.importManagement(np)
 	}
 }
 
@@ -212,24 +231,33 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 	utils.Reverse(poms)
 	for _, pom := range poms {
 		project := pom.Project
+		source := pom.Path
+		if source == "" {
+			source = pom.evidencePath
+		}
+		if source == "" {
+			source = pom.Coordinate().String()
+		}
 
 		// merge property
 		builder.properties.PutMap(project.Properties.Entries)
 		profiles := activeMavenProfiles(ctx, project, pom.Path)
 		for _, profile := range profiles {
-			builder.properties.PutMap(profile.Properties.Entries)
+			builder.properties.putProfile(ctx, project, profile)
 		}
 
 		// merge dependency management
-		builder.depms.mergeAll(project.DependencyManagement.Dependencies, true, false)
+		builder.depms.mergeManagement(project.DependencyManagement.Dependencies, source)
 		for _, profile := range profiles {
-			builder.depms.mergeAll(profile.DependencyManagement.Dependencies, true, false)
+			builder.depms.mergeManagement(profile.DependencyManagement.Dependencies, source)
 		}
 
 		// merge dependencies
 		builder.mergeSourceDependencies(project.Dependencies, pom.inferredVersions)
+		builder.recordDependencySources(project.Dependencies, source)
 		for _, profile := range profiles {
 			builder.mergeSourceDependencies(profile.Dependencies, nil)
+			builder.recordDependencySources(profile.Dependencies, source)
 		}
 	}
 

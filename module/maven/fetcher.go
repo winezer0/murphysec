@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/scago/inventory"
 	"path"
+	"path/filepath"
 	"strings"
 	"sync"
 )
@@ -102,6 +103,14 @@ func (f *fetcher) _fetchPom(ctx context.Context, coordinate Coordinate) (*Unreso
 			lastErr = fmt.Errorf("parse pom %s: %w: %w", coordinate, inventory.ErrInvalidMetadata, e)
 			continue
 		}
+		if local, ok := remote.(*localRemote); ok {
+			pom.evidencePath = filepath.Join(local.basePath, filepath.FromSlash(target))
+		}
+		evidencePath := pom.evidencePath
+		if evidencePath == "" {
+			evidencePath = coordinate.String()
+		}
+		recordJavaDeclarations(ctx, data, evidencePath)
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}

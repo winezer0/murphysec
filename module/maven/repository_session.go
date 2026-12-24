@@ -35,6 +35,7 @@ func WithRepositoryPolicy(ctx context.Context, policy RepositoryPolicy) context.
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	ctx = dependencycache.WithSession(ctx)
 	return context.WithValue(ctx, repositorySessionKey{}, &repositorySession{
 		policy: policy, network: &repositoryNetwork{hosts: map[string]*repositoryHost{}},
 	})

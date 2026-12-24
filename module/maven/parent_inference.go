@@ -131,7 +131,7 @@ func sourceModelProperties(ctx context.Context, source *UnresolvedPom) *properti
 	properties := newProperties()
 	properties.PutMap(source.Project.Properties.Entries)
 	for _, profile := range activeMavenProfiles(ctx, source.Project, source.Path) {
-		properties.PutMap(profile.Properties.Entries)
+		properties.putProfile(ctx, source.Project, profile)
 	}
 	properties.PutMap(mavenProfileProperties(ctx, mavenProfileArgs(ctx)))
 	return properties

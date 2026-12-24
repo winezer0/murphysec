@@ -12,6 +12,7 @@ import (
 	"github.com/winezer0/murphysec/v3/module/python/resolver"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/murphysec/v3/utils"
+	"github.com/winezer0/scago/inventory"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -22,10 +23,17 @@ import (
 
 type Inspector struct{}
 
+type pythonDependencyKey struct {
+	name        string
+	version     string
+	declaration string
+}
+
 type pythonDependency struct {
 	name        string
 	version     string
 	declaration string
+	evidence    []inventory.Reference
 }
 
 func (i Inspector) SupportFeature(feature model.InspectorFeature) bool {
@@ -115,6 +123,7 @@ func (i Inspector) InspectProject(ctx context.Context) error {
 		di.CompVersion = dependency.version
 		di.DeclaredVersion = dependency.declaration
 		di.EcoRepo = EcoRepo
+		di.Declaration = &inventory.Declaration{Version: dependency.declaration, Evidence: dependency.evidence}
 		directVersions[dependency.name] = dependency.version
 		m.Dependencies = append(m.Dependencies, di)
 	}
@@ -186,9 +195,11 @@ func collectDepsInfo(ctx context.Context, dir string, hostVersionLookup func(con
 		panic("dir must be absolute")
 	}
 	var noVersionComps = make(map[string]struct{})
-	var versionedComps = make(map[pythonDependency]struct{})
+	var versionedComps = make(map[pythonDependencyKey]struct{})
 	var versionedNames = make(map[string]struct{})
 	var unknownVersionComps = make(map[string]struct{})
+	sources := map[pythonDependencyKey][]inventory.Reference{}
+	importSources := map[string][]inventory.Reference{}
 	e := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d == nil {
 			return err
@@ -212,6 +223,8 @@ func collectDepsInfo(ctx context.Context, dir string, hostVersionLookup func(con
 			}
 			for _, s := range parseDockerfilePipInstall(string(data)) {
 				noVersionComps[s] = struct{}{}
+				key := pythonDependencyKey{name: s}
+				sources[key] = append(sources[key], pythonReference(dir, path, nil, inventory.EvidenceInstallCommand, s))
 			}
 			return nil
 		}
@@ -224,11 +237,13 @@ func collectDepsInfo(ctx context.Context, dir string, hostVersionLookup func(con
 			declarations := requirements.Declarations(string(data))
 			for k, v := range requirements.Parse(string(data)) {
 				constraint := declarations[k]
+				key := pythonDependencyKey{name: k, version: v, declaration: constraint}
+				sources[key] = append(sources[key], pythonReference(dir, path, nil, inventory.EvidenceManifest, k))
 				if v == "" {
-					versionedComps[pythonDependency{name: k, declaration: constraint}] = struct{}{}
+					versionedComps[pythonDependencyKey{name: k, declaration: constraint}] = struct{}{}
 					versionedNames[k] = struct{}{}
 				} else {
-					versionedComps[pythonDependency{name: k, version: v, declaration: constraint}] = struct{}{}
+					versionedComps[pythonDependencyKey{name: k, version: v, declaration: constraint}] = struct{}{}
 					versionedNames[k] = struct{}{}
 				}
 			}
@@ -240,10 +255,12 @@ func collectDepsInfo(ctx context.Context, dir string, hostVersionLookup func(con
 				logger.Warnf("read py: %s %v", path, e)
 				return nil
 			}
-			for _, line := range strings.Split(string(data), "\n") {
+			for lineIndex, line := range strings.Split(string(data), "\n") {
 				for _, s := range parsePyImport(line) {
 					if !pyPkgBlackList[s] {
 						unknownVersionComps[s] = struct{}{}
+						lineNumber := lineIndex + 1
+						importSources[s] = append(importSources[s], pythonReference(dir, path, &lineNumber, inventory.EvidenceSourceImport, originalPythonImport(line, s)))
 					}
 				}
 			}
@@ -267,27 +284,37 @@ func collectDepsInfo(ctx context.Context, dir string, hostVersionLookup func(con
 		}
 		for s := range unknownVersionComps {
 			if m[s] == "" {
-				versionedComps[pythonDependency{name: s}] = struct{}{}
+				versionedComps[pythonDependencyKey{name: s}] = struct{}{}
 				continue
 			}
-			versionedComps[pythonDependency{name: s, version: m[s]}] = struct{}{}
+			versionedComps[pythonDependencyKey{name: s, version: m[s]}] = struct{}{}
 			versionedNames[s] = struct{}{}
 		}
 	} else {
 		for s := range unknownVersionComps {
-			versionedComps[pythonDependency{name: s}] = struct{}{}
+			versionedComps[pythonDependencyKey{name: s}] = struct{}{}
 		}
 	}
 	for s := range noVersionComps {
 		if _, ok := versionedNames[s]; ok {
 			continue
 		}
-		versionedComps[pythonDependency{name: s}] = struct{}{}
+		versionedComps[pythonDependencyKey{name: s}] = struct{}{}
 	}
 
 	var result []pythonDependency
 	for component := range versionedComps {
-		result = append(result, component)
+		refs := append([]inventory.Reference(nil), sources[component]...)
+		refs = append(refs, importSources[component.name]...)
+		for i := range refs {
+			if component.version == "" || refs[i].Kind == inventory.EvidenceSourceImport {
+				refs[i].VersionReason = inventory.VersionNotDeclared
+				if component.declaration != "" && refs[i].Kind != inventory.EvidenceSourceImport {
+					refs[i].VersionReason = inventory.VersionNotResolved
+				}
+			}
+		}
+		result = append(result, pythonDependency{name: component.name, version: component.version, declaration: component.declaration, evidence: refs})
 	}
 	// remove component name that match a directory
 	result = fp.Filter(func(it pythonDependency) bool {
@@ -300,6 +327,9 @@ func collectDepsInfo(ctx context.Context, dir string, hostVersionLookup func(con
 
 	sort.Slice(result, func(i, j int) bool {
 		if result[i].name == result[j].name {
+			if result[i].version == result[j].version {
+				return result[i].declaration < result[j].declaration
+			}
 			return result[i].version < result[j].version
 		}
 		return result[i].name < result[j].name
@@ -330,4 +360,13 @@ func hasRangeDeclarations(deps []pythonDependency) bool {
 		}
 	}
 	return false
+}
+
+// pythonReference preserves parser spelling and source positions before PURL normalization.
+func pythonReference(root, path string, line *int, kind, name string) inventory.Reference {
+	relative, err := filepath.Rel(root, path)
+	if err != nil {
+		relative = path
+	}
+	return inventory.Reference{Kind: kind, OriginalName: name, Location: &inventory.Location{Path: filepath.ToSlash(relative), Line: line, LineBase: 1, ColumnBase: -1}}
 }

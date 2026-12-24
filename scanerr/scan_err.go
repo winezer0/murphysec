@@ -7,6 +7,8 @@ import (
 )
 
 type Param struct {
+	Evidence    []inventory.Reference `json:"evidence,omitempty"`
+	Information bool                  `json:"information,omitempty"`
 	// Attached indicates model diagnostics retained on the native dependency graph.
 	Attached          bool     `json:"-"`
 	Code              string   `json:"code,omitempty"`
@@ -22,6 +24,12 @@ type Param struct {
 // Diagnostic maps the native warning once for SDK and CLI inventory exports.
 func (warning Param) Diagnostic() inventory.Diagnostic {
 	diagnostic := inventory.Diagnostic{Code: warning.Kind, Message: warning.Content, Category: inventory.DiagnosticCoverage, CoverageImpact: inventory.CoverageIncomplete, ComponentRef: warning.DependencyID, POM: warning.POM, Profile: warning.Profile, UnknownConditions: warning.UnknownConditions}
+	diagnostic.Evidence = warning.Evidence
+	if warning.Information {
+		diagnostic.Category = inventory.DiagnosticPolicy
+		diagnostic.CoverageImpact = inventory.CoverageNone
+		diagnostic.Severity = inventory.DiagnosticSeverityInfo
+	}
 	if warning.Code != "" {
 		diagnostic.Code = warning.Code
 	}

@@ -1,3 +1,31 @@
+## 2026-12-24: Maven target scenarios and conditional inventory
+
+- Target JDK lists and `java>=7/v1` use shared scago native-Maven predicates. Each hypothesis rebuilds native POM/resolver state and mediates independently; completed dependency paths are merged afterwards with declaration conditions. No component-specific filtering or source POM editing.
+- Local and repository POM Java declarations retain original/profile evidence and contribute candidates to fallback analysis. Information diagnostics never turn a complete CLI scan into a partial result; unsupported predicates retain coverage warnings.
+- The existing environment JSON CLI accepts the policy and exposes the shared `--maven-target-scenarios-v1` assertion. Official old binaries remain separate and are not assumed capable.
+- Targeted Maven/SBOM tests and source-built CLI/SDK parity passed using the four-module TanSpec workspace. Parent-managed XStream jdk4 and ordinary Xerces control fixtures passed. No release or permanent local module replacement was made.
+
+## 2026-12-24: Distinguish property expansion from management injection
+
+- TanSpec's real cross-engine decision comparison found unused BOM evidence on property-based declarations: comparing raw ${...} syntax with the effective value treated interpolation as management. Version selection and package sets were unchanged, but the decision provenance was incorrect. A public synthetic property-not-managed-bom project fails against the old evidence and agrees with real Maven/OpenSCA after the fix.
+- Capture appliedManagement on the effective model immediately before dependency-management injection, after property interpolation and BOM resolution. Traversal consumes that explicit result instead of reconstructing management use from raw syntax. Actual root version overrides retain their own management source. This changes provenance only; no mediation algorithm, public schema, dependency pin or scago extraction is added.
+- Four native unit cases cover property-only, literal-only, injected BOM and transitive root override. Maven/inspector suites and vet pass. TanSpec verifies 27 real-Maven scenarios and 22 Worker/SQLite cases; three real Java rescans retain dependency counts 112/309/192, deduplicated query counts 99/281/192 and exact 8/2/1 vulnerability associations. Former decision-source differences 15/13/15 are eliminated. Local go.work integration only; no main merge or tag.
+
+## 2026-12-24: Preserve Maven declaration and management provenance
+
+- Root cause: effective model management overwrote source versions before dependency collection; conversion copied DeclaredVersion only for some resolution sources, so ordinary nearest/first mediation then replaced losing declarations with the selected version. Capture per-identity source declarations before property/management injection, retain management-owner paths through inheritance/BOM imports, and carry incoming-edge evidence through effective-graph projection and native inventory decisions.
+- Repository file evidence has a separate evidencePath. Do not repurpose UnresolvedPom.Path, because that path also controls relative-parent resolution; adding source display must not change parent/model selection. HTTP-only metadata without a local filename retains coordinate attribution rather than inventing local files.
+- Native decisions reference original syntax and final effective version; inventory export binds them to exact declaration/node/edge IDs. Empty managed declarations are retained and resolved explicitly. Per-edge optional/exclusion evidence follows its incoming occurrence rather than the winner's declaration. Version mediation algorithms are not moved to scago.
+- Normal Maven and inspector tests pass, including declaration/management conversion and independent module decision references. TanSpec's real-Maven comparison verifies ten scenarios and strict source/decision assertions; Worker and SQLite acceptance verify no losing-version query and durable evidence. Real Java rescan retains 112 dependencies, 99 queries and the same eight vulnerability associations. Verified through TanSpec local go.work; main merge, publication and tags remain outside this task.
+
+## 2026-12-23: Duplicate BOM imports, incomplete declarations and Python evidence
+
+- Root cause of the real SLF4J disagreement: dynamic-datasource 4.6.0 repeats the Spring Boot BOM import (3.5.16, then 3.5.7). Ordinary dependency normalization incorrectly selected the last import. Maven 3.10.3's model builder at dependency-model validation level selects the first imported BOM; ordinary dependency duplicate normalization remains separate. Both import orders have regression coverage.
+- An empty or uninterpolated version declaration no longer enters package-wide version mediation. It remains an unresolved occurrence with an attached coverage diagnostic; a separate concrete transitive occurrence retains its own version and source. The previously failing missing-direct/concrete-transitive regression now passes.
+- Python retains its existing import-discovery and distribution-name behavior. Source references now record manifest/import/installation origin, original module spelling, relative file path, available one-based import line and why a version is unavailable. Manifest evidence is keyed by its exact declaration, preventing a version from being attributed to a different requirements file. Unresolved declarations have a deterministic ordering.
+- Native inventory exports retain declaration source references. Maven and inspector package tests passed; Python tests and targeted vet passed through TanSpec's local go.work against the amended scago contract. No mediation capability was extracted or shared.
+- Real next replay: hk-ft-videocenter now has 112 dependency components in each engine, with identical PURL sets; SLF4J is 2.0.18, and commons-pool2's unresolved direct occurrence remains separate from transitive 2.12.1. The private project parent is unavailable locally, so this is not a claim that the entire Maven project builds successfully.
+
 ## 2026-12-23: 16-character inventory identity release candidate
 
 - Pinned scago v0.1.2; MurphySec uses the shared inventory identity generator without a duplicate ID implementation.
@@ -602,3 +630,82 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 
 - Fast-forwarded `feat/unified-inventory` into main. The released module dependency now uses scago v0.1.1, which contains the shared diagnostic contract and compact 32-character internal identities.
 - Verified independently of `go.work`: `GOWORK=off go test ./...` passed 941 tests across 71 packages; `GOWORK=off go vet ./...` passed.
+
+
+## 2026-12-24: v3.22.11 dependency pin and tag publication
+
+- Retained the accepted Maven declaration/decision/source fixes and pinned github.com/winezer0/scago to released v0.1.3. go.sum was populated through the downloaded module; no local replace or workspace is required.
+- GOWORK=off go test -mod=readonly ./module/maven ./inspector -count=1 and go vet passed. Windows amd64 CGO_ENABLED=0 CLI build and version smoke check passed with release version v3.22.11. Prior fixed-commit TanSpec real-project acceptance remains recorded in TanSpec implementation-notes.md; this tag-only delivery does not change TanSpec dependencies or restart services.
+- Release from the existing feat/unified-inventory branch; no main merge. Push the annotated version tag only. Remote build artifacts and workflow outcomes are separate from successful tag publication.
+
+## 2026-12-24: Release CI follows shared version audit ownership
+
+- The previous release failed before building because the workflow still tested the removed engine-local versionaudit directory. Tests now explicitly run the pinned scago versionaudit packages alongside the existing engine packages; no parser, candidate-selection or SBOM behavior changes.
+- Remove obsolete OpenSCA path triggers; Go source and module/workflow triggers already cover this boundary. Old tags remain immutable. The corrected release uses the next patch tag after local execution of the actual workflow test commands.
+- Validation: the corrected workflow go test command passed locally with GOWORK=off and -mod=readonly. Published as v3.22.12; remote build/release completion is checked separately.
+- Remote acceptance: run 51415730888 passed tests and all four cross-platform builds. Its publish job failed because the workflow integration token received HTTP 403 when creating the Release. Using the existing local release account, published the exact CI archives plus SHA256SUMS under v3.22.12; all five remote digests match and the released Windows CLI reports the correct version. The failed CI publish result is retained; repository/token policy was not changed. Future automatic Release creation still requires resolving that permission boundary.
+
+## 2026-12-24: CLI inventory uses SDK diagnostic attribution
+
+- Real Release CLI/SDK comparison on hk-media-structured-platform-main found 2,318 CLI diagnostics versus 276 SDK diagnostics, despite identical components. The CLI built an inventory through inspector.BuildInventory and then independently appended raw context warnings. This bypassed sca.Result.Inventory, which suppresses graph-attached warning duplicates, binds node warnings to occurrences, and aggregates diagnostics with coverage classifications.
+- The common-inventory CLI branch now delegates to the existing sca.Result.Inventory on the already-filtered task modules and authoritative scan warnings. No new aggregation implementation, parser, mediation algorithm, schema or dependency change. Other output formats retain their existing contracts.
+- Added four output regressions: repeated attached Profile diagnostics across runtime/test occurrences, unattached node warnings, task-wide coverage, and build-disabled policy. The old CLI failed all four; the fix matches complete SDK diagnostics, preserves references and both scopes, and keeps build policy out of coverage gaps.
+- GOWORK=off scan-command/sca/inspector tests and vet passed. TanSpec real-project CLI/SDK acceptance additionally validates original declarations, resolution sources, graph references and effective relations: fixed MurphySec has 309 components / 276 diagnostics, unchanged OpenSCA 309 / 318, each equal to its own SDK. This does not require cross-engine diagnostic counts to agree. Proposed approved patch: v3.22.13; remote release acceptance is recorded by TanSpec after publication.
+
+## 2026-12-24: Bound graph-neutral target Profile exploration
+
+- Nine unknown file-activated profiles containing only build/plugin settings exceeded the shared 128-attempt limit without changing the static dependency graph. Keep their uncertainty diagnostics but avoid repeated native resolutions when the profile has no dependencies, management, properties, modules or repositories and no graph-affecting activeByDefault profile exists in the same POM.
+- The default-profile guard is essential: even build-only activation can suppress default dependencies. Actual graph-affecting branches and the shared limit remain unchanged. This is not a general solver for OS/file correlations.
+- Regression verifies one graph for nine irrelevant conditions and two graphs when build-only activation can suppress default dependencies. Maven/sca/inspector tests, vet and root CLI build passed using the coordinated local workspace. An initial command incorrectly included absent ./scan; reran the actual package list successfully. No new tag or main merge. TanSpec records separate real-project acceptance.
+
+## 2026-12-24: Reuse raw Maven metadata across target scenarios
+
+- WithRepositoryPolicy now starts one shared dependencycache session at task assembly. Scenario resolvers retain independent model/mediation state while HTTP downloads and successful local POM reads use task-owned raw bytes. The dependencycache resource key contains only repository URL/artifact path; authentication is not fingerprinted into it and authenticated responses do not enter shared disk storage.
+- GetPath uses the shared local-file read boundary and preserves cancellation. The existing repository retry loop recognizes a task cooldown and proceeds with fallback without re-waiting/retrying a retained error. First real attempts retain normal retry behavior.
+- Added regressions for resolver recreation/JDK contexts under forced disk refresh, separate tasks, recovery after an initial 503, and no-store/Retry-After rate limits leaving another repository usable. These pass, along with Maven package tests and vet in the coordinated local workspace. Source-built CLI is used for TanSpec tests instead of bundled older binaries.
+- No Profile/arbitration semantics, published pins or main branches are changed. Real vrs-web end-to-end acceptance remains blocked by conditional scenario growth; HTTP reuse alone is not an acceptance result.
+
+## 2026-12-24: Preserve target facts and model roles
+
+- Replaced per-POM/Profile opaque activation choices with shared canonical target facts from scago. Known false property conditions veto unknown activation before splitting. Graph-neutral unknown JDK conditions retain diagnostics without requesting scenarios merely to record evidence.
+- Explicit source module discovery remains graph-affecting. Inherited/dependency model construction does not import reactor modules, so a module-only Profile cannot multiply dependency-model scenarios. Dependency/property/management/repository effects and graph-affecting activeByDefault suppression remain conservative.
+- Added correlation regressions for nine owners sharing env.CI, distinct architectures within one POM, complementary files, separate file owners, distinct environment values, neutral malformed JDK expressions and source-versus-dependency modules. Maven package tests (44.6 s), vet and source CLI build pass with the coordinated workspace. Native arbitration is unchanged.
+- User selected option C. Real vrs-web acceptance remains failed; these changes are not published, merged to main or pinned into independent release modules. TanSpec records the coordinated oracle/adapter verification and remaining blocker.
+
+## 2026-12-24: Demand-driven native Profile properties
+
+- Unknown property-only Profiles register scenario-local conditional overrides keyed by their native project/Profile. Native property interpolation requests branches only for values it actually reads. Parent properties, settings/CLI overrides and repository-property copying preserve conditional state and original absent/empty fallback semantics.
+- Property-only activeByDefault Profiles defer suppression until their values are read; default Profiles containing dependencies/management/repositories/source modules retain eager activation. Dependency and management arbitration remain unchanged.
+- Native regressions cover 100 unread property Profiles, inherited/nested reads, literal child overrides, absent versus empty values, default suppression, and ordered overrides. The ordered test caught an early version reading lower-priority values prematurely; the shared helper was corrected. Maven package tests and vet pass with coordinated source dependencies; source CLI builds and all TanSpec adapter suites pass.
+- TanSpec's final 34 real Maven oracle cases pass. Real structured-platform SDK/CLI both preserve 309 components and identical declarations/relations/diagnostics (3,275 diagnostic records each); counts are within-engine comparisons, not a promise of identical native graphs across engines.
+- Real vrs-web acceptance remains separately recorded by TanSpec. No main merge, tag, push, module release pins or running-service replacement.
+
+## 2026-12-24: Retain completed target scenarios with partial coverage
+
+- Adopted the user-approved shared exploration budget contract. Only ScenarioLimitError with nonempty completed results permits graph publication; native errors, hard deadlines, cancellation and zero completed results retain failure behavior. Add the task-wide shared coverage diagnostic and preserve each sampled path's conditions even when it occurs in every sampled graph. Incomplete exploration cannot prove unconditional reachability.
+- Native Maven model building and version arbitration remain independent per hypothesis. scago owns scheduling/budget metadata, not dependency mediation. Its batched predicate replays and 128-attempt/16-completed-graph bounds prevent retaining an unbounded set of large native outputs.
+- Final Maven package tests (53.5 s), vet and source CLI build pass in the coordinated workspace. TanSpec's synthetic native SDK/CLI partial-exit acceptance, SQLite publication/readback/export, four adapter suites and 34 real Maven oracle cases pass.
+- Real vrs-web/JDK21: SDK 99.8 s, CLI 87.9 s, each 400 components / 4,233 diagnostic records; original declarations, effective relations, diagnostics and references agree within this engine. Each reports 30 resolutions, 16 completed scenarios, five pending hypotheses. Successful structured-platform control remains 309 components / 3,275 diagnostic records (SDK 41.2 s, CLI 39.3 s). Timings overlapped other tests and are not controlled benchmarks.
+- Initial depth-first-only replay still exceeded five minutes with roughly 1 GiB process memory; the follow-up 90-second sample showed native POM parsing/allocation. The shared scheduler was then batched and complete-result retention bounded. No claim of exhaustive Profile combinations, private metadata availability, tag/push, main merge or service replacement.
+
+
+## 2026-12-24: Separate model management and transitive eligibility
+
+- Native Maven exposed managed optional injection dropping heaven/apiguardian, and root runtime management reviving RabbitMQ test dependencies.
+- Added dedicated management injection without optional; parent/child presence semantics remain. Filter consumer eligibility before root management. Project-owned development dependencies remain facts.
+- Preserve DeclaredScope and ManagedScope separately. An initial change caused final graph recomputation to revert runtime to compile; the existing managed-scope regression caught this and propagation now uses ManagedScope.
+- Explicit target OS enters shared scenario context; no host inference or engine-priority fallback. Native mediation remains engine-owned.
+- Maven/inspector tests and vet pass. Added test/provided/system/import eligibility regression. Coordinated 39-case Maven oracle passes. Explicit JDK21.0.3/Windows11/amd64 vrs-web has exactly Maven's 382 qualified coordinates; SDK/CLI provenance/graph/diagnostic parity passes. Control structured-platform remains 309. Private metadata and unknown file/environment gaps remain partial. No tag/push/main merge.
+
+## 2026-12-24: Retain external optional declarations independently
+
+- Before the existing external optional eligibility filter continues, preserve the already-read owner declaration, original version, artifact qualifiers, scope, exclusions, source and dependency path. No optional child node, metadata request or recursive traversal is added.
+- Module output carries standalone evidence through scenario conditions and native inventory. Rebinding module/origin context regenerates declaration IDs; effective component and edge counts remain independent.
+- Maven/inspector tests and vet pass. Six coordinated native Maven cases cover optional absent/false/true, an alternate effective path and root management. Real vrs-web remains 382 components and structured-platform 309; CLI/SDK standalone arrays match exactly (840 and 748 records respectively).
+- Scenario-condition assignment was initially placed in the discovery loop; compile checks caught the missing index, and assignment now occurs only over finalized results. Private metadata failures remain coverage gaps. No main merge, tag, push or service replacement.
+
+## 2026-12-24: Make the release module independently buildable
+
+- Coordinated workspace tests concealed the stale scago v0.1.3 requirement. Without go.work, v3.22.14 cannot compile the target-environment and declaration APIs. Pin scago v0.1.4 and tidy module checksums; parser behavior is unchanged.
+- GOWORK=off go test -mod=readonly ./... -count=1 passes independently. The dependency repair is prepared as v3.22.15; keep v3.22.14 immutable. Release builds and consumer verification must also disable workspace replacements.
+- Full go vet reports pre-existing unreachable goto statements emitted by ANTLR 4.13.1 in module/luarocks/parser/lua_parser.go. Do not edit generated Lua code or disable the check to describe the release as vet-clean; record this separate legacy limitation.

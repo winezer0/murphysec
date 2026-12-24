@@ -22,7 +22,7 @@ func dependencyScope(parent string, dep gopom.Dependency, root bool) (string, bo
 	if root {
 		return scope, true
 	}
-	if dep.Optional == optionalTrue || scope == scopeTest || scope == scopeProvided || scope == scopeSystem || scope == scopeImport {
+	if !transitiveDependencyEligible(dep) {
 		return "", false
 	}
 	switch parent {
@@ -52,4 +52,14 @@ func manageTransitiveDependency(dep, managed gopom.Dependency) gopom.Dependency 
 	}
 	dep.Exclusions = _mergeExclusions(dep.Exclusions, managed.Exclusions)
 	return dep
+}
+
+// transitiveDependencyEligible evaluates the owner's effective declaration,
+// before consumer management can change its scope.
+func transitiveDependencyEligible(dep gopom.Dependency) bool {
+	switch dep.Scope {
+	case scopeTest, scopeProvided, scopeSystem, scopeImport:
+		return false
+	}
+	return dep.Optional != optionalTrue
 }

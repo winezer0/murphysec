@@ -1,11 +1,39 @@
 package inspector
 
 import (
+	"fmt"
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/sbom"
 	"testing"
 )
+
+func TestInventoryDecisionsStayBoundToModuleAndDeclaration(t *testing.T) {
+	task := &model.ScanTask{}
+	for i, version := range []string{"2", "3"} {
+		module := fmt.Sprintf("module-%d/pom.xml", i)
+		task.Modules = append(task.Modules, model.Module{ModuleName: module, ModulePath: module, Dependencies: []model.DependencyItem{{Component: model.Component{CompName: "fixture:library", CompVersion: version, DeclaredVersion: "1", EcoRepo: model.EcoRepo{Ecosystem: "maven"}}, Declaration: &inventory.Declaration{Version: "1", Evidence: []inventory.Reference{{Kind: inventory.EvidenceManifest, Location: &inventory.Location{Path: module, LineBase: -1, ColumnBase: -1}}}}, Decisions: []inventory.Decision{{Kind: inventory.DecisionMediation, Original: "1", Effective: version}}}}})
+	}
+	doc, err := BuildInventory(task)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolutions := inventory.DeclarationResolutions(doc)
+	if len(doc.Components) != 2 || len(resolutions) != 2 {
+		t.Fatalf("module decisions collapsed: %+v", doc)
+	}
+	for _, c := range doc.Components {
+		for _, declaration := range c.Declarations {
+			resolution := resolutions[declaration.ID]
+			if resolution.Conflict || resolution.Version != c.Version {
+				t.Fatalf("cross-module decision: %+v", resolution)
+			}
+		}
+	}
+	if err := inventory.ValidateReferences(doc); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestInventoryKeepsIndependentOccurrencesAndDevelopmentDeclarations(t *testing.T) {
 	dependency := model.DependencyItem{Component: model.Component{CompName: "fixture:library", CompVersion: "1", DeclaredVersion: "[1,2)", EcoRepo: model.EcoRepo{Ecosystem: "maven"}, MavenClassifier: "tests"}, DependencyRelation: model.DependencyRelationDirect, MavenDeclaredScope: "test", MavenOptional: true, DevOnly: true}

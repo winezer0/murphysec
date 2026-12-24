@@ -15,8 +15,12 @@ import (
 )
 
 type Dependency struct {
-	Diagnostics []inventory.Diagnostic `json:"diagnostics,omitempty"`
-	Exclusions  []string               `json:"exclusions,omitempty"`
+	UnpropagatedDeclarations []inventory.Declaration `json:"unpropagated_declarations,omitempty"`
+	Conditions               []string                `json:"conditions,omitempty"`
+	Evidence                 []inventory.Reference   `json:"evidence,omitempty"`
+	VersionEvidence          []inventory.Reference   `json:"version_evidence,omitempty"`
+	Diagnostics              []inventory.Diagnostic  `json:"diagnostics,omitempty"`
+	Exclusions               []string                `json:"exclusions,omitempty"`
 	Coordinate
 	Children        []Dependency `json:"children,omitempty"`
 	Scope           string       `json:"scope"`
@@ -118,6 +122,7 @@ func ScanMavenProject(ctx context.Context, task *model.InspectionTask) ([]model.
 			ModuleVersion:  entry.coordinate.Version,
 			ModulePath:     filepath.Join(dir, entry.relativePath),
 			Dependencies:   dependencies,
+			Declarations:   entry.declarations,
 			ScanStrategy:   strategy,
 		})
 	}
@@ -157,6 +162,18 @@ func _convDep(dep Dependency) *model.DependencyItem {
 		MavenOptional:      dep.Optional,
 		DevOnly:            dep.Scope == scopeTest,
 		DependencyRelation: model.DependencyRelationTransitive,
+	}
+	d.DeclaredVersion = dep.DeclaredVersion
+	if len(dep.Evidence) > 0 {
+		scope := dep.DeclaredScope
+		if d.DevOnly {
+			scope = inventory.ScopeDevelopment
+		}
+		d.Declaration = &inventory.Declaration{Version: dep.DeclaredVersion, Scope: scope, DeclaredScope: dep.DeclaredScope, EffectiveScope: dep.Scope, Conditions: append([]string(nil), dep.Conditions...), Exclusions: append([]string(nil), dep.Exclusions...), Evidence: append([]inventory.Reference(nil), dep.Evidence...)}
+		if dep.Version != "" && dep.DeclaredVersion != dep.Version {
+			d.VersionSource = model.VersionSourceResolved
+			d.Decisions = []inventory.Decision{{Kind: inventory.DecisionMediation, Original: dep.DeclaredVersion, Effective: dep.Version, Evidence: append(append([]inventory.Reference(nil), dep.VersionEvidence...), dep.Evidence...)}}
+		}
 	}
 	if dep.VersionSource != "" {
 		d.DeclaredVersion = dep.DeclaredVersion

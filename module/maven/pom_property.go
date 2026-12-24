@@ -3,14 +3,17 @@ package maven
 import (
 	"regexp"
 	"strings"
+
+	"github.com/winezer0/scago/versionaudit/mavenversion"
 )
 
 type properties struct {
-	m map[string]string
+	m           map[string]string
+	conditional map[string]*mavenversion.ConditionalProperty[string]
 }
 
 func newProperties() *properties {
-	return &properties{m: map[string]string{}}
+	return &properties{m: map[string]string{}, conditional: map[string]*mavenversion.ConditionalProperty[string]{}}
 }
 func (p *properties) PutIfAbsent(k string, v string) {
 	if _, ok := p.m[k]; !ok {
@@ -19,6 +22,7 @@ func (p *properties) PutIfAbsent(k string, v string) {
 }
 func (p *properties) Put(k string, v string) {
 	p.m[k] = v
+	delete(p.conditional, k)
 }
 func (p *properties) PutMap(m map[string]string) {
 	if m == nil {
@@ -31,14 +35,15 @@ func (p *properties) PutMap(m map[string]string) {
 
 func (p *properties) Resolve(input string) string {
 	return (&propertiesCtx{
-		m: p.m,
+		m: p.m, conditional: p.conditional,
 		p: map[string]struct{}{},
 	})._resolve(input)
 }
 
 type propertiesCtx struct {
-	m map[string]string
-	p map[string]struct{}
+	conditional map[string]*mavenversion.ConditionalProperty[string]
+	m           map[string]string
+	p           map[string]struct{}
 }
 
 func (ctx *propertiesCtx) _resolve(input string) string {
@@ -50,6 +55,10 @@ func (ctx *propertiesCtx) _resolve(input string) string {
 		_, visited := ctx.p[g[1]]
 		ctx.p[g[1]] = struct{}{}
 		s, ok := ctx.m[g[1]]
+		if choice := ctx.conditional[g[1]]; choice != nil {
+			s = choice.Read()
+			ok = true
+		}
 		if !ok || visited {
 			s = g[0]
 		}

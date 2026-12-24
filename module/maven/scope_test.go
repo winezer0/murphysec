@@ -136,3 +136,16 @@ func TestMavenDuplicateNettyDeclarationClearsEarlierOptional(t *testing.T) {
 		t.Fatalf("later non-optional declaration was lost: %+v", tree)
 	}
 }
+
+func TestConsumerManagementCannotReviveIneligibleDependency(t *testing.T) {
+	for _, scope := range []string{scopeTest, scopeProvided, scopeSystem, scopeImport} {
+		t.Run(scope, func(t *testing.T) {
+			managed := fixtureDependency("target", "2", "<scope>runtime</scope>")
+			tree := mediationTree(t, "<dependencyManagement><dependencies>"+managed+"</dependencies></dependencyManagement><dependencies>"+fixtureDependency("left", "1", "")+"</dependencies>",
+				fixturePom("left", "1", "<dependencies>"+fixtureDependency("target", "1", "<scope>"+scope+"</scope>")+"</dependencies>"))
+			if len(tree.Children) != 1 || len(tree.Children[0].Children) != 0 {
+				t.Fatalf("ineligible dependency revived: %+v", tree)
+			}
+		})
+	}
+}

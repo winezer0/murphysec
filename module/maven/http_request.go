@@ -58,7 +58,7 @@ func repositoryRequestAttempt(client repositoryClient, request *http.Request) ([
 		defer response.Body.Close()
 	}
 	if err != nil {
-		result.err, result.retry = err, retryableRepositoryError(err)
+		result.err, result.retry = err, retryableRepositoryError(err) && !errors.Is(err, dependencycache.ErrCooldown)
 		switch {
 		case errors.Is(err, errEncryptedMavenPassword):
 			scanerr.Add(request.Context(), scanerr.Param{Kind: scanerr.KindInspectorFailed, Content: unsupportedMavenPassword})
@@ -77,7 +77,7 @@ func repositoryRequestAttempt(client repositoryClient, request *http.Request) ([
 	}
 	if response.StatusCode != http.StatusOK {
 		result.err = inventory.MetadataHTTPError{Status: response.StatusCode}
-		result.retry = retryableRepositoryStatus(response.StatusCode)
+		result.retry = retryableRepositoryStatus(response.StatusCode) && response.Header.Get(dependencycache.OutcomeHeader) != dependencycache.OutcomeCooldown
 		result.delay = repositoryRetryAfter(response.Header.Get("Retry-After"), time.Now())
 		return nil, result
 	}
