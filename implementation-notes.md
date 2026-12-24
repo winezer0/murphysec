@@ -730,3 +730,8 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 - Added plain unclassified self-cycle and classified true-ancestor-cycle regressions: both retain a coverage warning, stop expansion and preserve the independent leaf dependency. The classifier descriptor exception must never swallow a genuine ancestor cycle.
 - Added repeated module-root resolution in A/B/A order with the same package/classifier but versions 1 and 2. Each root keeps its own selected version and transitive leaf; model reuse must not leak arbitration across modules. Existing diamond, differing-classifier and mediated-version regressions remain in the native Maven package suite.
 - No cycle algorithm, Maven mediation rule or shared scago abstraction changed in this step.
+
+## 2026-12-25: Informational Profile CLI/SDK evidence
+
+- Extended the inventory output parity regression with an informational Profile warning. CLI and SDK preserve the same diagnostic and attribution while neither promotes the warning to incomplete coverage.
+- Validation: native Maven/scanerr/inspector tests: 550 passed; CLI scan/sca packages: 127 passed before this additional case, and the final diagnostic-output parity group: 6 passed. Targeted `go vet ./module/maven ./scanerr ./inspector` passed. No full-repository, race or coverage-percentage claim.

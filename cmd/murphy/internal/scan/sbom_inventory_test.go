@@ -15,7 +15,7 @@ import (
 )
 
 func TestInventoryOutputPreservesSDKDiagnosticAttribution(t *testing.T) {
-	for _, name := range []string{"attached repeated profile", "node warning", "task coverage", "build policy"} {
+	for _, name := range []string{"attached repeated profile", "node warning", "task coverage", "build policy", "graph-neutral profile"} {
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()
 			warning := scanerr.Param{Kind: scanerr.KindMavenProfileActivationUnknown, Content: "target JDK unknown", POM: "parent.pom", Profile: "java17", UnknownConditions: []string{"jdk"}, DependencyID: "runtime"}
@@ -35,6 +35,9 @@ func TestInventoryOutputPreservesSDKDiagnosticAttribution(t *testing.T) {
 				}
 			case "task coverage":
 				warnings = []scanerr.Param{{Kind: scanerr.KindInspectorFailed, Content: "metadata missing"}}
+			case "graph-neutral profile":
+				warning.Information = true
+				warnings = []scanerr.Param{warning}
 			case "build policy":
 				warnings = []scanerr.Param{{Kind: scanerr.KindBuildDisabled, Content: "build disabled"}}
 			}
@@ -73,7 +76,7 @@ func TestInventoryOutputPreservesSDKDiagnosticAttribution(t *testing.T) {
 			if name == "attached repeated profile" && (!diagnostic.AttributionComplete || len(diagnostic.Occurrences) != 2) {
 				t.Fatalf("lost independent runtime/test occurrences: %+v", diagnostic)
 			}
-			if name == "build policy" && diagnostic.Incomplete() {
+			if (name == "build policy" || name == "graph-neutral profile") && diagnostic.Incomplete() {
 				t.Fatal("build policy alone became a coverage gap")
 			}
 		})
