@@ -71,10 +71,10 @@ func declaredRepositories(ctx context.Context, pom *UnresolvedPom, props *proper
 	local.PutMap(pom.Project.Properties.Entries)
 	repositories := append([]gopom.Repository(nil), pom.Project.Repositories...)
 	for _, profile := range profiles {
-		local.PutMap(profile.Properties.Entries)
+		local.putProfile(ctx, pom.Project, profile)
 		repositories = mergeRepositories(profile.Repositories, repositories)
 	}
-	local.PutMap(props.m)
+	local.putProperties(props)
 	local.PutMap(mavenProfileProperties(ctx, mavenProfileArgs(ctx)))
 	for i := range repositories {
 		repositories[i].URL = settingsValue(local.Resolve(repositories[i].URL))

@@ -111,15 +111,18 @@ func scenarioMavenProfiles(ctx context.Context, project *gopom.Project, path str
 		path = (UnresolvedPom{Project: project}).Coordinate().String()
 	}
 	var active, defaults []gopom.Profile
+	definite := false
+	var suppressors [][]mavenversion.ActivationCondition
 	graphDefault := false
 	for _, profile := range project.Profiles {
-		graphDefault = graphDefault || profile.Activation.ActiveByDefault && profileAffectsDependencyGraph(ctx, profile)
+		graphDefault = graphDefault || profile.Activation.ActiveByDefault && profileHasDirectGraphEffects(ctx, profile)
 	}
 	for _, profile := range project.Profiles {
 		if disabled[profile.ID] {
 			continue
 		}
 		if explicit[profile.ID] {
+			definite = true
 			active = append(active, profile)
 			continue
 		}
@@ -155,8 +158,17 @@ func scenarioMavenProfiles(ctx context.Context, project *gopom.Project, path str
 		}
 		matches, known := scenario.EvaluateActivation(conditions...)
 		unknowns := targetActivationUnknowns(a, target)
+		hasActivation := len(conditions) > 0 || name != ""
+		if matches && hasActivation {
+			suppressors = append(suppressors, conditions)
+			definite = definite || known
+		}
 		if matches && !known {
-			if graphDefault || profileAffectsDependencyGraph(ctx, profile) {
+			if deferredProfileStore(ctx) != nil && !graphDefault && len(profile.Properties.Entries) > 0 && !profileHasDirectGraphEffects(ctx, profile) {
+				conditionsCopy := append([]mavenversion.ActivationCondition(nil), conditions...)
+				deferredProfileStore(ctx).store(project, profile.ID, conditionsCopy)
+				scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindMavenProfileActivationUnknown, POM: path, Profile: profile.ID, UnknownConditions: unknowns, Content: fmt.Sprintf(unknownTargetActivationMessage, profile.ID, path, strings.Join(unknowns, ", "))})
+			} else if graphDefault || profileAffectsDependencyGraph(ctx, profile) {
 				matches = scenario.Activate(conditions...)
 			} else {
 				// Build-only profiles cannot change this static dependency model.
@@ -177,8 +189,15 @@ func scenarioMavenProfiles(ctx context.Context, project *gopom.Project, path str
 			defaults = append(defaults, profile)
 		}
 	}
-	if len(active) == 0 {
-		return defaults
+	if !definite {
+		if store := deferredProfileStore(ctx); store != nil {
+			store.mu.Lock()
+			for _, profile := range defaults {
+				store.entries[profilePropertyKey{project, profile.ID}] = profileSelection{unless: suppressors}
+			}
+			store.mu.Unlock()
+		}
+		active = append(active, defaults...)
 	}
 	return active
 }
@@ -187,4 +206,9 @@ func profileAffectsDependencyGraph(ctx context.Context, profile gopom.Profile) b
 	modules, configured := ctx.Value(moduleDiscoveryKey{}).(bool)
 	return len(profile.Dependencies) > 0 || len(profile.DependencyManagement.Dependencies) > 0 ||
 		len(profile.Properties.Entries) > 0 || (!configured || modules) && len(profile.Modules) > 0 || len(profile.Repositories) > 0
+}
+
+func profileHasDirectGraphEffects(ctx context.Context, profile gopom.Profile) bool {
+	modules, configured := ctx.Value(moduleDiscoveryKey{}).(bool)
+	return len(profile.Dependencies) > 0 || len(profile.DependencyManagement.Dependencies) > 0 || len(profile.Repositories) > 0 || (!configured || modules) && len(profile.Modules) > 0
 }

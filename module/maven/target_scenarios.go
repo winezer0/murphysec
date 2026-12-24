@@ -2,6 +2,7 @@ package maven
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/winezer0/murphysec/v3/infra/logctx"
@@ -21,17 +22,24 @@ func resolveTargetScenarios(ctx context.Context, dir string, target inventory.Ma
 		return nil, err
 	}
 	results, conditions, err := mavenversion.Explore(ctx, targets, func(branch context.Context) (targetResolution, error) {
-		branch = scanerr.WithCtx(branch)
+		branch = withDeferredProfiles(scanerr.WithCtx(branch))
 		deps, err := backupResolve(branch, dir)
 		if scenario := mavenversion.ScenarioFrom(branch); scenario != nil {
 			logctx.Use(branch).Sugar().Debugf(mavenversion.ScenarioTraceLog, scenario.PendingCondition(), scenario.Conditions())
 		}
 		return targetResolution{deps: deps, warnings: scanerr.GetAll(branch)}, err
 	})
+	limited := false
 	if err != nil {
-		return nil, err
+		var limit *mavenversion.ScenarioLimitError
+		if !errors.As(err, &limit) || len(results) == 0 {
+			return nil, err
+		}
+		d := limit.Diagnostic()
+		scanerr.Add(ctx, scanerr.Param{Kind: d.Code, Content: d.Message, UnknownConditions: d.UnknownConditions})
+		limited = true
 	}
-	// A path present in every completed hypothesis stays unconditional.
+	// Only exhaustive exploration proves a path unconditional.
 	presence := map[string]int{}
 	for _, result := range results {
 		seen := map[string]bool{}
@@ -49,7 +57,7 @@ func resolveTargetScenarios(ctx context.Context, dir string, target inventory.Ma
 		}
 		for _, entry := range result.deps.ListAllEntries() {
 			visitTargetDependencies(entry.children, entry.relativePath, func(key string, dep *Dependency) {
-				if presence[key] != len(results) {
+				if limited || presence[key] != len(results) {
 					dep.Conditions = []string{strings.Join(conditions[i], " && ")}
 				}
 			})

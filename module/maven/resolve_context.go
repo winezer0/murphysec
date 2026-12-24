@@ -243,7 +243,7 @@ func (r *resolveContext) resolveInheritance(ctx context.Context, builder *pomBui
 		builder.properties.PutMap(project.Properties.Entries)
 		profiles := activeMavenProfiles(ctx, project, pom.Path)
 		for _, profile := range profiles {
-			builder.properties.PutMap(profile.Properties.Entries)
+			builder.properties.putProfile(ctx, project, profile)
 		}
 
 		// merge dependency management
