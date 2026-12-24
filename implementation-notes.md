@@ -703,3 +703,9 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 - Module output carries standalone evidence through scenario conditions and native inventory. Rebinding module/origin context regenerates declaration IDs; effective component and edge counts remain independent.
 - Maven/inspector tests and vet pass. Six coordinated native Maven cases cover optional absent/false/true, an alternate effective path and root management. Real vrs-web remains 382 components and structured-platform 309; CLI/SDK standalone arrays match exactly (840 and 748 records respectively).
 - Scenario-condition assignment was initially placed in the discovery loop; compile checks caught the missing index, and assignment now occurs only over finalized results. Private metadata failures remain coverage gaps. No main merge, tag, push or service replacement.
+
+## 2026-12-24: Make the release module independently buildable
+
+- Coordinated workspace tests concealed the stale scago v0.1.3 requirement. Without go.work, v3.22.14 cannot compile the target-environment and declaration APIs. Pin scago v0.1.4 and tidy module checksums; parser behavior is unchanged.
+- GOWORK=off go test -mod=readonly ./... -count=1 passes independently. The dependency repair is prepared as v3.22.15; keep v3.22.14 immutable. Release builds and consumer verification must also disable workspace replacements.
+- Full go vet reports pre-existing unreachable goto statements emitted by ANTLR 4.13.1 in module/luarocks/parser/lua_parser.go. Do not edit generated Lua code or disable the check to describe the release as vet-clean; record this separate legacy limitation.
