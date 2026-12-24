@@ -113,7 +113,7 @@ func scenarioMavenProfiles(ctx context.Context, project *gopom.Project, path str
 	var active, defaults []gopom.Profile
 	graphDefault := false
 	for _, profile := range project.Profiles {
-		graphDefault = graphDefault || profile.Activation.ActiveByDefault && profileAffectsDependencyGraph(profile)
+		graphDefault = graphDefault || profile.Activation.ActiveByDefault && profileAffectsDependencyGraph(ctx, profile)
 	}
 	for _, profile := range project.Profiles {
 		if disabled[profile.ID] {
@@ -124,27 +124,51 @@ func scenarioMavenProfiles(ctx context.Context, project *gopom.Project, path str
 			continue
 		}
 		a := profile.Activation
-		matches := true
-		if a.JDK != "" {
-			matches = scenario.JDK(a.JDK)
-			d := scenario.ProfileDecision(path, profile.ID, a.JDK, matches)
-			scanerr.Add(ctx, scanerr.Param{Kind: d.Code, Content: d.Message, POM: d.POM, Profile: d.Profile, Evidence: d.Evidence, UnknownConditions: d.UnknownConditions, Information: d.CoverageImpact == inventory.CoverageNone})
-			a.JDK = ""
+		name := strings.TrimPrefix(a.Property.Name, "!")
+		_, configured := target.Properties[name]
+		unknownProperty := strings.HasPrefix(name, "env.") && !configured
+		// Known false conditions veto the whole activation before an unknown
+		// JDK, OS, file or environment fact can request another native run.
+		if name != "" && !unknownProperty && !matchesActivationProperty(a.Property, target.Properties) {
+			if a.ActiveByDefault {
+				defaults = append(defaults, profile)
+			}
+			continue
 		}
+		var conditions []mavenversion.ActivationCondition
+		if a.JDK != "" {
+			conditions = append(conditions, mavenversion.JDKActivation(a.JDK))
+		}
+		for _, field := range []struct{ name, value string }{{mavenversion.OSName, a.OS.Name}, {mavenversion.OSFamily, a.OS.Family}, {mavenversion.OSArch, a.OS.Arch}, {mavenversion.OSVersion, a.OS.Version}} {
+			if field.value != "" {
+				conditions = append(conditions, mavenversion.OSActivation(field.name, field.value))
+			}
+		}
+		if unknownProperty {
+			conditions = append(conditions, mavenversion.PropertyActivation(a.Property.Name, a.Property.Value))
+		}
+		if a.File.Exists != "" {
+			conditions = append(conditions, mavenversion.FileActivation(path, a.File.Exists, false))
+		}
+		if a.File.Missing != "" {
+			conditions = append(conditions, mavenversion.FileActivation(path, a.File.Missing, true))
+		}
+		matches, known := scenario.EvaluateActivation(conditions...)
 		unknowns := targetActivationUnknowns(a, target)
-		if matches && len(unknowns) > 0 {
-			if graphDefault || profileAffectsDependencyGraph(profile) {
-				matches = scenario.Choose(fmt.Sprintf("profile:%s:%s:%+v", path, profile.ID, a))
+		if matches && !known {
+			if graphDefault || profileAffectsDependencyGraph(ctx, profile) {
+				matches = scenario.Activate(conditions...)
 			} else {
 				// Build-only profiles cannot change this static dependency model.
 				// Keep their uncertainty without multiplying identical graphs.
 				scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindMavenProfileActivationUnknown, POM: path, Profile: profile.ID, UnknownConditions: unknowns, Content: fmt.Sprintf(unknownTargetActivationMessage, profile.ID, path, strings.Join(unknowns, ", "))})
 			}
 		}
-		name := strings.TrimPrefix(a.Property.Name, "!")
-		_, configured := target.Properties[name]
-		if name != "" && !(strings.HasPrefix(name, "env.") && !configured) {
-			matches = matches && matchesActivationProperty(a.Property, target.Properties)
+		if a.JDK != "" {
+			if matched, certain := scenario.EvaluateActivation(mavenversion.JDKActivation(a.JDK)); certain {
+				d := scenario.ProfileDecision(path, profile.ID, a.JDK, matched)
+				scanerr.Add(ctx, scanerr.Param{Kind: d.Code, Content: d.Message, POM: d.POM, Profile: d.Profile, Evidence: d.Evidence, UnknownConditions: d.UnknownConditions, Information: d.CoverageImpact == inventory.CoverageNone})
+			}
 		}
 		hasCondition := profile.Activation.JDK != "" || name != "" || len(unknowns) > 0
 		if matches && hasCondition {
@@ -159,7 +183,8 @@ func scenarioMavenProfiles(ctx context.Context, project *gopom.Project, path str
 	return active
 }
 
-func profileAffectsDependencyGraph(profile gopom.Profile) bool {
+func profileAffectsDependencyGraph(ctx context.Context, profile gopom.Profile) bool {
+	modules, configured := ctx.Value(moduleDiscoveryKey{}).(bool)
 	return len(profile.Dependencies) > 0 || len(profile.DependencyManagement.Dependencies) > 0 ||
-		len(profile.Properties.Entries) > 0 || len(profile.Modules) > 0 || len(profile.Repositories) > 0
+		len(profile.Properties.Entries) > 0 || (!configured || modules) && len(profile.Modules) > 0 || len(profile.Repositories) > 0
 }

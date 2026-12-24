@@ -87,7 +87,7 @@ func readLocalProject(ctx context.Context, dir string) ([]*UnresolvedPom, error)
 		if len(modules) == 0 && pom.Packaging == mavenAggregatorPackaging && isMaven41Model(pom) {
 			modules = discoverMavenSubprojects(ctx, current)
 		}
-		for _, profile := range activeMavenProfiles(ctx, pom, pomPath) {
+		for _, profile := range activeMavenProfiles(context.WithValue(ctx, moduleDiscoveryKey{}, true), pom, pomPath) {
 			modules = append(modules, profile.Modules...)
 		}
 		for _, module := range modules {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/versionaudit/mavenversion"
@@ -22,6 +23,9 @@ func resolveTargetScenarios(ctx context.Context, dir string, target inventory.Ma
 	results, conditions, err := mavenversion.Explore(ctx, targets, func(branch context.Context) (targetResolution, error) {
 		branch = scanerr.WithCtx(branch)
 		deps, err := backupResolve(branch, dir)
+		if scenario := mavenversion.ScenarioFrom(branch); scenario != nil {
+			logctx.Use(branch).Sugar().Debugf(mavenversion.ScenarioTraceLog, scenario.PendingCondition(), scenario.Conditions())
+		}
 		return targetResolution{deps: deps, warnings: scanerr.GetAll(branch)}, err
 	})
 	if err != nil {
