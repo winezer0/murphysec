@@ -14,15 +14,15 @@ type dependencyOccurrence struct {
 	Evidence, VersionEvidence []inventory.Reference
 	Diagnostics               []inventory.Diagnostic
 	Coordinate
-	Children                                             []*dependencyOccurrence
-	Parent, Selected                                     *dependencyOccurrence
-	Exclusion                                            *exclusionMap
-	Identity                                             dependencyIdentity
-	Scope, DeclaredScope, DeclaredVersion, VersionSource string
-	RequirementVersion                                   string
-	Optional                                             bool
-	DeclaredExclusions                                   []string
-	ctx                                                  context.Context
+	Children                                                           []*dependencyOccurrence
+	Parent, Selected                                                   *dependencyOccurrence
+	Exclusion                                                          *exclusionMap
+	Identity                                                           dependencyIdentity
+	Scope, ManagedScope, DeclaredScope, DeclaredVersion, VersionSource string
+	RequirementVersion                                                 string
+	Optional                                                           bool
+	DeclaredExclusions                                                 []string
+	ctx                                                                context.Context
 }
 
 type effectiveDependencyEdge struct{ occurrence, target *dependencyOccurrence }
@@ -97,7 +97,7 @@ func (g effectiveDependencyGraph) scopes(root *dependencyOccurrence) map[*depend
 			if direct[child] {
 				continue
 			}
-			scope, included := dependencyScope(scopes[parent], gopom.Dependency{Scope: edge.occurrence.DeclaredScope}, false)
+			scope, included := dependencyScope(scopes[parent], gopom.Dependency{Scope: edge.occurrence.ManagedScope}, false)
 			if included && effectiveScopeRank(scope) > effectiveScopeRank(scopes[child]) {
 				scopes[child] = scope
 				queue = append(queue, child)

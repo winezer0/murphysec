@@ -32,8 +32,11 @@ func targetActivationUnknowns(a gopom.Activation, environment inventory.MavenEnv
 	if _, known := mavenversion.MatchJDK(a.JDK, environment.JDK); a.JDK != "" && !known {
 		conditions = append(conditions, targetConditionJDK)
 	}
-	if a.OS.Name != "" || a.OS.Family != "" || a.OS.Arch != "" || a.OS.Version != "" {
-		conditions = append(conditions, targetConditionOS)
+	for _, field := range []struct{ name, value string }{{mavenversion.OSName, a.OS.Name}, {mavenversion.OSFamily, a.OS.Family}, {mavenversion.OSArch, a.OS.Arch}, {mavenversion.OSVersion, a.OS.Version}} {
+		if _, known := mavenversion.MatchOS(environment.OS, field.name, field.value); field.value != "" && !known {
+			conditions = append(conditions, targetConditionOS)
+			break
+		}
 	}
 	if a.File.Exists != "" || a.File.Missing != "" {
 		conditions = append(conditions, targetConditionFile)
@@ -46,6 +49,11 @@ func targetActivationUnknowns(a gopom.Activation, environment inventory.MavenEnv
 }
 
 func targetActivationMatches(a gopom.Activation, target inventory.MavenEnvironment) bool {
+	for _, field := range []struct{ name, value string }{{mavenversion.OSName, a.OS.Name}, {mavenversion.OSFamily, a.OS.Family}, {mavenversion.OSArch, a.OS.Arch}, {mavenversion.OSVersion, a.OS.Version}} {
+		if matched, known := mavenversion.MatchOS(target.OS, field.name, field.value); field.value != "" && known && !matched {
+			return false
+		}
+	}
 	if matched, known := mavenversion.MatchJDK(a.JDK, target.JDK); a.JDK != "" && known && !matched {
 		return false
 	}

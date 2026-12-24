@@ -96,6 +96,15 @@ func (p *pomDependencySet) importManagement(other *Pom) {
 	}
 }
 
+// injectManagement is distinct from model inheritance: Maven does not inject
+// managed optional into an existing dependency declaration.
+func (p *pomDependencySet) injectManagement(management []gopom.Dependency) {
+	for _, managed := range management {
+		managed.Optional = ""
+		p.mergeItem(managed, false, true)
+	}
+}
+
 func (p *pomDependencySet) mergeItem(b gopom.Dependency, override bool, ignoreIfNotExists bool) {
 	// The identity of a dependency is groupId:artifactId:type:classifier, not
 	// just the first two segments. A pom may declare the same artifact twice

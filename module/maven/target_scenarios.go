@@ -21,7 +21,7 @@ func resolveTargetScenarios(ctx context.Context, dir string, target inventory.Ma
 	if err != nil {
 		return nil, err
 	}
-	results, conditions, err := mavenversion.Explore(ctx, targets, func(branch context.Context) (targetResolution, error) {
+	results, conditions, err := mavenversion.Explore(mavenversion.WithTargetOS(ctx, target.OS), targets, func(branch context.Context) (targetResolution, error) {
 		branch = withDeferredProfiles(scanerr.WithCtx(branch))
 		deps, err := backupResolve(branch, dir)
 		if scenario := mavenversion.ScenarioFrom(branch); scenario != nil {

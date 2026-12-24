@@ -687,3 +687,12 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 - Final Maven package tests (53.5 s), vet and source CLI build pass in the coordinated workspace. TanSpec's synthetic native SDK/CLI partial-exit acceptance, SQLite publication/readback/export, four adapter suites and 34 real Maven oracle cases pass.
 - Real vrs-web/JDK21: SDK 99.8 s, CLI 87.9 s, each 400 components / 4,233 diagnostic records; original declarations, effective relations, diagnostics and references agree within this engine. Each reports 30 resolutions, 16 completed scenarios, five pending hypotheses. Successful structured-platform control remains 309 components / 3,275 diagnostic records (SDK 41.2 s, CLI 39.3 s). Timings overlapped other tests and are not controlled benchmarks.
 - Initial depth-first-only replay still exceeded five minutes with roughly 1 GiB process memory; the follow-up 90-second sample showed native POM parsing/allocation. The shared scheduler was then batched and complete-result retention bounded. No claim of exhaustive Profile combinations, private metadata availability, tag/push, main merge or service replacement.
+
+
+## 2026-12-24: Separate model management and transitive eligibility
+
+- Native Maven exposed managed optional injection dropping heaven/apiguardian, and root runtime management reviving RabbitMQ test dependencies.
+- Added dedicated management injection without optional; parent/child presence semantics remain. Filter consumer eligibility before root management. Project-owned development dependencies remain facts.
+- Preserve DeclaredScope and ManagedScope separately. An initial change caused final graph recomputation to revert runtime to compile; the existing managed-scope regression caught this and propagation now uses ManagedScope.
+- Explicit target OS enters shared scenario context; no host inference or engine-priority fallback. Native mediation remains engine-owned.
+- Maven/inspector tests and vet pass. Added test/provided/system/import eligibility regression. Coordinated 39-case Maven oracle passes. Explicit JDK21.0.3/Windows11/amd64 vrs-web has exactly Maven's 382 qualified coordinates; SDK/CLI provenance/graph/diagnostic parity passes. Control structured-platform remains 309. Private metadata and unknown file/environment gaps remain partial. No tag/push/main merge.

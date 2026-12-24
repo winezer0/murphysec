@@ -102,6 +102,10 @@ outer:
 		}
 		for _, dep := range pom.ListDependencies() {
 			identity := identityOf(dep)
+			declaredScope := dep.Scope
+			if !isRoot && !transitiveDependencyEligible(dep) {
+				continue
+			}
 			declaration := pom.dependencyDeclaration(dep)
 			var versionEvidence []inventory.Reference
 			if pom.appliedManagement[identity] {
@@ -116,7 +120,6 @@ outer:
 				}
 				dep = manageTransitiveDependency(dep, rootManagement[identity])
 			}
-			declaredScope := dep.Scope
 			if cur.Exclusion.Has(dep.GroupID, dep.ArtifactID) {
 				continue
 			}
@@ -141,6 +144,7 @@ outer:
 				Exclusion:          newExclusionMap(cur.Exclusion, dep.Exclusions),
 				Parent:             cur,
 				Scope:              scope,
+				ManagedScope:       dep.Scope,
 				Identity:           identity,
 				DeclaredScope:      declaredScope,
 				Optional:           dep.Optional == optionalTrue,

@@ -164,7 +164,7 @@ func (r *resolveContext) resolveRawModel(ctx context.Context, rawPom *Unresolved
 		}
 	}
 	// merge dependencyManagement into dependencies
-	builder.deps.mergeAll(builder.depms.listAll(), false, true)
+	builder.deps.injectManagement(builder.depms.listAll())
 	pom := builder.build()
 	pom.appliedManagement = appliedManagement
 	pom.diagnostics = scanerr.GetAll(ctx)
