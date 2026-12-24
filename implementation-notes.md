@@ -696,3 +696,10 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 - Preserve DeclaredScope and ManagedScope separately. An initial change caused final graph recomputation to revert runtime to compile; the existing managed-scope regression caught this and propagation now uses ManagedScope.
 - Explicit target OS enters shared scenario context; no host inference or engine-priority fallback. Native mediation remains engine-owned.
 - Maven/inspector tests and vet pass. Added test/provided/system/import eligibility regression. Coordinated 39-case Maven oracle passes. Explicit JDK21.0.3/Windows11/amd64 vrs-web has exactly Maven's 382 qualified coordinates; SDK/CLI provenance/graph/diagnostic parity passes. Control structured-platform remains 309. Private metadata and unknown file/environment gaps remain partial. No tag/push/main merge.
+
+## 2026-12-24: Retain external optional declarations independently
+
+- Before the existing external optional eligibility filter continues, preserve the already-read owner declaration, original version, artifact qualifiers, scope, exclusions, source and dependency path. No optional child node, metadata request or recursive traversal is added.
+- Module output carries standalone evidence through scenario conditions and native inventory. Rebinding module/origin context regenerates declaration IDs; effective component and edge counts remain independent.
+- Maven/inspector tests and vet pass. Six coordinated native Maven cases cover optional absent/false/true, an alternate effective path and root management. Real vrs-web remains 382 components and structured-platform 309; CLI/SDK standalone arrays match exactly (840 and 748 records respectively).
+- Scenario-condition assignment was initially placed in the discovery loop; compile checks caught the missing index, and assignment now occurs only over finalized results. Private metadata failures remain coverage gaps. No main merge, tag, push or service replacement.

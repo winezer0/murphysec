@@ -52,6 +52,13 @@ func resolveTargetScenarios(ctx context.Context, dir string, target inventory.Ma
 	}
 	merged := newDepsMap()
 	for i, result := range results {
+		for key, entry := range result.deps.m {
+			for j := range entry.declarations {
+				entry.declarations[j].ID = ""
+				entry.declarations[j].Conditions = append([]string(nil), conditions[i]...)
+			}
+			result.deps.m[key] = entry
+		}
 		for _, warning := range result.warnings {
 			scanerr.Add(ctx, warning)
 		}
@@ -64,6 +71,7 @@ func resolveTargetScenarios(ctx context.Context, dir string, target inventory.Ma
 			key := moduleIdentity{entry.coordinate, entry.relativePath}
 			if old, ok := merged.m[key]; ok {
 				entry.children = append(old.children, entry.children...)
+				entry.declarations = append(old.declarations, entry.declarations...)
 			}
 			merged.m[key] = entry
 		}

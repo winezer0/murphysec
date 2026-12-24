@@ -44,6 +44,10 @@ func backupResolve(ctx context.Context, projectDir string) (*DepsMap, error) {
 			logger.Warn("Calculate relative-path failed", zap.Error(e), zap.Any("path", pom.Path))
 		}
 		rs.put(tree.Coordinate, tree.Children, relPath)
+		key := moduleIdentity{tree.Coordinate, relPath}
+		entry := rs.m[key]
+		entry.declarations = tree.UnpropagatedDeclarations
+		rs.m[key] = entry
 	}
 	return rs, nil
 }

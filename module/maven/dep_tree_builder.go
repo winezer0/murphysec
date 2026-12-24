@@ -52,6 +52,7 @@ func (d *depAnalyzer) analyze(coordinate Coordinate) *Dependency {
 	}
 	var rootManagement map[dependencyIdentity]gopom.Dependency
 	var rootPom *Pom
+	var unpropagated []inventory.Declaration
 outer:
 	for q.Len() > 0 {
 		if d.Context.Err() != nil {
@@ -104,6 +105,9 @@ outer:
 			identity := identityOf(dep)
 			declaredScope := dep.Scope
 			if !isRoot && !transitiveDependencyEligible(dep) {
+				if dep.Optional == optionalTrue {
+					unpropagated = append(unpropagated, optionalDeclaration(pom, cur, dep))
+				}
 				continue
 			}
 			declaration := pom.dependencyDeclaration(dep)
@@ -184,7 +188,9 @@ outer:
 			occurrence.Selected = winner
 		}
 	}
-	return effectiveDependencyTree(r)
+	result := effectiveDependencyTree(r)
+	result.UnpropagatedDeclarations = inventory.NormalizeStandaloneDeclarations(unpropagated)
+	return result
 }
 
 func (d *depAnalyzer) resolveNodeModel(ctx context.Context, coordinate Coordinate, isRoot bool) (*Pom, []scanerr.Param) {

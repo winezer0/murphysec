@@ -1,6 +1,7 @@
 package maven
 
 import (
+	"github.com/winezer0/scago/inventory"
 	"sort"
 )
 
@@ -34,6 +35,7 @@ func (d *DepsMap) ListAllEntries() []depsElement {
 }
 
 type depsElement struct {
+	declarations []inventory.Declaration
 	coordinate   Coordinate
 	children     []Dependency
 	relativePath string

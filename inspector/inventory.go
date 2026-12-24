@@ -20,7 +20,7 @@ func BuildInventory(task *model.ScanTask) (inventory.Document, error) {
 			return inventory.Document{}, err
 		}
 	}
-	if len(document.Components)+len(document.ProjectComponents) > inventory.DefaultMaxComponents || len(document.Relations) > inventory.DefaultMaxEdges {
+	if len(document.Components)+len(document.ProjectComponents) > inventory.DefaultMaxComponents || len(document.Relations) > inventory.DefaultMaxEdges || len(document.Declarations) > inventory.DefaultMaxEdges {
 		return inventory.Document{}, errors.New("inventory exceeds native graph limits")
 	}
 	return inventory.Normalize(document), nil
@@ -38,6 +38,11 @@ func nativeInventoryComponent(native model.Component) inventory.Component {
 
 func retainModuleEvidence(document *inventory.Document, module model.Module, moduleIndex int, indexes map[string]int) error {
 	moduleRef := fmt.Sprint(moduleIndex, ":", module.ModulePath)
+	for _, declaration := range module.Declarations {
+		declaration.ID = ""
+		declaration.Context = cloneDeclarationContext(declaration.Context, module.ModulePath)
+		document.Declarations = append(document.Declarations, declaration)
+	}
 	nodeIndexes := make(map[string]int)
 	relationIndexes := make(map[string]int)
 	for _, decision := range module.Decisions {
@@ -173,4 +178,13 @@ func retainModuleEvidence(document *inventory.Document, module model.Module, mod
 		}
 	}
 	return nil
+}
+
+func cloneDeclarationContext(source map[string]string, module string) map[string]string {
+	result := make(map[string]string, len(source)+1)
+	for k, v := range source {
+		result[k] = v
+	}
+	result["module"] = module
+	return result
 }

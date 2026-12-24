@@ -6,7 +6,8 @@ import (
 )
 
 type Module struct {
-	Decisions []inventory.Decision `json:"decisions,omitempty"`
+	Declarations []inventory.Declaration `json:"declarations,omitempty"`
+	Decisions    []inventory.Decision    `json:"decisions,omitempty"`
 	// Project is the source module's resolved identity, separate from its dependencies.
 	// A nil value means the inspector has not supplied an explicit project root.
 	Project        *Component       `json:"project,omitempty"`

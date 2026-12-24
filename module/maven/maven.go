@@ -15,11 +15,12 @@ import (
 )
 
 type Dependency struct {
-	Conditions      []string               `json:"conditions,omitempty"`
-	Evidence        []inventory.Reference  `json:"evidence,omitempty"`
-	VersionEvidence []inventory.Reference  `json:"version_evidence,omitempty"`
-	Diagnostics     []inventory.Diagnostic `json:"diagnostics,omitempty"`
-	Exclusions      []string               `json:"exclusions,omitempty"`
+	UnpropagatedDeclarations []inventory.Declaration `json:"unpropagated_declarations,omitempty"`
+	Conditions               []string                `json:"conditions,omitempty"`
+	Evidence                 []inventory.Reference   `json:"evidence,omitempty"`
+	VersionEvidence          []inventory.Reference   `json:"version_evidence,omitempty"`
+	Diagnostics              []inventory.Diagnostic  `json:"diagnostics,omitempty"`
+	Exclusions               []string                `json:"exclusions,omitempty"`
 	Coordinate
 	Children        []Dependency `json:"children,omitempty"`
 	Scope           string       `json:"scope"`
@@ -121,6 +122,7 @@ func ScanMavenProject(ctx context.Context, task *model.InspectionTask) ([]model.
 			ModuleVersion:  entry.coordinate.Version,
 			ModulePath:     filepath.Join(dir, entry.relativePath),
 			Dependencies:   dependencies,
+			Declarations:   entry.declarations,
 			ScanStrategy:   strategy,
 		})
 	}
