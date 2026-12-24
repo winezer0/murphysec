@@ -40,6 +40,53 @@ func TestMavenCycleAndSharedPathContract(t *testing.T) {
 	}
 }
 
+func TestClassifiedDescriptorSelfReferenceKeepsOtherDependencies(t *testing.T) {
+	ctx := scanerr.WithCtx(context.Background())
+	variant := fixtureDependency("graphics", "1", `<classifier>win</classifier>`)
+	resolver := mediationResolver(t, ctx, `<dependencies>`+fixtureDependency("graphics", "1", "")+`</dependencies>`,
+		fixturePom("graphics", "1", `<dependencies>`+variant+fixtureDependency("leaf", "1", "")+`</dependencies>`), fixturePom("leaf", "1", ""))
+	tree := BuildDepTree(ctx, resolver, Coordinate{GroupId: "fixture", ArtifactId: "root", Version: "1"})
+	edges := cycleTestEdges(*tree)
+	for _, edge := range []string{"root->graphics", "graphics->graphics:win", "graphics->leaf", "graphics:win->leaf"} {
+		if !containsCycleTestEdge(edges, edge) {
+			t.Fatalf("required edge lost: %s; got %v", edge, edges)
+		}
+	}
+	if containsCycleTestEdge(edges, "graphics:win->graphics:win") {
+		t.Fatal("descriptor self reference retained")
+	}
+	for _, warning := range scanerr.GetAll(ctx) {
+		if warning.Kind == scanerr.KindMavenDependencyCycle {
+			t.Fatalf("shared descriptor reported as incomplete: %+v", warning)
+		}
+	}
+}
+
+func TestClassifiedDescriptorBoundaries(t *testing.T) {
+	for _, tc := range []struct {
+		name, classifier, version, children string
+		wantEdges                           []string
+	}{
+		{"direct classified", "win", "1", fixtureDependency("native", "1", `<classifier>win</classifier>`), []string{"root->native:win", "native:win->leaf"}},
+		{"different classifiers", "win", "1", fixtureDependency("native", "1", `<classifier>linux</classifier>`), []string{"root->native:win", "native:win->native:linux", "native:linux->leaf"}},
+		{"different version mediated", "win", "1", fixtureDependency("native", "2", `<classifier>win</classifier>`), []string{"root->native:win", "native:win->leaf"}},
+		{"unresolved classifier", "${unknown}", "1", "", []string{"root->native:${unknown}"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := scanerr.WithCtx(context.Background())
+			resolver := mediationResolver(t, ctx, `<dependencies>`+fixtureDependency("native", tc.version, `<classifier>`+tc.classifier+`</classifier>`)+`</dependencies>`,
+				fixturePom("native", "1", `<dependencies>`+tc.children+fixtureDependency("leaf", "1", "")+`</dependencies>`), fixturePom("leaf", "1", ""))
+			tree := BuildDepTree(ctx, resolver, Coordinate{GroupId: "fixture", ArtifactId: "root", Version: "1"})
+			edges := cycleTestEdges(*tree)
+			for _, edge := range tc.wantEdges {
+				if !containsCycleTestEdge(edges, edge) {
+					t.Fatalf("required edge lost: %s; got %v", edge, edges)
+				}
+			}
+		})
+	}
+}
+
 func TestMavenNettyClassifierCyclesKeepEveryArtifact(t *testing.T) {
 	ctx := scanerr.WithCtx(context.Background())
 	dep := func(classifier string) string {

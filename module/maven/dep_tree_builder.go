@@ -141,6 +141,12 @@ outer:
 				declaredVersion, versionSource = "", model.VersionSourceResolved
 			}
 			depCoordinate.Version = choice.version
+			// Classified artifacts share their GAV descriptor with the base
+			// artifact. A descriptor's reference to this exact variant is
+			// already satisfied by the current node, not missing graph coverage.
+			if !isRoot && identity.classifier != "" && !strings.Contains(identity.classifier, "${") && identity == cur.Identity && cur.Version != "" && depCoordinate.Version == cur.Version {
+				continue
+			}
 			child := &dependencyOccurrence{
 				Evidence:           append([]inventory.Reference(nil), declaration.Evidence...),
 				VersionEvidence:    versionEvidence,
