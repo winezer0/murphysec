@@ -4,9 +4,10 @@ import (
 	"context"
 	"strings"
 
-	"github.com/winezer0/scago/versionaudit"
+	"github.com/winezer0/murphysec/v3/infra/networkpolicy"
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/scanerr"
+	"github.com/winezer0/scago/versionaudit"
 )
 
 // AuditCandidates explicitly projects declarations outside dependency discovery.
@@ -23,6 +24,7 @@ func AuditCandidates(ctx context.Context, deps []model.DependencyItem) ([]model.
 	if err != nil {
 		return nil, err
 	}
+	settings.Offline = settings.Offline || networkpolicy.Offline(ctx)
 	directory, err := settings.Directory(nil)
 	if err != nil {
 		return nil, err

@@ -29,6 +29,7 @@ import (
 	"github.com/winezer0/murphysec/v3/env"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/infra/logsanitize"
+	"github.com/winezer0/murphysec/v3/infra/networkpolicy"
 	"github.com/winezer0/murphysec/v3/model"
 	"go.uber.org/zap"
 )
@@ -236,7 +237,8 @@ func probeNugetSource(ctx context.Context, source string) nugetSourceProbeResult
 		res.Duration = time.Since(start)
 		return res
 	}
-	resp, err := client.Do(req)
+	defer transport.CloseIdleConnections()
+	resp, err := networkpolicy.Do(reqCtx, client, req)
 	if err != nil {
 		res.Err = err
 		res.Duration = time.Since(start)
@@ -251,6 +253,10 @@ func probeNugetSource(ctx context.Context, source string) nugetSourceProbeResult
 }
 
 func preflightNugetSources(ctx context.Context, logger *zap.Logger, solutionPath string) error {
+	// Built-in probes are optional; external tools retain their own network policy.
+	if networkpolicy.Offline(ctx) {
+		return nil
+	}
 	sources, err := collectNugetSources(solutionPath)
 	if err != nil {
 		logger.Sugar().Warnf("NuGet source preflight parse failed, skip fast-fail: %v", err)

@@ -53,6 +53,7 @@ func (s repositorySource) allowedVersions(versions []string) []string {
 }
 
 func (f *fetcher) repositorySources(ctx context.Context, coordinate Coordinate, catalog bool) []repositorySource {
+	ctx = f.repositoryContext(ctx)
 	var sources []repositorySource
 	for _, remote := range f.remotes {
 		sources = append(sources, repositorySource{remote: remote, releases: true, snapshots: true})
@@ -89,7 +90,7 @@ func (f *fetcher) repositorySources(ctx context.Context, coordinate Coordinate, 
 		seen[key] = len(sources)
 		sources = append(sources, repositorySource{remote: remote, releases: releases, snapshots: snapshots})
 	}
-	if f.session != nil && f.session.policy.AuditPublicFallback && (catalog || !coordinate.IsSnapshotVersion()) {
+	if f.session != nil && f.session.policy.AuditPublicFallback && !repositoryCacheConfig(ctx).Offline && (catalog || !coordinate.IsSnapshotVersion()) {
 		for _, endpoint := range []string{auditPublicRepositoryURL, auditCentralRepositoryURL} {
 			u, err := url.Parse(endpoint)
 			if err != nil {

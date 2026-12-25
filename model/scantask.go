@@ -6,6 +6,8 @@ import (
 
 // ScanTask 表示当前扫描任务
 type ScanTask struct {
+	// Offline restricts built-in requests independently of external build tools.
+	Offline         bool
 	ProjectPath     string
 	SkipSkillScan   bool
 	Modules         []Module

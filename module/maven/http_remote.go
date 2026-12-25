@@ -77,7 +77,7 @@ func (h *httpRemote) GetPath(ctx context.Context, _path string) ([]byte, error) 
 		}
 		return nil
 	}
-	return requestRepository(ctx, dependencycache.New(&client, RepositoryPolicyFrom(ctx).DependencyCache), request)
+	return requestRepository(ctx, dependencycache.New(&client, repositoryCacheConfig(ctx)), request)
 }
 
 func (h *httpRemote) String() string {

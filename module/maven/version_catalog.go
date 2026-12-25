@@ -45,6 +45,7 @@ func (m *versionSelector) availableVersions(identity dependencyIdentity, require
 }
 
 func (m *versionSelector) readVersionCatalog(ctx context.Context, coordinate Coordinate) versionCatalog {
+	ctx = m.resolver.fetcher.repositoryContext(ctx)
 	var catalog versionCatalog
 	base := path.Join(strings.ReplaceAll(coordinate.GroupId, ".", "/"), coordinate.ArtifactId)
 	for _, source := range m.resolver.fetcher.repositorySources(ctx, coordinate, true) {

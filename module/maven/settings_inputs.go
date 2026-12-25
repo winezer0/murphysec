@@ -12,6 +12,8 @@ import (
 )
 
 const (
+	mavenOfflineShortArgument       = "-o"
+	mavenOfflineLongArgument        = "--offline"
 	mavenSettingsArgumentMissing    = "Maven settings option requires a file path"
 	mavenProjectSettingsUnsupported = "Maven project settings are not supported by native parsing; dependency data may be incomplete"
 )
@@ -22,6 +24,7 @@ type settingsInput struct {
 }
 
 type mavenSettingsInputs struct {
+	offline               bool
 	global, user, project settingsInput
 	projectUnsupported    bool
 	semantics             mavenSemantics
@@ -54,6 +57,9 @@ func (s *mavenSettingsInputs) parseArguments(ctx context.Context, args []string)
 		flag, value, inline := strings.Cut(args[i], "=")
 		var target *settingsInput
 		switch flag {
+		case mavenOfflineShortArgument, mavenOfflineLongArgument:
+			s.offline = true
+			continue
 		case "-gs", "--global-settings", "-is", "--install-settings":
 			target = &s.global
 		case "-s", "--settings":

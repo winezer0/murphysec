@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/murphysec/v3/cmd/murphy/internal/common"
 	"github.com/winezer0/murphysec/v3/envinspection"
 	"github.com/winezer0/murphysec/v3/infra/exitcode"
+	"github.com/winezer0/murphysec/v3/infra/networkpolicy"
 	"github.com/winezer0/murphysec/v3/infra/ui"
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/sca"
@@ -56,6 +57,7 @@ func SbomScan() *cobra.Command {
 	o.output.flags(cmd, defaultSourceOutput)
 	cmd.Flags().Bool(inventory.FlagMavenTargetEvaluation, false, inventory.MavenTargetEvaluationHelp)
 	cmd.Flags().Var(&o.scan.Build, "build", "external tools: off, auto (default), or on; independent of metadata networking")
+	cmd.Flags().BoolVar(&o.scan.Offline, networkpolicy.FlagOffline, false, "disable built-in networking; external build tools use their own network settings")
 	cmd.Flags().StringArrayVar(&o.scan.MavenModuleNames, "maven-module-name", nil, "retain selected Maven modules")
 	cmd.Flags().StringArrayVar(&o.scan.GradleProjectNames, "gradle-project-name", nil, "retain selected Gradle projects")
 	cmd.Flags().StringVar(&o.scan.MavenCommand, "maven-command", "", "Maven executable path")

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/winezer0/murphysec/v3/infra/networkpolicy"
 	"github.com/winezer0/murphysec/v3/inspector"
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/module/gradle"
@@ -26,6 +27,9 @@ var ErrInvalidPath = errors.New("sca: project path must be an existing directory
 
 // Options controls local dependency scanning. Build defaults to auto.
 type Options struct {
+	// Offline blocks built-in metadata requests while allowing local evidence.
+	// External build tools use their own network settings.
+	Offline                  bool
 	MavenEnvironment         *inventory.MavenEnvironment
 	DependencyCache          dependencycache.Config
 	MavenAuditPublicFallback bool
@@ -78,6 +82,7 @@ func ScanTask(ctx context.Context, task *model.ScanTask) error {
 	}
 	ctx = normalizedContext(ctx)
 	ctx = model.WithScanTask(ctx, task)
+	ctx = networkpolicy.WithOffline(ctx, task.Offline)
 	return inspect(ctx)
 }
 
@@ -119,6 +124,7 @@ func inspect(ctx context.Context) error {
 func newScanTask(path string, options Options) *model.ScanTask {
 	return &model.ScanTask{
 		ProjectPath:     path,
+		Offline:         options.Offline,
 		Build:           options.Build,
 		SkipSkillScan:   options.SkipSkillScan,
 		MavenModuleName: append([]string(nil), options.MavenModuleNames...),
@@ -167,6 +173,7 @@ func withMavenCommand(ctx context.Context, command string) context.Context {
 }
 
 func withOptionsContext(ctx context.Context, options Options) context.Context {
+	ctx = networkpolicy.WithOffline(ctx, options.Offline)
 	var target inventory.MavenEnvironment
 	if options.MavenEnvironment != nil {
 		target = *options.MavenEnvironment

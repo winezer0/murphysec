@@ -19,6 +19,7 @@ import (
 )
 
 type UserConfig struct {
+	offline      bool
 	Remotes      []string
 	Repo         string
 	mirrors      []repositoryMirror
@@ -79,6 +80,7 @@ func GetMvnConfig(ctx context.Context, projectDir string) (*UserConfig, error) {
 		return nil, err
 	}
 	uc.semantics = inputs.semantics
+	uc.offline = inputs.offline
 	global, globalErr := readMavenSettings(inputs.global.path, inputs.global.required)
 	user, userErr := readMavenSettings(inputs.user.path, inputs.user.required)
 	project, projectErr := inputs.readProjectSettings()
@@ -93,6 +95,7 @@ func GetMvnConfig(ctx context.Context, projectDir string) (*UserConfig, error) {
 	if settings == nil {
 		return uc, loadErr
 	}
+	uc.offline = uc.offline || settings.Offline != nil && *settings.Offline
 	if inputs.semantics == mavenSemantics4 && (len(settings.Repositories) > 0 || len(settings.PluginRepositories) > 0) {
 		// Maven 4 only supplies the legacy implicit Central repository when
 		// neither top-level repository collection is explicitly configured.

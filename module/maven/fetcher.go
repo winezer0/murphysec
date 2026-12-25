@@ -36,6 +36,7 @@ func (f *fetcher) FetchPom(ctx context.Context, coordinate Coordinate) (*Unresol
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	ctx = f.repositoryContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

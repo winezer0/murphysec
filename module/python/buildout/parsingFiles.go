@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/infra/networkpolicy"
 	"go.uber.org/zap"
 	"gopkg.in/ini.v1"
 )
@@ -47,7 +48,11 @@ func NoCurrentDirectoryCfg(ctx context.Context, NowPath string, path string) err
 		return nil
 	}
 	if strings.Contains(path, "http://") || strings.Contains(path, "https://") {
-		resp, err := http.Get(path)
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, path, nil)
+		if err != nil {
+			return err
+		}
+		resp, err := networkpolicy.Do(ctx, nil, request)
 		if err != nil {
 			log.Error("http get failed", zap.Error(err))
 			return err
@@ -98,7 +103,11 @@ func findVersionsFile(ctx context.Context, path string) error {
 	var e error
 	// 如果是远程链接 则读取
 	if strings.Contains(path, "http://") || strings.Contains(path, "https://") {
-		resp, err := http.Get(path)
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, path, nil)
+		if err != nil {
+			return err
+		}
+		resp, err := networkpolicy.Do(ctx, nil, request)
 		if err != nil {
 			log.Error("http get failed", zap.Error(err))
 			return err

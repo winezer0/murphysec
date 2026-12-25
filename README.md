@@ -56,15 +56,18 @@ murphysec envscan --out environment.spdx.json
 | `--exclude-dev` | 按解析器的开发依赖标记过滤；Maven 排除 test，保留 provided/system |
 | `--direct-only` | 仅保留直接依赖，并同步过滤关系 |
 | `--build off\|auto\|on` | 源码扫描的外部工具策略，默认 `auto` |
+| `--offline[=true\|false]` | 禁止内置依赖元数据联网，保留本地数据和有效下载缓存；默认关闭 |
 | `--maven-module-name <NAME>` | 仅保留指定 Maven 模块，可重复指定 |
 | `--gradle-project-name <NAME>` | 仅保留指定 Gradle 项目，可重复指定 |
 | `--maven-settings <FILE>` | 指定用户 settings 文件 |
-| `--maven-audit-public-fallback` | ??????????????????????? Maven Central????????????? release ??? |
+| `--maven-audit-public-fallback[=true\|false]` | 配置仓库不可用时允许附加公网 release 元数据回退；默认关闭，离线时不生效 |
 | `--maven-version <VERSION>` | 指定原生 Maven 解析语义，如 `3` 或 `4` |
 | `--maven-command <PATH>` | 指定 Maven 可执行文件 |
 | `--maven-arg=<ARG>` | 追加 Maven 参数，可重复；前置参数用 `--maven-prepend-arg` |
 
 `--build` 仅适用于 `sbom`：`off` 禁止外部依赖工具，`auto` 使用各生态的解析和回退策略，`on` 优先使用工具并诊断未满足的要求。它不是离线开关；静态解析仍可能访问依赖仓库。
+
+`--offline` 和 SDK 的 `sca.Options.Offline` 约束内置 HTTP 请求，不修改宿主网络或外部构建工具配置。需要静态离线扫描时组合 `--offline --build off`。Maven settings 的 `<offline>true</offline>` 及 `--maven-arg=-o`/`--maven-arg=--offline` 也限制原生 Maven 元数据请求；显式联网不能放宽已有的离线约束。
 
 Maven 示例：
 
@@ -76,7 +79,7 @@ murphysec sbom /path/to/java-project --build off --maven-settings /path/to/setti
 
 `sbom` 默认将 SPDX JSON 写入当前目录的 `spdx.json`；`envscan` 默认写到标准输出。`--out -` 可显式写到标准输出。目标目录必须已存在，同名文件会被覆盖。`spdx-json`（也接受 `spdx`）会写出 SPDX 2.3；生态映射可用时包含 PURL，缺少映射时保留组件并报告诊断。`msdx1.1+json` 是 MurphySec 格式，包含扫描诊断，但不提供 SPDX PURL。
 
-Maven ????????? DNS/?????????????????????????????????? SDK ? `sca.Options.MavenAuditPublicFallback` ??? CLI ?????????????????????????????? SNAPSHOT ???? release ?????????????????????
+Maven 公网回退由 SDK 的 `sca.Options.MavenAuditPublicFallback` 或 CLI 对应参数控制，与构建设置独立，不向附加公网仓库转发私有凭据。已成功读取的原生版本目录（包括有效空目录）不会与公网目录合并；可变 SNAPSHOT 不使用附加 release 回退。
 
 ## Go SDK
 

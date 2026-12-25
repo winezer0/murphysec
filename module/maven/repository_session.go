@@ -3,6 +3,7 @@ package maven
 import (
 	"context"
 
+	"github.com/winezer0/murphysec/v3/infra/networkpolicy"
 	"github.com/winezer0/scago/dependencycache"
 )
 
@@ -14,6 +15,7 @@ type RepositoryPolicy struct {
 }
 
 type repositorySessionKey struct{}
+type mavenOfflineKey struct{}
 type repositorySession struct {
 	policy  RepositoryPolicy
 	network *repositoryNetwork
@@ -48,4 +50,21 @@ func repositorySessionFrom(ctx context.Context) *repositorySession {
 		}
 	}
 	return &repositorySession{network: &repositoryNetwork{hosts: map[string]*repositoryHost{}}}
+}
+
+func repositoryCacheConfig(ctx context.Context) dependencycache.Config {
+	config := RepositoryPolicyFrom(ctx).DependencyCache
+	if ctx != nil {
+		offline, _ := ctx.Value(mavenOfflineKey{}).(bool)
+		config.Offline = config.Offline || offline
+	}
+	config.Offline = config.Offline || networkpolicy.Offline(ctx)
+	return config
+}
+
+func (f *fetcher) repositoryContext(ctx context.Context) context.Context {
+	if f.settings != nil && f.settings.offline {
+		return context.WithValue(ctx, mavenOfflineKey{}, true)
+	}
+	return ctx
 }

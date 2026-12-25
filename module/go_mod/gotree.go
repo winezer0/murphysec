@@ -15,6 +15,7 @@ import (
 	"github.com/Masterminds/semver"
 	"github.com/pkg/errors"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/infra/networkpolicy"
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/scago/inventory"
@@ -23,6 +24,9 @@ import (
 )
 
 func checkNetworkEnvironment(ctx context.Context) bool {
+	if networkpolicy.Offline(ctx) {
+		return false
+	}
 	var goProxy []string
 	if strings.Contains(os.Getenv("GOPROXY"), ",") {
 		goProxy = strings.Split(os.Getenv("GOPROXY"), ",")
@@ -38,7 +42,11 @@ func checkNetworkEnvironment(ctx context.Context) bool {
 			if j == "direct" {
 				continue
 			}
-			r, e := client.Get(j)
+			request, e := http.NewRequestWithContext(ctx, http.MethodGet, j, nil)
+			if e != nil {
+				continue
+			}
+			r, e := networkpolicy.Do(ctx, &client, request)
 			if e != nil {
 				logctx.Use(ctx).Warn("test network environment http get error :" + e.Error())
 				continue
@@ -59,7 +67,7 @@ func checkNetworkEnvironment(ctx context.Context) bool {
 func buildScan(ctx context.Context) error {
 	task := model.UseInspectionTask(ctx)
 	logger := logctx.Use(ctx)
-	if !checkNetworkEnvironment(ctx) {
+	if !networkpolicy.Offline(ctx) && !checkNetworkEnvironment(ctx) {
 		return errors.New("network environment error")
 	}
 	modFilePath := filepath.Join(task.Dir(), "go.mod")

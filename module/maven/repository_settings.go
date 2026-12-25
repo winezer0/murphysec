@@ -31,6 +31,7 @@ type repositoryCredentials struct {
 }
 
 type mavenSettings struct {
+	Offline            *bool                   `xml:"offline"`
 	XMLName            xml.Name                `xml:"settings"`
 	LocalRepository    string                  `xml:"localRepository"`
 	Mirrors            []repositoryMirror      `xml:"mirrors>mirror"`
@@ -67,6 +68,9 @@ func mergeMavenSettings(user, global *mavenSettings) *mavenSettings {
 		return user
 	}
 	merged := *user
+	if merged.Offline == nil {
+		merged.Offline = global.Offline
+	}
 	if merged.LocalRepository == "" {
 		merged.LocalRepository = global.LocalRepository
 	}
