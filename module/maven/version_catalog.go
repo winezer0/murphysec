@@ -3,7 +3,7 @@ package maven
 import (
 	"bytes"
 	"context"
-	"encoding/xml"
+	"github.com/winezer0/scago/mavenrepo"
 	"path"
 	"strings"
 )
@@ -73,18 +73,6 @@ func (m *versionSelector) readVersionCatalog(ctx context.Context, coordinate Coo
 }
 
 func parseVersionCatalog(data []byte) ([]string, bool) {
-	var document struct {
-		XMLName    xml.Name `xml:"metadata"`
-		Versioning *struct {
-			Versions *struct {
-				Version []string `xml:"version"`
-			} `xml:"versions"`
-		} `xml:"versioning"`
-	}
-	decoder := xml.NewDecoder(bytes.NewReader(data))
-	decoder.CharsetReader = pomCharsetReader
-	if decoder.Decode(&document) != nil || document.Versioning == nil || document.Versioning.Versions == nil {
-		return nil, false
-	}
-	return document.Versioning.Versions.Version, true
+	versions, err := mavenrepo.ReadMetadata(bytes.NewReader(data), mavenrepo.MetadataOptions{RequireVersions: true, CharsetReader: pomCharsetReader})
+	return versions, err == nil
 }

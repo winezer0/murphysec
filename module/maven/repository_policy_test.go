@@ -27,7 +27,8 @@ func TestMavenMirrorSelection(t *testing.T) {
 		{"central", "private", "https://private.invalid", false},
 	} {
 		t.Run(tc.pattern+tc.location, func(t *testing.T) {
-			if got := mirrorMatches(tc.pattern, gopom.Repository{ID: tc.id, URL: tc.location}); got != tc.want {
+			settings := &UserConfig{mirrors: []repositoryMirror{{ID: "matched", URL: "https://mirror.invalid", MirrorOf: tc.pattern}}}
+			if got := settings.mirrorRepository(gopom.Repository{ID: tc.id, URL: tc.location}).ID == "matched"; got != tc.want {
 				t.Fatalf("match=%v want=%v", got, tc.want)
 			}
 		})
@@ -59,6 +60,15 @@ func TestMavenMirrorUsesOnlyMirrorCredentials(t *testing.T) {
 	}
 	if requests.Load() != 1 {
 		t.Fatalf("requests=%d", requests.Load())
+	}
+}
+
+func TestMavenBlockedMirrorRemovesNativeRoute(t *testing.T) {
+	resolver := NewPomResolver(context.Background(), nil)
+	resolver.fetcher.settings = &UserConfig{mirrors: []repositoryMirror{{ID: "blocked", URL: "https://blocked.invalid", MirrorOf: "*", Blocked: true}}}
+	ctx := withRepositories(context.Background(), []gopom.Repository{{ID: "private", URL: "https://private.invalid"}})
+	if sources := resolver.fetcher.repositorySources(ctx, Coordinate{Version: "1"}, false); len(sources) != 0 {
+		t.Fatal("blocked mirror retained a native repository route")
 	}
 }
 

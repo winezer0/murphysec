@@ -3,22 +3,20 @@ package maven
 import (
 	"context"
 	"encoding/xml"
-	"net"
-	"net/url"
 	"os"
 	"strings"
 
 	"github.com/vifraa/gopom"
+	"github.com/winezer0/scago/mavenrepo"
 )
 
 const (
 	centralRepositoryID     = "central"
-	mirrorExternal          = "external:*"
-	mirrorExternalHTTP      = "external:http:*"
 	repositoryLayoutDefault = "default"
 )
 
 type repositoryMirror struct {
+	Blocked  bool   `xml:"blocked"`
 	ID       string `xml:"id"`
 	URL      string `xml:"url"`
 	MirrorOf string `xml:"mirrorOf"`
@@ -124,52 +122,16 @@ func (u *UserConfig) configureRepositories(ctx context.Context, settings *mavenS
 	}
 }
 
-func repositoryExternal(repo gopom.Repository, httpOnly bool) bool {
-	u, err := url.Parse(repo.URL)
-	if err != nil || u.Host == "" || u.Scheme == "file" {
-		return false
-	}
-	if httpOnly && u.Scheme != "http" {
-		return false
-	}
-	host := u.Hostname()
-	ip := net.ParseIP(host)
-	return !strings.EqualFold(host, "localhost") && !(ip != nil && ip.IsLoopback())
-}
-
-func mirrorMatches(pattern string, repo gopom.Repository) bool {
-	matched := false
-	for _, item := range strings.Split(pattern, ",") {
-		item = strings.TrimSpace(item)
-		if item == "!"+repo.ID {
-			return false
-		}
-		switch item {
-		case repo.ID, "*":
-			matched = true
-		case mirrorExternal:
-			matched = matched || repositoryExternal(repo, false)
-		case mirrorExternalHTTP:
-			matched = matched || repositoryExternal(repo, true)
-		}
-	}
-	return matched
-}
-
 func (u *UserConfig) mirrorRepository(repo gopom.Repository) gopom.Repository {
-	// Exact repository-ID matches have precedence over wildcard patterns.
-	for _, mirror := range u.mirrors {
-		if strings.TrimSpace(mirror.MirrorOf) == repo.ID {
-			repo.ID = mirror.ID
-			repo.URL = settingsValue(mirror.URL)
-			return repo
-		}
+	mirrors := make([]mavenrepo.Mirror, len(u.mirrors))
+	for i, mirror := range u.mirrors {
+		mirrors[i] = mavenrepo.Mirror{ID: mirror.ID, URL: mirror.URL, MirrorOf: mirror.MirrorOf, Blocked: mirror.Blocked}
 	}
-	for _, mirror := range u.mirrors {
-		if mirrorMatches(mirror.MirrorOf, repo) {
-			repo.ID = mirror.ID
-			repo.URL = settingsValue(mirror.URL)
-			return repo
+	if index := mavenrepo.SelectMirror(mirrors, mavenrepo.Repository{ID: repo.ID, URL: repo.URL}); index >= 0 {
+		mirror := mirrors[index]
+		repo.ID, repo.URL = mirror.ID, settingsValue(mirror.URL)
+		if mirror.Blocked {
+			repo.URL = ""
 		}
 	}
 	return repo

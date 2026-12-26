@@ -77,6 +77,9 @@ func (f *fetcher) repositorySources(ctx context.Context, coordinate Coordinate, 
 		if f.settings != nil {
 			repo = f.settings.mirrorRepository(repo)
 		}
+		if repo.URL == "" {
+			continue
+		}
 		remote := f.repositoryRemote(ctx, repo)
 		if remote == nil {
 			continue
