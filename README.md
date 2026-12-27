@@ -67,6 +67,8 @@ murphysec envscan --out environment.spdx.json
 
 `--build` 仅适用于 `sbom`：`off` 禁止外部依赖工具，`auto` 使用各生态的解析和回退策略，`on` 优先使用工具并诊断未满足的要求。它不是离线开关；静态解析仍可能访问依赖仓库。
 
+Maven 依赖图构建使用共享进程管理，取消、超时及宿主进程退出时清理受管构建进程组。`COMMAND_TIMEOUT` 控制无输出超时，默认 25 秒，从启动时开始计时；非正值关闭该项限制。`MVN_COMMAND_TIMEOUT` 是独立的总执行秒数，默认不附加总时限；SDK 调用方的 context 期限始终适用。
+
 `--offline` 和 SDK 的 `sca.Options.Offline` 约束内置 HTTP 请求，不修改宿主网络或外部构建工具配置。需要静态离线扫描时组合 `--offline --build off`。Maven settings 的 `<offline>true</offline>` 及 `--maven-arg=-o`/`--maven-arg=--offline` 也限制原生 Maven 元数据请求；显式联网不能放宽已有的离线约束。
 
 Maven 示例：

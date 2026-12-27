@@ -66,6 +66,8 @@ murphysec envscan --out environment.spdx.json
 
 `--build` applies only to `sbom`: `off` prohibits external dependency tools, `auto` uses ecosystem-specific resolution and fallback strategies, and `on` prefers tools while diagnosing unmet requirements. It is not an offline switch; static resolution may still contact dependency repositories.
 
+Maven dependency-graph builds use shared process ownership to clean up managed build groups on cancellation, timeout or host-process exit. `COMMAND_TIMEOUT` bounds output inactivity, including startup silence, and defaults to 25 seconds; nonpositive values disable this limit. `MVN_COMMAND_TIMEOUT` independently bounds total execution in seconds and adds no total limit by default. An SDK caller's context deadline always applies.
+
 Maven example:
 
 ```bash
