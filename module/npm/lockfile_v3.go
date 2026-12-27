@@ -31,6 +31,10 @@ type v3Package struct {
 }
 
 func processLockfileV3(data []byte) (r *model.DependencyItem, e error) {
+	return processLockfileV3At(data, LockFileName)
+}
+
+func processLockfileV3At(data []byte, source string) (r *model.DependencyItem, e error) {
 	version, err := parseLockfileVersion(data)
 	if err != nil {
 		return nil, err
@@ -46,7 +50,7 @@ func processLockfileV3(data []byte) (r *model.DependencyItem, e error) {
 		lockfile.Packages = make(map[string]v3Package)
 	}
 	var rootNode model.DependencyItem
-	visitor := v3Visitor{lockfile: &lockfile, expanded: map[string]bool{"": true}}
+	visitor := v3Visitor{lockfile: &lockfile, source: source, expanded: map[string]bool{"": true}}
 	visitor.visit(lockfile.Packages[""], nil, &rootNode)
 	// The root importer does not contain dependencies declared by npm
 	// workspace members. Include each workspace importer in the dependency
@@ -79,6 +83,7 @@ func processLockfileV3(data []byte) (r *model.DependencyItem, e error) {
 }
 
 type v3Visitor struct {
+	source   string
 	lockfile *v3Lockfile
 	expanded map[string]bool
 }
@@ -95,6 +100,12 @@ func (visitor *v3Visitor) visit(pred v3Package, rPath []string, parent *model.De
 		for _, succName := range names {
 			var succPath, succSegments, succ, ok = findV3Package(visitor.lockfile.Packages, rPath, succName)
 			if !ok {
+				if optional {
+					d := *npmManifestDeclaration(visitor.source, m[succName], scope, true)
+					d.SubjectPURL, d.Disposition, d.Reason = npmSubjectPURL(succName), inventory.DeclarationNotPropagated, inventory.ReasonNPMOptionalNotLocked
+					d.Context = map[string]string{npmPackageReferencePrefix: strings.Join(rPath, "/")}
+					parent.UnpropagatedDeclarations = append(parent.UnpropagatedDeclarations, d)
+				}
 				continue
 			}
 			// Preserve alias dependency names (e.g. "string-width-cjs": "npm:string-width@^4.2.0").

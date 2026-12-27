@@ -36,11 +36,13 @@ func (w *workspaceList) UnmarshalJSON(data []byte) error {
 }
 
 type pkgFile struct {
-	Name            string            `json:"name"`
-	Version         string            `json:"version"`
-	Workspaces      workspaceList     `json:"workspaces"`
-	Dependencies    map[string]string `json:"dependencies"`
-	DevDependencies map[string]string `json:"devDependencies"`
+	Name                 string            `json:"name"`
+	Version              string            `json:"version"`
+	Workspaces           workspaceList     `json:"workspaces"`
+	Dependencies         map[string]string `json:"dependencies"`
+	DevDependencies      map[string]string `json:"devDependencies"`
+	OptionalDependencies map[string]string `json:"optionalDependencies"`
+	Overrides            json.RawMessage   `json:"overrides"`
 }
 
 func (p pkgFile) DependenciesEntries() [][2]string {

@@ -226,12 +226,24 @@ func TestManifestOnlyFallbackKeepsRangesUnresolvedAndAddsWarning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(modules) != 1 || len(modules[0].Dependencies) != 3 {
-		t.Fatalf("modules=%v, want one module with three unique declared dependencies", modules)
+	if len(modules) != 1 || len(modules[0].Dependencies) != 4 {
+		t.Fatalf("modules=%v, want three selected dependencies with four raw declarations", modules)
 	}
 	dependencies := make(map[string]model.DependencyItem, len(modules[0].Dependencies))
 	for _, dependency := range modules[0].Dependencies {
 		dependencies[dependency.CompName] = dependency
+	}
+	if len(dependencies) != 3 {
+		t.Fatalf("selected dependencies=%+v", dependencies)
+	}
+	sharedDeclarations := 0
+	for _, dependency := range modules[0].Dependencies {
+		if dependency.CompName == "shared" && dependency.Declaration != nil {
+			sharedDeclarations++
+		}
+	}
+	if sharedDeclarations != 2 {
+		t.Fatalf("shared raw declarations=%d", sharedDeclarations)
 	}
 	for name, expected := range map[string]struct {
 		version string

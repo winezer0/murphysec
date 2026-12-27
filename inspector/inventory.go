@@ -92,6 +92,10 @@ func retainModuleEvidence(document *inventory.Document, module model.Module, mod
 			return errors.New("inventory exceeds native node limit")
 		}
 		dep := current.dependency
+		for _, observed := range dep.UnpropagatedDeclarations {
+			observed.Context = cloneDeclarationContext(observed.Context, module.ModulePath)
+			document.Declarations = append(document.Declarations, observed)
+		}
 		component := nativeInventoryComponent(dep.Component)
 		reference := current.path
 		if dep.InstanceRef != "" {

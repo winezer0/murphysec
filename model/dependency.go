@@ -3,6 +3,7 @@ package model
 import "github.com/winezer0/scago/inventory"
 
 type DependencyItem struct {
+	UnpropagatedDeclarations []inventory.Declaration `json:"unpropagated_declarations,omitempty"`
 	// Decisions retain parser-reported version choices for this declaration occurrence.
 	Decisions   []inventory.Decision   `json:"decisions,omitempty"`
 	Diagnostics []inventory.Diagnostic `json:"diagnostics,omitempty"`

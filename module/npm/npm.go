@@ -14,6 +14,7 @@ import (
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/murphysec/v3/utils"
+	"github.com/winezer0/scago/inventory"
 	"go.uber.org/zap"
 )
 
@@ -78,6 +79,9 @@ func ScanNpmProject(ctx context.Context) ([]model.Module, error) {
 		ModulePath:     packagePath,
 	}
 	if !skipWorkspaceDirectory(ctx, dir) {
+		if err := retainWorkspaceOverrideEvidence(ctx, packagePath); err != nil {
+			return nil, err
+		}
 		logger.Warn("director skip ", zap.String("workspace directory detected", dir))
 		return make([]model.Module, 0), nil
 	}
@@ -106,6 +110,7 @@ func ScanNpmProject(ctx context.Context) ([]model.Module, error) {
 	}
 	module.ModuleName = packageFile.Name
 	module.ModuleVersion = packageFile.Version
+	module.Decisions = retainNpmOverrideEvidence(ctx, packageFile, packagePath, true)
 	fallbackToManifest := func() ([]model.Module, error) {
 		logger.Warn("fallback to read package.json only")
 		scanerr.Add(ctx, scanerr.Param{
@@ -140,13 +145,14 @@ func ScanNpmProject(ctx context.Context) ([]model.Module, error) {
 		return nil, e
 	}
 	if lockfileVer == 2 || lockfileVer == 3 {
-		parsed, e := processLockfileV3(data)
+		parsed, e := processLockfileV3At(data, lockfilePath)
 		if e != nil {
 			return nil, fmt.Errorf("packages lockfile: %w", e)
 		}
 		module.ModuleName = parsed.CompName
 		module.ModuleVersion = parsed.CompVersion
 		module.Dependencies = parsed.Dependencies
+		module.Declarations = append(module.Declarations, parsed.UnpropagatedDeclarations...)
 		return []model.Module{module}, nil
 	}
 
@@ -198,10 +204,15 @@ func doNpmInstallInDir(ctx context.Context, dir string) error {
 }
 
 func mergePackageJsonIntoModule(module *model.Module, packageFile *pkgFile) {
+	optional := packageFile.OptionalDependencies
 	productionDependencies := packageFile.DependenciesEntries()
 	productionNames := make(map[string]struct{}, len(productionDependencies))
 	for _, dependency := range productionDependencies {
 		name, version := dependency[0], dependency[1]
+		if _, overridden := optional[name]; overridden {
+			module.Declarations = append(module.Declarations, inventory.Declaration{SubjectPURL: npmSubjectPURL(name), Version: version, DeclaredScope: npmDependencies, Disposition: inventory.DeclarationNotPropagated, Reason: inventory.ReasonNPMOptionalPrecedence, Evidence: npmManifestEvidence(module.ModulePath)})
+			continue
+		}
 		productionNames[name] = struct{}{}
 		module.Dependencies = append(module.Dependencies, model.DependencyItem{
 			Component: model.Component{
@@ -211,11 +222,18 @@ func mergePackageJsonIntoModule(module *model.Module, packageFile *pkgFile) {
 			},
 			DependencyRelation: model.DependencyRelationDirect,
 			IsOnline:           model.IsOnlineTrue(),
+			Declaration:        npmManifestDeclaration(module.ModulePath, version, npmDependencies, false),
 		})
+	}
+	for _, dependency := range (pkgFile{Dependencies: optional}).DependenciesEntries() {
+		name, version := dependency[0], dependency[1]
+		productionNames[name] = struct{}{}
+		module.Dependencies = append(module.Dependencies, model.DependencyItem{Component: model.Component{CompName: name, DeclaredVersion: version, EcoRepo: EcoRepo}, DependencyRelation: model.DependencyRelationDirect, IsOnline: model.IsOnlineTrue(), Declaration: npmManifestDeclaration(module.ModulePath, version, npmOptionalDependencies, true)})
 	}
 	for _, dependency := range packageFile.DevDependenciesEntries() {
 		name, version := dependency[0], dependency[1]
 		if _, isProduction := productionNames[name]; isProduction {
+			appendSharedDevelopmentDeclaration(module, name, version)
 			continue
 		}
 		module.Dependencies = append(module.Dependencies, model.DependencyItem{
@@ -227,8 +245,47 @@ func mergePackageJsonIntoModule(module *model.Module, packageFile *pkgFile) {
 			DependencyRelation: model.DependencyRelationDirect,
 			IsOnline:           model.IsOnlineFalse(),
 			DevOnly:            true,
+			Declaration:        npmManifestDeclaration(module.ModulePath, version, npmDevDependencies, false),
 		})
 	}
+}
+
+// A shared dev declaration keeps the selected production identity and records
+// another incoming declaration, rather than selecting a second package version.
+func appendSharedDevelopmentDeclaration(module *model.Module, name, version string) {
+	for _, target := range module.Dependencies {
+		if target.CompName != name {
+			continue
+		}
+		target.Declaration = npmManifestDeclaration(module.ModulePath, version, npmDevDependencies, false)
+		target.Declaration.Scope = inventory.ScopeDevelopment
+		module.Dependencies = append(module.Dependencies, target)
+		return
+	}
+}
+
+func retainWorkspaceOverrideEvidence(ctx context.Context, source string) error {
+	data, err := os.ReadFile(source)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("reading workspace manifest: %w", err)
+	}
+	manifest, err := parsePkgFile(data)
+	if err != nil {
+		return err
+	}
+	retainNpmOverrideEvidence(ctx, manifest, source, false)
+	return nil
+}
+
+func retainNpmOverrideEvidence(ctx context.Context, manifest *pkgFile, source string, root bool) []inventory.Decision {
+	decisions, issues := inventory.NPMOverrideObservations(manifest.Overrides, source, root)
+	for _, issue := range issues {
+		scanerr.Add(ctx, scanerr.Param{Kind: issue.Code, Content: issue.Message, Information: true, Evidence: issue.Evidence})
+	}
+	return decisions
 }
 
 var EcoRepo = model.EcoRepo{
