@@ -530,6 +530,7 @@ func (p *LuaParser) Start_() (localctx IStart_Context) {
 		}
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -540,7 +541,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IChunkContext is an interface to support dynamic dispatch.
@@ -644,6 +644,7 @@ func (p *LuaParser) Chunk() (localctx IChunkContext) {
 		p.Block()
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -654,7 +655,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IBlockContext is an interface to support dynamic dispatch.
@@ -842,6 +842,7 @@ func (p *LuaParser) Block() (localctx IBlockContext) {
 
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -852,7 +853,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IStatContext is an interface to support dynamic dispatch.
@@ -1753,6 +1753,7 @@ func (p *LuaParser) Stat() (localctx IStatContext) {
 		goto errorExit
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -1763,7 +1764,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IAttnamelistContext is an interface to support dynamic dispatch.
@@ -1959,6 +1959,7 @@ func (p *LuaParser) Attnamelist() (localctx IAttnamelistContext) {
 		_la = p.GetTokenStream().LA(1)
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -1969,7 +1970,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IAttribContext is an interface to support dynamic dispatch.
@@ -2103,6 +2103,7 @@ func (p *LuaParser) Attrib() (localctx IAttribContext) {
 
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -2113,7 +2114,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IRetstatContext is an interface to support dynamic dispatch.
@@ -2308,6 +2308,7 @@ func (p *LuaParser) Retstat() (localctx IRetstatContext) {
 
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -2318,7 +2319,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // ILabelContext is an interface to support dynamic dispatch.
@@ -2440,6 +2440,7 @@ func (p *LuaParser) Label() (localctx ILabelContext) {
 		}
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -2450,7 +2451,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IFuncnameContext is an interface to support dynamic dispatch.
@@ -2626,6 +2626,7 @@ func (p *LuaParser) Funcname() (localctx IFuncnameContext) {
 
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -2636,7 +2637,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IVarlistContext is an interface to support dynamic dispatch.
@@ -2806,6 +2806,7 @@ func (p *LuaParser) Varlist() (localctx IVarlistContext) {
 		_la = p.GetTokenStream().LA(1)
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -2816,7 +2817,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // INamelistContext is an interface to support dynamic dispatch.
@@ -2968,6 +2968,7 @@ func (p *LuaParser) Namelist() (localctx INamelistContext) {
 		}
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -2978,7 +2979,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IExplistContext is an interface to support dynamic dispatch.
@@ -3148,6 +3148,7 @@ func (p *LuaParser) Explist() (localctx IExplistContext) {
 		_la = p.GetTokenStream().LA(1)
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -3158,7 +3159,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IExpContext is an interface to support dynamic dispatch.
@@ -3850,6 +3850,7 @@ func (p *LuaParser) exp(_p int) (localctx IExpContext) {
 		}
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -3860,7 +3861,6 @@ errorExit:
 	}
 	p.UnrollRecursionContexts(_parentctx)
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IVarContext is an interface to support dynamic dispatch.
@@ -4075,6 +4075,7 @@ func (p *LuaParser) Var_() (localctx IVarContext) {
 		goto errorExit
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -4085,7 +4086,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IPrefixexpContext is an interface to support dynamic dispatch.
@@ -4552,6 +4552,7 @@ func (p *LuaParser) Prefixexp() (localctx IPrefixexpContext) {
 		goto errorExit
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -4562,7 +4563,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IFunctioncallContext is an interface to support dynamic dispatch.
@@ -5397,6 +5397,7 @@ func (p *LuaParser) functioncall(_p int) (localctx IFunctioncallContext) {
 		}
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -5407,7 +5408,6 @@ errorExit:
 	}
 	p.UnrollRecursionContexts(_parentctx)
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IArgsContext is an interface to support dynamic dispatch.
@@ -5610,6 +5610,7 @@ func (p *LuaParser) Args() (localctx IArgsContext) {
 		goto errorExit
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -5620,7 +5621,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IFunctiondefContext is an interface to support dynamic dispatch.
@@ -5737,6 +5737,7 @@ func (p *LuaParser) Functiondef() (localctx IFunctiondefContext) {
 		p.Funcbody()
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -5747,7 +5748,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IFuncbodyContext is an interface to support dynamic dispatch.
@@ -5911,6 +5911,7 @@ func (p *LuaParser) Funcbody() (localctx IFuncbodyContext) {
 		}
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -5921,7 +5922,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IParlistContext is an interface to support dynamic dispatch.
@@ -6090,6 +6090,7 @@ func (p *LuaParser) Parlist() (localctx IParlistContext) {
 		goto errorExit
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -6100,7 +6101,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // ITableconstructorContext is an interface to support dynamic dispatch.
@@ -6242,6 +6242,7 @@ func (p *LuaParser) Tableconstructor() (localctx ITableconstructorContext) {
 		}
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -6252,7 +6253,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IFieldlistContext is an interface to support dynamic dispatch.
@@ -6474,6 +6474,7 @@ func (p *LuaParser) Fieldlist() (localctx IFieldlistContext) {
 
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -6484,7 +6485,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IFieldContext is an interface to support dynamic dispatch.
@@ -6704,6 +6704,7 @@ func (p *LuaParser) Field() (localctx IFieldContext) {
 		goto errorExit
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -6714,7 +6715,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IFieldsepContext is an interface to support dynamic dispatch.
@@ -6820,6 +6820,7 @@ func (p *LuaParser) Fieldsep() (localctx IFieldsepContext) {
 		}
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -6830,7 +6831,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // INumberContext is an interface to support dynamic dispatch.
@@ -6946,6 +6946,7 @@ func (p *LuaParser) Number() (localctx INumberContext) {
 		}
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -6956,7 +6957,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 // IStringContext is an interface to support dynamic dispatch.
@@ -7067,6 +7067,7 @@ func (p *LuaParser) String_() (localctx IStringContext) {
 		}
 	}
 
+	goto errorExit
 errorExit:
 	if p.HasError() {
 		v := p.GetError()
@@ -7077,7 +7078,6 @@ errorExit:
 	}
 	p.ExitRule()
 	return localctx
-	goto errorExit // Trick to prevent compiler error if the label is not used
 }
 
 func (p *LuaParser) Sempred(localctx antlr.RuleContext, ruleIndex, predIndex int) bool {
