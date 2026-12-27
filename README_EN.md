@@ -13,7 +13,7 @@ MurphySec is a local dependency resolver and SBOM tool with a CLI and Go SDK. It
 
 ## Installation
 
-Download a platform artifact from this repository's [Releases](https://github.com/winezer0/murphysec/releases), or build from source with Go 1.24.0 or later:
+Download a platform artifact from this repository's [Releases](https://github.com/winezer0/murphysec/releases), or build from source with Go 1.25.5 or later:
 
 ```bash
 git clone https://github.com/winezer0/murphysec.git

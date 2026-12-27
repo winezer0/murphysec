@@ -1,6 +1,6 @@
 module github.com/winezer0/murphysec/v3
 
-go 1.24.0
+go 1.25.5
 
 require (
 	github.com/BurntSushi/toml v1.5.0
@@ -35,7 +35,7 @@ require (
 	golang.org/x/mod v0.29.0
 	golang.org/x/net v0.47.0
 	golang.org/x/sync v0.18.0
-	golang.org/x/sys v0.38.0
+	golang.org/x/sys v0.47.0
 	golang.org/x/text v0.31.0
 	gopkg.in/ini.v1 v1.67.0
 	gopkg.in/yaml.v3 v3.0.1
@@ -92,5 +92,6 @@ require (
 
 require (
 	github.com/package-url/packageurl-go v0.1.3
+	github.com/winezer0/processkit v0.2.4
 	github.com/winezer0/scago v0.1.6
 )

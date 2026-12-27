@@ -13,7 +13,7 @@ MurphySec 是一个本地软件依赖解析与 SBOM 工具，提供 CLI 和 Go S
 
 ## 安装
 
-从本仓库 [Releases](https://github.com/winezer0/murphysec/releases) 下载平台产物，或使用 Go 1.24.0 及以上版本从源码构建：
+从本仓库 [Releases](https://github.com/winezer0/murphysec/releases) 下载平台产物，或使用 Go 1.25.5 及以上版本从源码构建：
 
 ```bash
 git clone https://github.com/winezer0/murphysec.git

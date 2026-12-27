@@ -2,14 +2,15 @@ package maven
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
-	"github.com/pkg/errors"
 	"github.com/winezer0/murphysec/v3/env"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/infra/logpipe"
 	"github.com/winezer0/murphysec/v3/utils"
+	"github.com/winezer0/processkit/processrunner"
 	"go.uber.org/zap"
 )
 
@@ -28,6 +29,8 @@ const (
 	pluginGraphFormatArgument       = "-DgraphFormat=json"
 	pluginGraphFileNameArgument     = "-DoutputFileName="
 	pluginGraphArtifactNameArgument = "-DuseArtifactIdInFileName=false"
+	pluginGraphJavaHomeEnvironment  = "JAVA_HOME"
+	pluginGraphProcessName          = "maven"
 )
 
 //func multiWriteCloser(writer ...io.Writer)io.WriteCloser {
@@ -35,10 +38,11 @@ const (
 //}
 
 func (m *PluginGraphCmd) RunC(ctx context.Context) error {
-	logger := logctx.Use(ctx)
+	m.TimeoutKilled = false
 	if ctx == nil {
 		ctx = context.TODO()
 	}
+	logger := logctx.Use(ctx)
 	if m.Timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, m.Timeout)
@@ -54,8 +58,6 @@ func (m *PluginGraphCmd) RunC(ctx context.Context) error {
 		args = append(args, pluginGraphFileNameArgument+m.OutputFileName, pluginGraphArtifactNameArgument)
 	}
 	c := m.MavenCmdInfo.Command(ctx, args...)
-	c.Dir = m.ScanDir
-	utils.SetPGid(c)
 	logStream := logpipe.NewWithOption(logpipe.Option{
 		Logger: logger,
 		Prefix: "mvn",
@@ -63,40 +65,31 @@ func (m *PluginGraphCmd) RunC(ctx context.Context) error {
 	lRecorder := launchERecorder()
 	defer func() { m.ErrText = lRecorder.String() }()
 	var mwriter = utils.MultiWriteCloser(logStream, lRecorder)
-	defer func() { _ = mwriter.Close() }()
-	c.Stderr = mwriter
-	c.Stdout = mwriter
-	logger.Info(fmt.Sprintf("Start command: %s", c.String()), zap.String("dir", c.Dir))
-	if e := c.Start(); e != nil {
-		logger.Error("Start command failed", zap.Error(e))
-		return errors.WithMessage(ErrMvnCmd, e.Error())
-	}
-
-	timeoutToKilledCh := make(chan bool, 1)
-	defer func() { m.TimeoutKilled = <-timeoutToKilledCh }()
-	timerCtx, timerCancel := context.WithCancel(ctx)
-	defer func() { timerCancel() }()
-	go func() {
-		var timeoutKilled = false
-		defer func() { timeoutToKilledCh <- timeoutKilled }()
-		for timerCtx.Err() == nil {
-			if logStream.LastLineTimestamp.Load() != nil && time.Since(*logStream.LastLineTimestamp.Load()) > env.CommandTimeout {
-				logger.Warn("Maven stop print logs, killed")
-				timeoutKilled = true
-				utils.KillProcessGroup(c.Process.Pid)
-				_ = c.Process.Kill()
-			}
-			time.Sleep(time.Second)
+	defer func() {
+		if err := mwriter.Close(); err != nil {
+			logger.Warn("Close Maven output failed", zap.Error(err))
 		}
 	}()
-	if e := c.Wait(); e != nil {
-		logger.Error(ErrMvnCmd.Error(), zap.Error(e), zap.Int("exit_code", c.ProcessState.ExitCode()))
-		return errors.WithMessage(ErrMvnCmd, e.Error())
+	invocation := processrunner.Invocation{
+		Name: pluginGraphProcessName, Binary: c.Path, Args: c.Args[1:], Directory: m.ScanDir,
+		Stdout: mwriter, Stderr: mwriter,
 	}
-	exitCode := c.ProcessState.ExitCode()
-	if exitCode != 0 {
-		logger.Error(ErrMvnExitErr.Error(), zap.Int("code", exitCode))
-		return errors.WithMessage(ErrMvnExitErr, fmt.Sprintf("code: %d", exitCode))
+	if m.MavenCmdInfo.JavaHome != "" {
+		invocation.Environment = map[string]string{pluginGraphJavaHomeEnvironment: m.MavenCmdInfo.JavaHome}
+	}
+	// The shared runner owns the build tree, including cleanup if the CLI parent
+	// dies. A private process group without an owner escapes platform cancellation.
+	logger.Info(fmt.Sprintf("Start command: %s", c.String()), zap.String("dir", m.ScanDir))
+	result, runErr := processrunner.Run(ctx, invocation, processrunner.RunOptions{
+		IdleTimeout: env.CommandTimeout, StopOnIdle: env.CommandTimeout > 0,
+	})
+	m.TimeoutKilled = result.StopReason == processrunner.StopIdle || result.StopReason == processrunner.StopDeadline
+	if m.TimeoutKilled {
+		runErr = errors.Join(context.DeadlineExceeded, runErr)
+	}
+	if runErr != nil {
+		logger.Error(ErrMvnCmd.Error(), zap.Error(runErr), zap.Int("exit_code", result.ExitCode))
+		return fmt.Errorf("%w: %w", ErrMvnCmd, runErr)
 	}
 	logger.Info("Mvn graph command exit with no errors")
 	return nil
