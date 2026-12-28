@@ -39,6 +39,7 @@ func processDir(ctx context.Context, dir string) (result processDirResult) {
 		result.e = e
 		return
 	}
+	defer f.Close()
 	LOG.Debugf("reading %s(%s)", LockfileName, result.lockfile)
 	data, e := io.ReadAll(io.LimitReader(f, MaxLockfileSize))
 	if e != nil {
@@ -46,6 +47,9 @@ func processDir(ctx context.Context, dir string) (result processDirResult) {
 		return
 	}
 	processLockfile(ctx, data, &result)
+	if result.e == nil {
+		hydrateLocalTrees(ctx, dir, data, &result)
+	}
 	return
 }
 

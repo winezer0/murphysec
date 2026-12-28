@@ -6,6 +6,8 @@ import (
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/module/pnpm/shared"
+	"github.com/winezer0/scago/inventory"
+	"github.com/winezer0/scago/localpackage"
 	"go.uber.org/zap"
 	"gopkg.in/yaml.v3"
 	"io"
@@ -110,22 +112,26 @@ func (i *importerHandlingCtx) handle(name, version string, online bool) (d model
 	i.CircularDetectMap[rKey] = struct{}{}
 	i.CircularPath = append(i.CircularPath, rKey)
 	realVersion := splitRealVersionInVersionString(version)
-	if len(realVersion) > 1 && strings.Contains(realVersion[1:], "@") {
+	if !strings.HasPrefix(realVersion, localpackage.FilePrefix) && len(realVersion) > 1 && strings.Contains(realVersion[1:], "@") {
 		var suffix string
-		name, version, suffix = splitNameVersion(realVersion)
+		name, version, suffix = splitNameVersion(version)
 		realVersion = version
 		version += suffix
 	}
 	var searchKey = name + "@" + version
-	f, ok := i.Snapshot[searchKey]
-	if !ok {
-		i.Logger.Warnf("dependency %s not found in snapshot", strconv.Quote(searchKey))
-		return
-	}
 	d.CompName = name
 	d.CompVersion = splitRealVersionInVersionString(version)
 	d.Ecosystem = "npm"
 	d.IsOnline.SetOnline(online)
+	if strings.HasPrefix(d.CompVersion, localpackage.FilePrefix) {
+		d.DeclaredVersion = d.CompVersion
+	}
+	f, ok := i.Snapshot[searchKey]
+	if !ok {
+		i.Logger.Warnf("dependency %s not found in snapshot", strconv.Quote(searchKey))
+		d.Diagnostics = append(d.Diagnostics, inventory.Diagnostic{Code: shared.DiagnosticSnapshotMissing, Message: "dependency snapshot missing: " + searchKey, Ecosystem: "npm", Category: inventory.DiagnosticCoverage, CoverageImpact: inventory.CoverageIncomplete})
+		return
+	}
 	if _, ok := i.Handled[rKey]; ok || circleDetected {
 		return
 	}
@@ -153,20 +159,15 @@ func splitRealVersionInVersionString(input string) string {
 	return input[:i]
 }
 
+// splitNameVersion preserves scoped aliases and the complete peer snapshot suffix.
 func splitNameVersion(input string) (name, version, suffix string) {
-	if len(input) < 2 {
-		input = name
-		return
-	}
-	var i = strings.Index(input, "(")
-	if i >= 0 {
-		input = input[:i]
+	if i := strings.Index(input, "("); i >= 0 {
 		suffix = input[i:]
+		input = input[:i]
 	}
-	var parts = strings.Split(input, "@")
-	name = parts[0]
-	if len(parts) > 1 {
-		version = parts[1]
+	i := strings.LastIndex(input, "@")
+	if i <= 0 {
+		return input, "", suffix
 	}
-	return
+	return input[:i], input[i+1:], suffix
 }

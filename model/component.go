@@ -8,12 +8,13 @@ const (
 )
 
 type Component struct {
-	MavenType       string `json:"maven_type,omitempty"`
-	MavenClassifier string `json:"maven_classifier,omitempty"`
-	DeclaredVersion string `json:"declared_version,omitempty"`
-	VersionSource   string `json:"version_source,omitempty"`
-	CompName        string `json:"comp_name"`
-	CompVersion     string `json:"comp_version"`
+	LocalPackageSource string `json:"local_package_source,omitempty"`
+	MavenType          string `json:"maven_type,omitempty"`
+	MavenClassifier    string `json:"maven_classifier,omitempty"`
+	DeclaredVersion    string `json:"declared_version,omitempty"`
+	VersionSource      string `json:"version_source,omitempty"`
+	CompName           string `json:"comp_name"`
+	CompVersion        string `json:"comp_version"`
 	EcoRepo
 }
 

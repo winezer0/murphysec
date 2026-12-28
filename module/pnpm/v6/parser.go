@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/module/pnpm/shared"
+	"github.com/winezer0/scago/localpackage"
 	"iter"
 	"sort"
 	"strings"
@@ -120,6 +121,9 @@ func _visit(ctx *visitContext, name, version, path string, node *model.Dependenc
 	}
 	node.CompName = name
 	node.CompVersion = getPureVersion(version)
+	if strings.HasPrefix(node.CompVersion, localpackage.FilePrefix) {
+		node.DeclaredVersion = node.CompVersion
+	}
 	if ctx.Dev {
 		node.IsOnline.SetOnline(false)
 	}
@@ -175,6 +179,9 @@ func _visit(ctx *visitContext, name, version, path string, node *model.Dependenc
 
 func searchPathSeq(lastPath string, name, version string) iter.Seq[string] {
 	return func(yield func(string) bool) {
+		if strings.HasPrefix(version, localpackage.FilePrefix) && !yield(version) {
+			return
+		}
 		if !yield(lastPath + name + "@" + version) {
 			return
 		}
@@ -207,6 +214,9 @@ func getPureVersion(input string) string {
 	var i = strings.Index(input, "(")
 	if i > -1 {
 		input = input[:i]
+	}
+	if strings.HasPrefix(input, localpackage.FilePrefix) {
+		return input
 	}
 	i = strings.LastIndex(input, "@")
 	if i > -1 {

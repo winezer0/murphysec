@@ -6,6 +6,7 @@ import (
 
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/module/pnpm/shared"
+	"github.com/winezer0/scago/localpackage"
 )
 
 type Pkg struct {
@@ -61,7 +62,11 @@ func _visit[T any](l *Lockfile, parent *shared.GComponent, m map[string]string, 
 		v := m[n]
 		var pkg = l.findPkg(n, v)
 		if pkg == nil {
-			continue
+			if !strings.HasPrefix(v, localpackage.FilePrefix) {
+				continue
+			}
+			// Retain unresolved local declarations even when the snapshot is absent.
+			pkg = &Pkg{}
 		}
 		if cd.Has(n, v) {
 			continue
@@ -185,6 +190,12 @@ func (l *Lockfile) findPkg(name, version string) (p *Pkg) {
 		p = l.Packages[version]
 	}
 	if p == nil {
+		p = l.Packages[name+"@"+version]
+	}
+	if p == nil {
+		p = l.Packages["/"+name+"@"+version]
+	}
+	if p == nil && !strings.HasPrefix(version, localpackage.FilePrefix) {
 		var us = strings.LastIndex(version, "_")
 		if us > -1 {
 			p = l.findPkg(name, version[:us])
@@ -247,13 +258,17 @@ func v5Visitor() func(visitor shared.DoVisit[*model.DependencyItem], _ *shared.G
 				EcoRepo:     shared.EcoRepo,
 			},
 		}
+		if strings.HasPrefix(child.Version, localpackage.FilePrefix) {
+			c.DeclaredVersion = child.Version
+		}
+		c.InstanceRef = "pnpm5:" + child.Name + "@" + child.Version
 		c.IsOnline.SetOnline(!child.Dev)
 		var e error
 		if _, ok := pruneSet[*child]; !ok {
 			pruneSet[*child] = struct{}{}
 			e = visitor(&c)
-			arg.Dependencies = append(arg.Dependencies, c)
 		}
+		arg.Dependencies = append(arg.Dependencies, c)
 		return e
 	}
 }
