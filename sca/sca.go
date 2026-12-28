@@ -19,6 +19,7 @@ import (
 	"github.com/winezer0/murphysec/v3/projectlicense"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/murphysec/v3/toolver"
+	"github.com/winezer0/processkit/proxy"
 	"github.com/winezer0/scago/dependencycache"
 	"github.com/winezer0/scago/inventory"
 )
@@ -27,6 +28,10 @@ var ErrInvalidPath = errors.New("sca: project path must be an existing directory
 
 // Options controls local dependency scanning. Build defaults to auto.
 type Options struct {
+	// Proxy overrides built-in HTTP routing for this scan. Nil preserves native
+	// settings; non-nil must be resolved (system, custom or direct). External
+	// build tools retain their own network settings. Offline still takes priority.
+	Proxy *proxy.Policy
 	// Offline blocks built-in metadata requests while allowing local evidence.
 	// External build tools use their own network settings.
 	Offline                  bool
@@ -56,6 +61,11 @@ func Scan(ctx context.Context, options Options) (*Result, error) {
 		return nil, err
 	}
 	ctx = normalizedContext(ctx)
+	ctx, cleanup, err := networkpolicy.WithProxy(ctx, options.Proxy)
+	if err != nil {
+		return nil, err
+	}
+	defer cleanup()
 	path, err := projectPath(options.Path)
 	if err != nil {
 		return nil, err

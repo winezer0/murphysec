@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/winezer0/murphysec/v3/infra/networkpolicy"
 	"github.com/winezer0/scago/dependencycache"
 )
 
@@ -52,7 +53,14 @@ func (h *httpRemote) GetPath(ctx context.Context, _path string) ([]byte, error) 
 	if h.credentials.Username != "" || h.credentials.Password != "" {
 		request.SetBasicAuth(h.credentials.Username, h.credentials.Password)
 	}
-	client := *http.DefaultClient
+	if networkpolicy.Offline(ctx) {
+		return nil, networkpolicy.ErrOffline
+	}
+	taskClient, err := networkpolicy.Client(ctx, http.DefaultClient)
+	if err != nil {
+		return nil, err
+	}
+	client := *taskClient
 	transport := h.settingsTransport(&client)
 	if transport != nil {
 		defer transport.CloseIdleConnections()

@@ -47,8 +47,9 @@ func Do(ctx context.Context, client *http.Client, request *http.Request) (*http.
 	if Offline(ctx) {
 		return nil, ErrOffline
 	}
-	if client == nil {
-		client = http.DefaultClient
+	client, err := Client(ctx, client)
+	if err != nil {
+		return nil, err
 	}
 	return client.Do(request.WithContext(ctx))
 }

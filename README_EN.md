@@ -110,6 +110,8 @@ func exportSPDX(ctx context.Context, projectDir string) error {
 
 The SDK also defaults to `auto`. Callers should inspect `Result.Warnings`; diagnostics are included in SPDX annotations. See [toolver](toolver/) for configuration and [sca](sca/) for the public API.
 
+Set `sca.Options.Proxy` to a `*proxy.Policy` from `github.com/winezer0/processkit/proxy` to route built-in HTTP requests independently for each scan. Supported effective modes are `ModeCustom`, `ModeSystem` and `ModeDirect`; callers must resolve inheritance first. Nil preserves native environment and Maven settings behavior. An explicit task route overrides Maven settings proxies, while offline restrictions still take priority. Each scan owns and cleans up cloned HTTP transports, preserving client TLS, timeout and redirect settings without changing process globals. External build tools retain their own network settings.
+
 ## Results and limitations
 
 | CLI exit code | Meaning |

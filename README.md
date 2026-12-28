@@ -113,6 +113,8 @@ func exportSPDX(ctx context.Context, projectDir string) error {
 
 SDK 默认构建策略同样为 `auto`。调用方应检查 `Result.Warnings`；诊断也会写入 SPDX annotations。配置类型见 [toolver](toolver/)，完整接口见 [sca](sca/)。
 
+`sca.Options.Proxy` 可传入 `*proxy.Policy`（`github.com/winezer0/processkit/proxy`），为单次扫描的内置 HTTP 请求指定 `ModeCustom`、`ModeSystem` 或 `ModeDirect`；继承策略须由调用方先解析。`nil` 保留原有环境与 Maven settings 代理行为。显式任务代理优先于 Maven settings 的代理；离线约束始终优先。每次扫描独立克隆和清理 HTTP transport，保留客户端 TLS、超时和重定向设置，不修改进程环境或全局 HTTP 客户端；外部构建工具仍使用各自网络配置。
+
 ## 结果与限制
 
 | CLI 退出码 | 含义 |
