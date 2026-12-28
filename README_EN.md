@@ -78,7 +78,7 @@ See `murphysec sbom --help` and `murphysec envscan --help` for the full option l
 
 `sbom` defaults to SPDX JSON at `spdx.json` in the working directory; `envscan` defaults to stdout. Use `--out -` to select stdout explicitly. The output directory must exist, and an existing file is overwritten. `spdx-json` (also accepts `spdx`) writes SPDX 2.3; it includes PURLs where an ecosystem mapping exists and reports missing mappings as diagnostics. `msdx1.1+json` is MurphySec's format with scan diagnostics but without SPDX PURLs.
 
-Maven audits retain DNS/dial failures for one scan and retry fresh in the next scan. Enable public fallback with `sca.Options.MavenAuditPublicFallback` in the SDK or the CLI flag above. Fallback does not forward native credentials, expand successful native version catalogs, or add public release sources for snapshots. Unresolved private dependencies remain with incomplete-coverage diagnostics.
+Maven audits retain DNS/dial failures for one scan and retry fresh in the next scan. Enable public fallback with `sca.Options.Maven.AuditPublicFallback` in the SDK or the CLI flag above. Fallback does not forward native credentials, expand successful native version catalogs, or add public release sources for snapshots. Unresolved private dependencies remain with incomplete-coverage diagnostics.
 
 ## Go SDK
 

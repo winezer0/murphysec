@@ -81,7 +81,7 @@ murphysec sbom /path/to/java-project --build off --maven-settings /path/to/setti
 
 `sbom` 默认将 SPDX JSON 写入当前目录的 `spdx.json`；`envscan` 默认写到标准输出。`--out -` 可显式写到标准输出。目标目录必须已存在，同名文件会被覆盖。`spdx-json`（也接受 `spdx`）会写出 SPDX 2.3；生态映射可用时包含 PURL，缺少映射时保留组件并报告诊断。`msdx1.1+json` 是 MurphySec 格式，包含扫描诊断，但不提供 SPDX PURL。
 
-Maven 公网回退由 SDK 的 `sca.Options.MavenAuditPublicFallback` 或 CLI 对应参数控制，与构建设置独立，不向附加公网仓库转发私有凭据。已成功读取的原生版本目录（包括有效空目录）不会与公网目录合并；可变 SNAPSHOT 不使用附加 release 回退。
+Maven 公网回退由 SDK 的 `sca.Options.Maven.AuditPublicFallback` 或 CLI 对应参数控制，与构建设置独立，不向附加公网仓库转发私有凭据。已成功读取的原生版本目录（包括有效空目录）不会与公网目录合并；可变 SNAPSHOT 不使用附加 release 回退。
 
 ## Go SDK
 
@@ -137,3 +137,9 @@ go test ./module/maven ./inspector ./sca ./cmd/murphy/internal/scan ./toolver
 OSV 集成测试需另外设置 `OSV_SCANNER`，具体环境要求见兼容性记录。工程决策和验收边界见 [implementation-notes.md](implementation-notes.md)。
 
 采用 [Apache License 2.0](LICENSE)，保留原项目版权及许可证声明。
+
+### Maven SDK 配置归属
+
+Maven 扫描选项使用 `sca.Options{Maven: sca.MavenOptions{Environment: target, ModuleNames: []string{"app"}, AuditPublicFallback: true}}`。
+旧的平铺字段已移除。工具命令、版本、settings 和参数通过 `toolver.WithConfig(ctx, &toolver.Config{Maven: toolver.Maven{MavenCommand: "mvn"}})` 传入。
+直接调用 Maven 解析器并希望共享任务缓存时，先绑定 `maven.WithRepositoryPolicy`，再调用 `maven.WithRepositorySession`；常规 SDK 扫描自动管理会话。

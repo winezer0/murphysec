@@ -58,14 +58,14 @@ func SbomScan() *cobra.Command {
 	cmd.Flags().Bool(inventory.FlagMavenTargetEvaluation, false, inventory.MavenTargetEvaluationHelp)
 	cmd.Flags().Var(&o.scan.Build, "build", "external tools: off, auto (default), or on; independent of metadata networking")
 	cmd.Flags().BoolVar(&o.scan.Offline, networkpolicy.FlagOffline, false, "disable built-in networking; external build tools use their own network settings")
-	cmd.Flags().StringArrayVar(&o.scan.MavenModuleNames, "maven-module-name", nil, "retain selected Maven modules")
+	cmd.Flags().StringArrayVar(&o.scan.Maven.ModuleNames, "maven-module-name", nil, "retain selected Maven modules")
 	cmd.Flags().StringArrayVar(&o.scan.GradleProjectNames, "gradle-project-name", nil, "retain selected Gradle projects")
-	cmd.Flags().StringVar(&o.scan.MavenCommand, "maven-command", "", "Maven executable path")
+	cmd.Flags().StringVar(&o.maven.MavenCommand, "maven-command", "", "Maven executable path")
 	cmd.Flags().StringVar(&o.mavenEnvironmentPath, inventory.FlagMavenEnvironment, "", "explicit target Maven environment JSON file; empty fields remain unknown")
 	cmd.Flags().StringVar(&o.scan.DependencyCache.Directory, dependencycache.FlagDirectory, "", "persistent Maven download cache directory")
 	cmd.Flags().Int64Var(&o.scan.DependencyCache.MaxBytes, dependencycache.FlagMaxBytes, 0, "download cache capacity in bytes; zero selects 5 GiB")
 	cmd.Flags().BoolVar(&o.scan.DependencyCache.Refresh, dependencycache.FlagRefresh, false, "refresh persistent Maven download cache")
-	cmd.Flags().BoolVar(&o.scan.MavenAuditPublicFallback, auditPublicFallbackFlag, false, auditPublicFallbackHelp)
+	cmd.Flags().BoolVar(&o.scan.Maven.AuditPublicFallback, auditPublicFallbackFlag, false, auditPublicFallbackHelp)
 	cmd.Flags().StringVar(&o.maven.MavenSettingPath, "maven-settings", "", "Maven settings path")
 	cmd.Flags().StringVar(&o.maven.MavenVersion, "maven-version", "", "native Maven semantics: 3, 4, or a concrete version; overrides project Wrapper evidence")
 	cmd.Flags().StringArrayVar(&o.maven.AdditionalPrependArgs, "maven-prepend-arg", nil, "prepend a Maven argument; repeatable")
@@ -90,6 +90,9 @@ func (o *sourceOptions) run(cmd *cobra.Command, args []string) (err error) {
 		return err
 	}
 	config := toolver.Get(ctx)
+	if cmd.Flags().Changed("maven-command") {
+		config.Maven.MavenCommand = o.maven.MavenCommand
+	}
 	if cmd.Flags().Changed("maven-version") {
 		config.Maven.MavenVersion = o.maven.MavenVersion
 	}
@@ -112,7 +115,7 @@ func (o *sourceOptions) run(cmd *cobra.Command, args []string) (err error) {
 		if decodeErr := json.Unmarshal(data, &target); decodeErr != nil {
 			return decodeErr
 		}
-		o.scan.MavenEnvironment = &target
+		o.scan.Maven.Environment = &target
 	}
 	o.scan.Path = args[0]
 	result, scanErr := sca.Scan(ctx, o.scan)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"path"
 	"strings"
 	"time"
@@ -53,9 +54,6 @@ func (h *httpRemote) GetPath(ctx context.Context, _path string) ([]byte, error) 
 	if h.credentials.Username != "" || h.credentials.Password != "" {
 		request.SetBasicAuth(h.credentials.Username, h.credentials.Password)
 	}
-	if networkpolicy.Offline(ctx) {
-		return nil, networkpolicy.ErrOffline
-	}
 	taskClient, err := networkpolicy.Client(ctx, http.DefaultClient)
 	if err != nil {
 		return nil, err
@@ -85,7 +83,12 @@ func (h *httpRemote) GetPath(ctx context.Context, _path string) ([]byte, error) 
 		}
 		return nil
 	}
-	return requestRepository(ctx, dependencycache.New(&client, repositoryCacheConfig(ctx)), request)
+	// Let the cache serve local evidence before enforcing the offline miss.
+	data, err := requestRepository(ctx, dependencycache.New(&client, repositoryCacheConfig(ctx)), request)
+	if networkpolicy.Offline(ctx) && errors.Is(err, os.ErrNotExist) {
+		return nil, networkpolicy.ErrOffline
+	}
+	return data, err
 }
 
 func (h *httpRemote) String() string {

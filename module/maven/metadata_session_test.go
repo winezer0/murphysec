@@ -22,7 +22,7 @@ func TestMetadataSessionSurvivesResolverRecreation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := WithRepositoryPolicy(context.Background(), RepositoryPolicy{DependencyCache: dependencycache.Config{Directory: t.TempDir(), Refresh: true}})
+	ctx := repositoryTestContext(context.Background(), RepositoryPolicy{DependencyCache: dependencycache.Config{Directory: t.TempDir(), Refresh: true}})
 	for _, jdk := range []string{"8", "21", "8"} {
 		branch := WithTargetEnvironment(ctx, inventory.MavenEnvironment{JDK: jdk})
 		resolver := NewPomResolver(branch, []M2Remote{newHttpRemote(*u)})
@@ -35,7 +35,7 @@ func TestMetadataSessionSurvivesResolverRecreation(t *testing.T) {
 	if requests.Load() != 1 {
 		t.Fatalf("metadata downloads=%d want=1 despite resolver recreation", requests.Load())
 	}
-	newTask := WithRepositoryPolicy(context.Background(), RepositoryPolicy{})
+	newTask := repositoryTestContext(context.Background(), RepositoryPolicy{})
 	if _, err := newHttpRemote(*u).GetPath(newTask, "a.pom"); err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestMetadataSessionPreservesRetryAndFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := WithRepositoryPolicy(context.Background(), RepositoryPolicy{})
+	ctx := repositoryTestContext(context.Background(), RepositoryPolicy{})
 	body, err := newHttpRemote(*u).GetPath(ctx, "a.pom")
 	if err != nil || string(body) != "<project/>" || requests.Load() != 2 {
 		t.Fatal(string(body), err, requests.Load())
@@ -87,7 +87,7 @@ func TestMetadataSessionRateLimitPreservesOtherRepository(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := WithRepositoryPolicy(context.Background(), RepositoryPolicy{})
+	ctx := repositoryTestContext(context.Background(), RepositoryPolicy{})
 	for range 3 {
 		if _, err := newHttpRemote(*primaryURL).GetPath(ctx, "a.pom"); err == nil {
 			t.Fatal("rate-limited repository accepted")

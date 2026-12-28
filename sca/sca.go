@@ -18,7 +18,6 @@ import (
 	"github.com/winezer0/murphysec/v3/module/maven"
 	"github.com/winezer0/murphysec/v3/projectlicense"
 	"github.com/winezer0/murphysec/v3/scanerr"
-	"github.com/winezer0/murphysec/v3/toolver"
 	"github.com/winezer0/processkit/proxy"
 	"github.com/winezer0/scago/dependencycache"
 	"github.com/winezer0/scago/inventory"
@@ -34,16 +33,22 @@ type Options struct {
 	Proxy *proxy.Policy
 	// Offline blocks built-in metadata requests while allowing local evidence.
 	// External build tools use their own network settings.
-	Offline                  bool
-	MavenEnvironment         *inventory.MavenEnvironment
-	DependencyCache          dependencycache.Config
-	MavenAuditPublicFallback bool
-	Path                     string
-	MavenModuleNames         []string
-	GradleProjectNames       []string
-	Build                    model.BuildMode
-	SkipSkillScan            bool
-	MavenCommand             string
+	Offline            bool
+	DependencyCache    dependencycache.Config
+	Path               string
+	Maven              MavenOptions
+	GradleProjectNames []string
+	Build              model.BuildMode
+	SkipSkillScan      bool
+}
+
+// MavenOptions controls Maven scan inputs. Supply tool settings through toolver.WithConfig.
+type MavenOptions struct {
+	Environment *inventory.MavenEnvironment
+	ModuleNames []string
+	// AuditPublicFallback enables public release metadata routes without private credentials.
+	// Offline takes precedence.
+	AuditPublicFallback bool
 }
 
 // Result contains local dependency facts, diagnostics and task evidence.
@@ -137,7 +142,7 @@ func newScanTask(path string, options Options) *model.ScanTask {
 		Offline:         options.Offline,
 		Build:           options.Build,
 		SkipSkillScan:   options.SkipSkillScan,
-		MavenModuleName: append([]string(nil), options.MavenModuleNames...),
+		MavenModuleName: append([]string(nil), options.Maven.ModuleNames...),
 	}
 }
 
@@ -175,22 +180,14 @@ func normalizedContext(ctx context.Context) context.Context {
 	return ctx
 }
 
-func withMavenCommand(ctx context.Context, command string) context.Context {
-	if command == "" {
-		return ctx
-	}
-	return toolver.WithMavenCommandOverride(ctx, command)
-}
-
 func withOptionsContext(ctx context.Context, options Options) context.Context {
 	ctx = networkpolicy.WithOffline(ctx, options.Offline)
 	var target inventory.MavenEnvironment
-	if options.MavenEnvironment != nil {
-		target = *options.MavenEnvironment
+	if options.Maven.Environment != nil {
+		target = *options.Maven.Environment
 	}
 	ctx = maven.WithTargetEnvironment(ctx, target)
-	ctx = maven.WithRepositoryPolicy(ctx, maven.RepositoryPolicy{AuditPublicFallback: options.MavenAuditPublicFallback, DependencyCache: options.DependencyCache})
-	ctx = withMavenCommand(ctx, options.MavenCommand)
+	ctx = maven.WithRepositoryPolicy(ctx, maven.RepositoryPolicy{AuditPublicFallback: options.Maven.AuditPublicFallback, DependencyCache: options.DependencyCache})
 	if len(options.GradleProjectNames) > 0 {
 		ctx = context.WithValue(ctx, gradle.ProjectFilterCtxKey, gradle.ProjectFilter{
 			ProjectNames: append([]string(nil), options.GradleProjectNames...),

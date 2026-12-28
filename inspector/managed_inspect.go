@@ -20,7 +20,7 @@ func setBasePath(ctx context.Context, path string) context.Context {
 	return context.WithValue(ctx, model.BasePathKey, path)
 }
 func ManagedInspect(ctx context.Context) error {
-	ctx = maven.WithRepositoryPolicy(ctx, maven.RepositoryPolicyFrom(ctx))
+	ctx = maven.WithRepositorySession(ctx)
 	var logger = logctx.Use(ctx)
 	scanTask := model.UseScanTask(ctx)
 

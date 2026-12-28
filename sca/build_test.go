@@ -9,6 +9,7 @@ import (
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/sca"
 	"github.com/winezer0/murphysec/v3/scanerr"
+	"github.com/winezer0/murphysec/v3/toolver"
 )
 
 func TestSDKBuildDefaultsAndValidation(t *testing.T) {
@@ -41,7 +42,8 @@ func TestSDKBuildOnRetainsStaticMavenResult(t *testing.T) {
 	}
 	for _, mode := range []model.BuildMode{model.BuildOff, model.BuildAuto, model.BuildOn} {
 		t.Run(mode.String(), func(t *testing.T) {
-			result, err := sca.Scan(context.Background(), sca.Options{Path: root, Build: mode, MavenCommand: filepath.Join(root, "unavailable-maven")})
+			ctx := toolver.WithConfig(context.Background(), &toolver.Config{Maven: toolver.Maven{MavenCommand: filepath.Join(root, "unavailable-maven")}})
+			result, err := sca.Scan(ctx, sca.Options{Path: root, Build: mode})
 			if err != nil {
 				t.Fatal(err)
 			}

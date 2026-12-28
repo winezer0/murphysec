@@ -46,7 +46,7 @@ func TestOfflinePOMAndCatalogUseOnlyCachedMetadata(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			before := requests.Load()
-			ctx := WithRepositoryPolicy(networkpolicy.WithOffline(context.Background(), tc.task), RepositoryPolicy{DependencyCache: dependencycache.Config{Directory: cache, Offline: tc.cacheOffline}})
+			ctx := repositoryTestContext(networkpolicy.WithOffline(context.Background(), tc.task), RepositoryPolicy{DependencyCache: dependencycache.Config{Directory: cache, Offline: tc.cacheOffline}})
 			resolver := NewPomResolver(ctx, []M2Remote{newHttpRemote(*endpoint)})
 			resolver.fetcher.settings = &UserConfig{offline: tc.settings}
 			_, err := resolver.fetcher.FetchPom(ctx, Coordinate{GroupId: "fixture", ArtifactId: "library", Version: "1"})
@@ -96,7 +96,7 @@ func TestSettingsOfflinePrecedenceAndNativeArguments(t *testing.T) {
 func TestOfflineDisablesAddedPublicRoutes(t *testing.T) {
 	for _, native := range []bool{false, true} {
 		t.Run(fmt.Sprint(native), func(t *testing.T) {
-			ctx := WithRepositoryPolicy(networkpolicy.WithOffline(context.Background(), !native), RepositoryPolicy{AuditPublicFallback: true})
+			ctx := repositoryTestContext(networkpolicy.WithOffline(context.Background(), !native), RepositoryPolicy{AuditPublicFallback: true})
 			resolver := NewPomResolver(ctx, nil)
 			resolver.fetcher.settings = &UserConfig{offline: native}
 			if sources := resolver.fetcher.repositorySources(ctx, Coordinate{Version: "1"}, true); len(sources) != 0 {

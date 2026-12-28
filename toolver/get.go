@@ -8,7 +8,6 @@ import (
 var Default Config
 var postprocessors []func(context.Context, *Config)
 
-type mavenCommandOverrideKey struct{}
 type configKey struct{}
 
 // WithConfig binds a private configuration snapshot to a scan invocation.
@@ -29,13 +28,6 @@ func cloneConfig(config *Config) *Config {
 	return &copy
 }
 
-func WithMavenCommandOverride(ctx context.Context, command string) context.Context {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	return context.WithValue(ctx, mavenCommandOverrideKey{}, command)
-}
-
 func Get(ctx context.Context) *Config {
 	var r = mergeConfig(mergeConfig(&Default, getIntellijConfig()), getFromEnv())
 	if ctx != nil {
@@ -45,11 +37,6 @@ func Get(ctx context.Context) *Config {
 	}
 	for _, it := range postprocessors {
 		it(ctx, r)
-	}
-	if ctx != nil {
-		if command, ok := ctx.Value(mavenCommandOverrideKey{}).(string); ok {
-			r.Maven.MavenCommand = command
-		}
 	}
 	return r
 }

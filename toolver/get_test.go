@@ -7,7 +7,7 @@ import (
 
 func TestInvocationConfigurationIsolation(t *testing.T) {
 	original := Get(context.Background())
-	config := &Config{Maven: Maven{MavenSettingPath: "private.xml", AdditionalArgs: []string{"-Pprod"}}}
+	config := &Config{Maven: Maven{MavenCommand: "custom-mvn", MavenSettingPath: "private.xml", AdditionalArgs: []string{"-Pprod"}}}
 	ctx := WithConfig(context.Background(), config)
 	config.Maven.MavenSettingPath = "changed.xml"
 	config.Maven.AdditionalArgs[0] = "changed"
@@ -16,7 +16,7 @@ func TestInvocationConfigurationIsolation(t *testing.T) {
 		t.Fatalf("snapshot mutated: %+v", first)
 	}
 	first.Maven.AdditionalArgs[0] = "mutated"
-	second := Get(WithMavenCommandOverride(ctx, "custom-mvn"))
+	second := Get(ctx)
 	if second.Maven.AdditionalArgs[0] != "-Pprod" || second.Maven.MavenCommand != "custom-mvn" {
 		t.Fatalf("override or isolation failed: %+v", second)
 	}

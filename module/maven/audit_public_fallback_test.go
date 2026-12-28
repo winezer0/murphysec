@@ -39,7 +39,7 @@ func TestAuditPublicFallbackKeepsPrivateFactsAndCredentials(t *testing.T) {
 				return &http.Response{StatusCode: status, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body))}, nil
 			})}
 			t.Cleanup(func() { http.DefaultClient = previous })
-			ctx := scanerr.WithCtx(WithRepositoryPolicy(context.Background(), RepositoryPolicy{AuditPublicFallback: enabled}))
+			ctx := scanerr.WithCtx(repositoryTestContext(context.Background(), RepositoryPolicy{AuditPublicFallback: enabled}))
 			resolver := NewPomResolver(ctx, nil)
 			resolver.fetcher.settings = &UserConfig{
 				repositories: []gopom.Repository{{ID: "private", URL: "http://private.invalid:8881/repo"}},
@@ -75,7 +75,7 @@ func TestAuditPublicFallbackKeepsPrivateFactsAndCredentials(t *testing.T) {
 }
 
 func TestAuditPublicFallbackDoesNotAddSnapshotSources(t *testing.T) {
-	ctx := WithRepositoryPolicy(context.Background(), RepositoryPolicy{AuditPublicFallback: true})
+	ctx := repositoryTestContext(context.Background(), RepositoryPolicy{AuditPublicFallback: true})
 	resolver := NewPomResolver(ctx, nil)
 	if sources := resolver.fetcher.repositorySources(ctx, Coordinate{Version: "1-SNAPSHOT"}, false); len(sources) != 0 {
 		t.Fatalf("release fallback used for snapshot: %d", len(sources))
@@ -104,7 +104,7 @@ func TestAuditCatalogFallsBackOnlyWhenNativeCatalogUnavailable(t *testing.T) {
 				return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body))}, nil
 			})}
 			t.Cleanup(func() { http.DefaultClient = previous })
-			ctx := WithRepositoryPolicy(context.Background(), RepositoryPolicy{AuditPublicFallback: true})
+			ctx := repositoryTestContext(context.Background(), RepositoryPolicy{AuditPublicFallback: true})
 			resolver := NewPomResolver(ctx, nil)
 			resolver.fetcher.settings = &UserConfig{repositories: []gopom.Repository{{ID: "native", URL: "http://native.test"}}}
 			selector := &versionSelector{resolver: resolver}
