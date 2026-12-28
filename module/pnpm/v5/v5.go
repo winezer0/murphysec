@@ -6,7 +6,7 @@ import (
 
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/module/pnpm/shared"
-	"github.com/winezer0/scago/localpackage"
+	"github.com/winezer0/scago/npmsource"
 )
 
 type Pkg struct {
@@ -62,7 +62,7 @@ func _visit[T any](l *Lockfile, parent *shared.GComponent, m map[string]string, 
 		v := m[n]
 		var pkg = l.findPkg(n, v)
 		if pkg == nil {
-			if !strings.HasPrefix(v, localpackage.FilePrefix) {
+			if !npmsource.IsSource(v) {
 				continue
 			}
 			// Retain unresolved local declarations even when the snapshot is absent.
@@ -195,7 +195,7 @@ func (l *Lockfile) findPkg(name, version string) (p *Pkg) {
 	if p == nil {
 		p = l.Packages["/"+name+"@"+version]
 	}
-	if p == nil && !strings.HasPrefix(version, localpackage.FilePrefix) {
+	if p == nil && !npmsource.IsSource(version) {
 		var us = strings.LastIndex(version, "_")
 		if us > -1 {
 			p = l.findPkg(name, version[:us])
@@ -258,7 +258,7 @@ func v5Visitor() func(visitor shared.DoVisit[*model.DependencyItem], _ *shared.G
 				EcoRepo:     shared.EcoRepo,
 			},
 		}
-		if strings.HasPrefix(child.Version, localpackage.FilePrefix) {
+		if npmsource.IsSource(child.Version) {
 			c.DeclaredVersion = child.Version
 		}
 		c.InstanceRef = "pnpm5:" + child.Name + "@" + child.Version

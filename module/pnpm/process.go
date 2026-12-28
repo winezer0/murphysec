@@ -48,7 +48,7 @@ func processDir(ctx context.Context, dir string) (result processDirResult) {
 	}
 	processLockfile(ctx, data, &result)
 	if result.e == nil {
-		hydrateLocalTrees(ctx, dir, data, &result)
+		resolvePackageSources(ctx, dir, data, &result)
 	}
 	return
 }

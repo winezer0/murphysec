@@ -6,7 +6,7 @@ import (
 	"github.com/package-url/packageurl-go"
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/scago/inventory"
-	"github.com/winezer0/scago/localpackage"
+	"github.com/winezer0/scago/npmsource"
 )
 
 // BuildInventory converts native facts without losing declaration paths or querying catalogs.
@@ -29,8 +29,8 @@ func BuildInventory(task *model.ScanTask) (inventory.Document, error) {
 
 func nativeInventoryComponent(native model.Component) inventory.Component {
 	component := inventory.Component{PURL: inventory.CanonicalPURL(componentPURL(native)), Name: native.CompName, Version: native.CompVersion, DeclaredVersion: native.DeclaredVersion, VersionSource: native.VersionSource}
-	if native.LocalPackageSource != "" {
-		component.Context = map[string]string{localpackage.ContextSource: native.LocalPackageSource}
+	if native.PackageSource != "" {
+		component.Context = map[string]string{npmsource.ContextSource: native.PackageSource}
 	}
 	if purl, err := packageurl.FromString(component.PURL); err == nil {
 		component.Name = purl.Name

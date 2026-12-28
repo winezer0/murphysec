@@ -7,7 +7,7 @@ import (
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/module/pnpm/shared"
 	"github.com/winezer0/scago/inventory"
-	"github.com/winezer0/scago/localpackage"
+	"github.com/winezer0/scago/npmsource"
 	"go.uber.org/zap"
 	"gopkg.in/yaml.v3"
 	"io"
@@ -112,7 +112,7 @@ func (i *importerHandlingCtx) handle(name, version string, online bool) (d model
 	i.CircularDetectMap[rKey] = struct{}{}
 	i.CircularPath = append(i.CircularPath, rKey)
 	realVersion := splitRealVersionInVersionString(version)
-	if !strings.HasPrefix(realVersion, localpackage.FilePrefix) && len(realVersion) > 1 && strings.Contains(realVersion[1:], "@") {
+	if !npmsource.IsSource(realVersion) && len(realVersion) > 1 && strings.Contains(realVersion[1:], "@") {
 		var suffix string
 		name, version, suffix = splitNameVersion(version)
 		realVersion = version
@@ -123,7 +123,7 @@ func (i *importerHandlingCtx) handle(name, version string, online bool) (d model
 	d.CompVersion = splitRealVersionInVersionString(version)
 	d.Ecosystem = "npm"
 	d.IsOnline.SetOnline(online)
-	if strings.HasPrefix(d.CompVersion, localpackage.FilePrefix) {
+	if npmsource.IsSource(d.CompVersion) {
 		d.DeclaredVersion = d.CompVersion
 	}
 	f, ok := i.Snapshot[searchKey]

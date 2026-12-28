@@ -7,15 +7,14 @@ import (
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/module/pnpm/shared"
 	"github.com/winezer0/scago/inventory"
-	"github.com/winezer0/scago/localpackage"
+	"github.com/winezer0/scago/npmsource"
 	"gopkg.in/yaml.v3"
 	"path/filepath"
-	"strings"
 )
 
-// hydrateLocalTrees runs once per lockfile. Source declarations and effective
+// resolvePackageSources runs once per lockfile. Source declarations and effective
 // identities stay separate, with archive caching and identity rules owned by scago.
-func hydrateLocalTrees(ctx context.Context, dir string, data []byte, result *processDirResult) {
+func resolvePackageSources(ctx context.Context, dir string, data []byte, result *processDirResult) {
 	var lock struct {
 		Packages map[string]struct {
 			Name    string
@@ -34,7 +33,7 @@ func hydrateLocalTrees(ctx context.Context, dir string, data []byte, result *pro
 	if err != nil {
 		base = ".."
 	}
-	resolver := localpackage.NewResolver(root, filepath.ToSlash(base))
+	resolver := npmsource.NewResolver(root, filepath.ToSlash(base))
 	var pending []*model.DependencyItem
 	for i := range result.trees {
 		for j := range result.trees[i].Dependencies {
@@ -48,39 +47,39 @@ func hydrateLocalTrees(ctx context.Context, dir string, data []byte, result *pro
 			pending = append(pending, &n.Dependencies[i])
 		}
 		source := n.DeclaredVersion
-		if !strings.HasPrefix(source, localpackage.FilePrefix) {
+		if !npmsource.IsSource(source) {
 			source = n.CompVersion
 		}
-		if !strings.HasPrefix(source, localpackage.FilePrefix) {
+		if !npmsource.IsSource(source) {
 			continue
 		}
 		n.DeclaredVersion = source
-		n.LocalPackageSource = source
+		n.PackageSource = source
 		n.VersionSource = model.VersionSourceUnresolved
 		n.CompVersion = ""
 		key := n.CompName + "@" + source
-		var locked localpackage.Metadata
+		var locked npmsource.Metadata
 		foundSnapshot := false
 		for _, k := range []string{key, "/" + key, source, "/" + source, "/" + n.CompName + "/" + source} {
 			meta, found := lock.Packages[k]
 			if found {
 				foundSnapshot = true
-				locked = localpackage.Metadata{Name: meta.Name, Version: meta.Version}
+				locked = npmsource.Metadata{Name: meta.Name, Version: meta.Version}
 				break
 			}
 		}
 		if !foundSnapshot && len(n.Diagnostics) == 0 {
-			n.Diagnostics = append(n.Diagnostics, inventory.Diagnostic{Code: shared.DiagnosticSnapshotMissing, Message: "local package has no locked dependency snapshot: " + key, Ecosystem: "npm", Category: inventory.DiagnosticCoverage, CoverageImpact: inventory.CoverageIncomplete})
+			n.Diagnostics = append(n.Diagnostics, inventory.Diagnostic{Code: shared.DiagnosticSnapshotMissing, Message: "package source has no locked dependency snapshot: " + key, Ecosystem: "npm", Category: inventory.DiagnosticCoverage, CoverageImpact: inventory.CoverageIncomplete})
 		}
 		id, err := resolver.Resolve(ctx, n.CompName, source, locked)
 		if err == nil {
 			n.CompName, n.CompVersion, n.VersionSource = id.Name, id.Version, id.VersionSource
 			continue
 		}
-		code := localpackage.DiagnosticUnresolved
-		if errors.Is(err, localpackage.ErrIdentityConflict) {
-			code = localpackage.DiagnosticConflict
+		code := npmsource.DiagnosticUnresolved
+		if errors.Is(err, npmsource.ErrIdentityConflict) {
+			code = npmsource.DiagnosticConflict
 		}
-		n.Diagnostics = append(n.Diagnostics, inventory.Diagnostic{Code: code, Message: fmt.Sprintf("local package %q metadata unavailable: %v", source, err), Ecosystem: "npm", Category: inventory.DiagnosticCoverage, CoverageImpact: inventory.CoverageIncomplete})
+		n.Diagnostics = append(n.Diagnostics, inventory.Diagnostic{Code: code, Message: fmt.Sprintf("package source %q metadata unavailable: %v", source, err), Ecosystem: "npm", Category: inventory.DiagnosticCoverage, CoverageImpact: inventory.CoverageIncomplete})
 	}
 }
