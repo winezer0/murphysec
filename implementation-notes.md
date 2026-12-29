@@ -1,3 +1,8 @@
+## 2026-12-29: Stable scago SDK exploration contract
+
+- New scago Explore accepts explicit exploration limits. Migrated the native Maven caller and three related test files to pass `inventory.MavenExplorationLimits{}`, preserving the SDK's bounded defaults rather than adding a compatibility wrapper or independent limit policy. go.mod/go.sum pin the retrievable stable-main baseline `v0.1.9-0.20261229135814-7b8e629ec8c7`; final scago source-attribution fixes remain in their isolated branch pending merge/publication and a final pin.
+- Selected Maven target/profile/deferred/conditional tests pass (31.9% package statement coverage for that selection); vet and formatting/whitespace checks pass. A temporary source-built CLI and in-process SDK both pass TanSpec's selected parity/worker/publication checks in the four-module workspace. No production CLI binary, upstream main branch, release tag or remote was changed. The release sequence is core fix publication, final core pin, consumer publication, then TanSpec standalone dependency validation.
+
 ## 2026-12-24: Maven target scenarios and conditional inventory
 
 - Target JDK lists and `java>=7/v1` use shared scago native-Maven predicates. Each hypothesis rebuilds native POM/resolver state and mediates independently; completed dependency paths are merged afterwards with declaration conditions. No component-specific filtering or source POM editing.

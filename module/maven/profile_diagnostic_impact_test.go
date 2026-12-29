@@ -35,7 +35,7 @@ func TestProfileUnknownCoverageImpact(t *testing.T) {
 				}
 				if scenario {
 					targets, _ := mavenversion.Targets("21", "")
-					_, _, err := mavenversion.Explore(ctx, targets, func(branch context.Context) (int, error) {
+					_, _, err := mavenversion.Explore(ctx, targets, inventory.MavenExplorationLimits{}, func(branch context.Context) (int, error) {
 						selectTargetMavenProfiles(branch, &project, "g:root:1", inventory.MavenEnvironment{JDK: "21"})
 						return 0, nil
 					})
