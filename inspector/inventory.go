@@ -42,17 +42,11 @@ func nativeInventoryComponent(native model.Component) inventory.Component {
 
 func retainModuleEvidence(document *inventory.Document, module model.Module, moduleIndex int, indexes map[string]int) error {
 	moduleRef := fmt.Sprint(moduleIndex, ":", module.ModulePath)
-	for _, declaration := range module.Declarations {
-		declaration.ID = ""
-		declaration.Context = cloneDeclarationContext(declaration.Context, module.ModulePath)
-		document.Declarations = append(document.Declarations, declaration)
-	}
+	graph := inventory.Graph{Origin: document.Origin, Entry: module.ModulePath, Module: module.ModulePath, OriginalRef: moduleRef}
+	graph.ID = inventory.GraphID(graph)
+	document.Graphs = append(document.Graphs, graph)
 	nodeIndexes := make(map[string]int)
 	relationIndexes := make(map[string]int)
-	for _, decision := range module.Decisions {
-		decision.Evidence = append(append([]inventory.Reference(nil), decision.Evidence...), inventory.Reference{NodeID: moduleRef, Location: &inventory.Location{Path: module.ModulePath, LineBase: -1, ColumnBase: -1}})
-		document.Decisions = append(document.Decisions, decision)
-	}
 	var rootNodeID string
 	hasGoRoot := false
 	for i, dep := range module.Dependencies {
@@ -68,8 +62,9 @@ func retainModuleEvidence(document *inventory.Document, module model.Module, mod
 			root.BOMRef = moduleRef
 		}
 		root.ID = inventory.ComponentID(root, document.Origin)
-		node := inventory.Occurrence(root, document.Origin, moduleRef, map[string]string{"module": module.ModulePath})
+		node := inventory.Occurrence(root, document.Origin, moduleRef, map[string]string{inventory.ContextModule: module.ModulePath})
 		node.Project = true
+		node.GraphID = graph.ID
 		document.ProjectComponents = append(document.ProjectComponents, root)
 		document.Nodes = append(document.Nodes, node)
 		rootNodeID = node.ID
@@ -78,16 +73,16 @@ func retainModuleEvidence(document *inventory.Document, module model.Module, mod
 		dependency   *model.DependencyItem
 		path, parent string
 		project      bool
-		direct       bool
+		directness   string
 	}
 	stack := make([]entry, 0, len(module.Dependencies))
 	for i := range module.Dependencies {
 		dep := &module.Dependencies[i]
 		parent := rootNodeID
-		if dep.DependencyRelation == model.DependencyRelationTransitive {
+		if dep.DependencyRelation != model.DependencyRelationDirect && !dep.IsDirectDependency {
 			parent = ""
 		}
-		stack = append(stack, entry{dependency: dep, path: fmt.Sprint(moduleRef, "/", i), parent: parent, project: isGoModuleRoot(module, i, *dep), direct: dep.DependencyRelation != model.DependencyRelationTransitive})
+		stack = append(stack, entry{dependency: dep, path: fmt.Sprint(moduleRef, "/", i), parent: parent, project: isGoModuleRoot(module, i, *dep), directness: nativeDirectness(*dep)})
 	}
 	for len(stack) > 0 {
 		current := stack[len(stack)-1]
@@ -96,21 +91,26 @@ func retainModuleEvidence(document *inventory.Document, module model.Module, mod
 			return errors.New("inventory exceeds native node limit")
 		}
 		dep := current.dependency
-		for _, observed := range dep.UnpropagatedDeclarations {
-			observed.Context = cloneDeclarationContext(observed.Context, module.ModulePath)
-			document.Declarations = append(document.Declarations, observed)
-		}
 		component := nativeInventoryComponent(dep.Component)
 		reference := current.path
 		if dep.InstanceRef != "" {
 			reference = moduleRef + "/" + dep.InstanceRef
 		}
 		component.BOMRef = reference
-		component.Direct = current.direct || dep.IsDirectDependency
+		component.Direct = current.directness == inventory.DirectnessDirect || dep.IsDirectDependency
 		component.ID = inventory.ComponentID(component, document.Origin)
 		node := inventory.Occurrence(component, document.Origin, reference, cloneDeclarationContext(component.Context, module.ModulePath))
+		node.GraphID, node.Directness = graph.ID, current.directness
 		node.DiagnosticRef = dep.DiagnosticID
 		node.Project = current.project
+		if current.project {
+			rootNodeID = node.ID
+		}
+		for _, observed := range dep.UnpropagatedDeclarations {
+			observed.ID, observed.NodeID = "", node.ID
+			observed.Context = cloneDeclarationContext(observed.Context, module.ModulePath)
+			document.Declarations = append(document.Declarations, observed)
+		}
 		evidence := inventory.Reference{NodeID: reference, Location: &inventory.Location{Path: module.ModulePath, LineBase: -1, ColumnBase: -1}}
 		relationIndex := -1
 		if current.parent != "" {
@@ -136,6 +136,9 @@ func retainModuleEvidence(document *inventory.Document, module model.Module, mod
 		}
 		if index, exists := nodeIndexes[node.ID]; exists {
 			document.Nodes[index].Evidence = append(document.Nodes[index].Evidence, evidence)
+			if node.Directness == inventory.DirectnessDirect || document.Nodes[index].Directness == inventory.DirectnessUnknown {
+				document.Nodes[index].Directness = node.Directness
+			}
 		} else {
 			nodeIndexes[node.ID] = len(document.Nodes)
 			document.Nodes = append(document.Nodes, node)
@@ -154,10 +157,11 @@ func retainModuleEvidence(document *inventory.Document, module model.Module, mod
 			if dep.DevOnly {
 				scope = inventory.ScopeDevelopment
 			}
-			declaration := inventory.Declaration{NodeID: node.ID, Version: dep.DeclaredVersion, Scope: scope, DeclaredScope: dep.MavenDeclaredScope, EffectiveScope: dep.MavenScope, Exclusions: append([]string(nil), dep.MavenExclusions...), Evidence: []inventory.Reference{evidence}}
+			declaration := inventory.Declaration{NodeID: node.ID, Context: node.Context, Version: dep.DeclaredVersion, Scope: scope, DeclaredScope: dep.MavenDeclaredScope, EffectiveScope: dep.MavenScope, Exclusions: append([]string(nil), dep.MavenExclusions...), Evidence: []inventory.Reference{evidence}}
 			if dep.Declaration != nil {
 				declaration = *dep.Declaration
 				declaration.ID, declaration.NodeID = "", node.ID
+				declaration.Context = cloneDeclarationContext(declaration.Context, module.ModulePath)
 				declaration.Evidence = append(append([]inventory.Reference(nil), declaration.Evidence...), evidence)
 			}
 			if dep.Ecosystem == "maven" {
@@ -182,8 +186,21 @@ func retainModuleEvidence(document *inventory.Document, module model.Module, mod
 			target.Direct = target.Direct || component.Direct
 		}
 		for i := range dep.Dependencies {
-			stack = append(stack, entry{dependency: &dep.Dependencies[i], path: fmt.Sprint(current.path, "/", i), parent: node.ID, direct: dep.Dependencies[i].DependencyRelation == model.DependencyRelationDirect || current.project})
+			stack = append(stack, entry{dependency: &dep.Dependencies[i], path: fmt.Sprint(current.path, "/", i), parent: node.ID, directness: childDirectness(dep.Dependencies[i], current.project)})
 		}
+	}
+	// Standalone syntax/rules belong to this module occurrence, not merely its
+	// path, which can repeat across independent native entries.
+	for _, declaration := range module.Declarations {
+		declaration.ID, declaration.NodeID = "", rootNodeID
+		declaration.Context = cloneDeclarationContext(declaration.Context, module.ModulePath)
+		document.Declarations = append(document.Declarations, declaration)
+	}
+	for _, decision := range module.Decisions {
+		decision.ID, decision.NodeID = "", rootNodeID
+		decision.Context = cloneDeclarationContext(decision.Context, module.ModulePath)
+		decision.Evidence = append(append([]inventory.Reference(nil), decision.Evidence...), inventory.Reference{NodeID: moduleRef, Location: &inventory.Location{Path: module.ModulePath, LineBase: -1, ColumnBase: -1}})
+		document.Decisions = append(document.Decisions, decision)
 	}
 	return nil
 }
@@ -193,6 +210,29 @@ func cloneDeclarationContext(source map[string]string, module string) map[string
 	for k, v := range source {
 		result[k] = v
 	}
-	result["module"] = module
+	result[inventory.ContextModule] = module
 	return result
+}
+
+// nativeDirectness preserves an absent/unknown classification in flat native lists.
+func nativeDirectness(dependency model.DependencyItem) string {
+	if dependency.IsDirectDependency || dependency.DependencyRelation == model.DependencyRelationDirect {
+		return inventory.DirectnessDirect
+	}
+	if dependency.DependencyRelation == model.DependencyRelationTransitive {
+		return inventory.DirectnessTransitive
+	}
+	return inventory.DirectnessUnknown
+}
+
+// Child edges establish directness only relative to a reported project root.
+func childDirectness(dependency model.DependencyItem, project bool) string {
+	known := nativeDirectness(dependency)
+	if known != inventory.DirectnessUnknown {
+		return known
+	}
+	if project {
+		return inventory.DirectnessDirect
+	}
+	return ""
 }

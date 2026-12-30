@@ -815,3 +815,22 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 - User confirmed extending source identity normalization to HTTP(S) archives. Renamed normalization to resolvePackageSources and the comparable scalar field to PackageSource; shared rules are now scago/npmsource. File source resolution retains its bounded local reader; HTTP(S) uses lock metadata only. Never keep the URL as a package version and never download or query a registry to invent its identity.
 - Exported SDK matrices cover pnpm 5/6/9 concrete/missing/ranged/conflicting remote identity. Counting-server tests enable networking and prove zero archive requests. The initial remote SDK fixture omitted package.json and therefore did not activate the existing project inspector; corrected the fixture to include a manifest rather than changing inspector discovery contracts.
 - Current-branch real-source replay now yields 687 components, 1405 nodes and 1404 relations with zero diagnostics, local package 2.9.3/local_lockfile and xlsx 0.20.3/remote_lockfile. This removes the preceding entry's HTTPS identity limitation. It is not historical-task replay or a claim of identical native coverage to OpenSCA. No persisted task was rewritten.
+
+## 2026-12-29：scago 1.3 原生 SDK 契约适配（候选）
+
+- 在 79bfc85 的独立 feat/scago-sdk-contract worktree 实施；原 main 保持原状。scago 通过仓库外临时 Go workspace 组合，go.mod/go.sum 未提交本地替换或未发布版本。
+- Result.InventoryResult() 复用 Inventory/inspector.BuildInventory 和共享 NewResult，保留未知覆盖及原扫描错误。Scan 仍向调用者返回 error，同时保存为 Result.Error，ForScope 的值复制保留该错误；有可发布事实的失败为 partial，无事实为 failed。未知发现/解析覆盖不伪造 complete、OS/profile 或工具用途。
+- 模块 Graph 使用原始引用区分同路径独立模块，节点绑定明确图归属。顶层未知直接性保持 unknown，明确传递项不被挂成直接根边；child 仅依据原生分类与实际项目路径推导。重复实例合并保留已知直接证据；独立声明和模块规则绑定已知 owner，不能用模块路径相同抹去来源。
+- 完整 SDK 联验暴露 pnpm 旧契约缺口：importer 已证明的直接依赖未设置 DependencyRelation，之前被“非 transitive 即直接”的共享兜底掩盖。删除兜底后 5/6/9 本地包回归丢失两条根边，17 个用例失败。最终在 normalizeTrees 的 importer 声明边界显式记录 Direct/IsDirectDependency，不改变快照后代规则、不放宽已有 >=3 关系断言；针对性 pnpm/SDK 回归恢复。
+- 新回归覆盖重复模块图、未知/明确直接和传递分类、条件及独立未传播观察、结果保存读回、默认开发候选、无版本原因、nil 结果和真实扫描取消。复用已有 Maven 模型/settings 验收矩阵，在原生解析后发布并读回 Result，保留原版本/组件预期和 build-off 限制。
+- 旧 CLI/SPDX 和已冻结独立引擎基线不自动升级；用户确认后另行合并发布和固定共享依赖。TanSpec 的审计持久化及漏洞数据库匹配验收保持独立，不以 SDK 测试宣称最终漏洞一致。
+
+### 本轮验收
+
+- 通过共享脚本在临时 workspace 运行 `go test -mod=readonly -count=1 -cover -timeout=120s ./inspector ./sca ./cmd/murphy/internal/scan ./module/pnpm` 与同范围 go vet；覆盖率为 72.2%/89.9%/66.5%/25.3%。pnpm 既有工程入口覆盖较低，本次实际 SDK 5/6/9 importer 矩阵已执行，不把单包覆盖百分比冒充完整生态验收。
+- 之前失败的本地包矩阵恢复，原根边/后代断言与新增 native 直接性断言全部通过；重复模块/owner 声明和真实 Maven settings/model 矩阵通过保存读回。worktree git diff --check 通过，最终日志在 C:/ISEC/Deving/scago-acceptance-20261228/sdk-contract-20261229/sdk-verification-owned-evidence.log。
+- 没有运行全仓/race、重新采集真实公共项目或 TanSpec 漏洞数据库验收；原 main 及正式模块依赖保持不变。待用户审阅后另行合并与协调发布。
+
+## 2026-12-29：共享 Maven 探索配置迁移
+
+共享 mavenversion.Explore 原接口增加 inventory.MavenExplorationLimits 参数，原生场景入口和相关测试直接迁移，当前传零值继续使用128次尝试/16个完成场景，不接入scago解析引擎替换。核心schema升级1.4，旧原始产物保持原版本；本候选仅临时Go workspace联验，未发布或改模块依赖。原生Maven Target/Deferred/MetadataSession/ProfileDiagnostic相关回归，以及共享SDK联验脚本各相关包测试/vet通过。累计资源控制和最终真实项目复验仍由scago进行中的完整Goal承担，不据本接口迁移宣称完成。

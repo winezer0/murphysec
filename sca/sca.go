@@ -53,6 +53,9 @@ type MavenOptions struct {
 
 // Result contains local dependency facts, diagnostics and task evidence.
 type Result struct {
+	// Error retains the final producer error for inventory publication.
+	// Scan also returns this error to the caller.
+	Error       error
 	ProjectPath string
 	Modules     []model.Module
 	Warnings    []scanerr.Param
@@ -79,7 +82,9 @@ func Scan(ctx context.Context, options Options) (*Result, error) {
 	ctx = withOptionsContext(ctx, options)
 	task := newScanTask(path, options)
 	err = ScanTask(ctx, task)
-	return newResult(task, ctx), err
+	result := newResult(task, ctx)
+	result.Error = err
+	return result, err
 }
 
 // ScanTask populates task.Modules by analyzing the project's dependency files.

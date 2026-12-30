@@ -80,6 +80,13 @@ func TestSDKPnpmLocalIdentityAndPartialGraph(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				for _, module := range result.Modules {
+					for _, dependency := range module.Dependencies {
+						if dependency.DependencyRelation != model.DependencyRelationDirect || !dependency.IsDirectDependency {
+							t.Fatalf("importer declaration lost directness: %+v", dependency)
+						}
+					}
+				}
 				doc, err := result.Inventory()
 				if err != nil {
 					t.Fatal(err)

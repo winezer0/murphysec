@@ -87,6 +87,12 @@ func processLockfile(ctx context.Context, data []byte, result *processDirResult)
 
 func normalizeTrees(trees []shared.DepTree) {
 	for i := range trees {
+		// These roots come from importer dependency declarations, not a flat
+		// package catalog. Publish that evidence before shared SDK adaptation.
+		for j := range trees[i].Dependencies {
+			trees[i].Dependencies[j].DependencyRelation = model.DependencyRelationDirect
+			trees[i].Dependencies[j].IsDirectDependency = true
+		}
 		sortDepItems(trees[i].Dependencies)
 	}
 	sort.SliceStable(trees, func(i, j int) bool {

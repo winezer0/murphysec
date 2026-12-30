@@ -31,6 +31,19 @@ func (result *Result) Inventory() (inventory.Document, error) {
 	return document, err
 }
 
+// InventoryResult publishes native facts with execution and coverage diagnostics.
+// Legacy results do not establish discovery/resolution coverage. Unknown coverage
+// remains partial; producer errors are retained without dropping usable facts.
+// The returned error describes an invalid contract, not a retained scan failure.
+func (result *Result) InventoryResult() (inventory.Result, error) {
+	document, err := result.Inventory()
+	var scanErr error
+	if result != nil {
+		scanErr = result.Error
+	}
+	return inventory.NewResult(document, inventory.Execution{Error: errors.Join(scanErr, err)})
+}
+
 func representedDiagnostic(diagnostics []inventory.Diagnostic, subject inventory.Diagnostic) bool {
 	for _, diagnostic := range diagnostics {
 		diagnostic.Occurrences, diagnostic.OccurrenceCount, diagnostic.AttributionComplete = nil, 0, false

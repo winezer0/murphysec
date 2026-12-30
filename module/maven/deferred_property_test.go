@@ -40,7 +40,7 @@ func TestDeferredProfileProperties(t *testing.T) {
 				model = strings.Replace(model, "</profiles>", "<profile><id>fallback</id><activation><activeByDefault>true</activeByDefault></activation><properties><p0>9</p0></properties></profile></profiles>", 1)
 			}
 			targets, _ := mavenversion.Targets("21", "")
-			results, _, err := mavenversion.Explore(scanerr.WithCtx(context.Background()), targets, func(branch context.Context) (string, error) {
+			results, _, err := mavenversion.Explore(scanerr.WithCtx(context.Background()), targets, inventory.MavenExplorationLimits{}, func(branch context.Context) (string, error) {
 				branch = withDeferredProfiles(branch)
 				var project gopom.Project
 				if err := xml.Unmarshal([]byte(model), &project); err != nil {

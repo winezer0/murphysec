@@ -14,6 +14,7 @@ import (
 	"github.com/winezer0/murphysec/v3/sca"
 	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/murphysec/v3/toolver"
+	"github.com/winezer0/scago/inventory"
 )
 
 func TestSDKMavenModelSettingsContract(t *testing.T) {
@@ -58,6 +59,18 @@ func TestSDKMavenModelSettingsContract(t *testing.T) {
 			}
 			for _, module := range result.Modules {
 				visit(module.Dependencies)
+			}
+			published, publishErr := result.InventoryResult()
+			if publishErr != nil {
+				t.Fatal(publishErr)
+			}
+			encodedResult, publishErr := json.Marshal(published)
+			if publishErr != nil {
+				t.Fatal(publishErr)
+			}
+			var read inventory.Result
+			if publishErr := json.Unmarshal(encodedResult, &read); publishErr != nil || len(read.Document.Components) < len(got) {
+				t.Fatalf("native Maven evidence lost during shared publication: %+v %v", read, publishErr)
 			}
 			data, err := result.MarshalSPDX()
 			if err != nil {

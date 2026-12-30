@@ -34,7 +34,7 @@ func TestTargetProfilesSkipGraphNeutralBranches(t *testing.T) {
 				t.Fatal(err)
 			}
 			ctx := scanerr.WithCtx(context.Background())
-			results, _, err := mavenversion.Explore(ctx, targets, func(branch context.Context) (int, error) {
+			results, _, err := mavenversion.Explore(ctx, targets, inventory.MavenExplorationLimits{}, func(branch context.Context) (int, error) {
 				active := selectTargetMavenProfiles(branch, &project, "pom.xml", inventory.MavenEnvironment{JDK: "21"})
 				n := 0
 				for _, profile := range active {
@@ -123,7 +123,7 @@ func TestTargetProfilePredicateCorrelation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			results, _, err := mavenversion.Explore(scanerr.WithCtx(context.Background()), targets, func(branch context.Context) (int, error) {
+			results, _, err := mavenversion.Explore(scanerr.WithCtx(context.Background()), targets, inventory.MavenExplorationLimits{}, func(branch context.Context) (int, error) {
 				n := 0
 				for _, model := range models {
 					var p gopom.Project
@@ -163,7 +163,7 @@ func TestTargetDependencyModelModules(t *testing.T) {
 		t.Run(fmt.Sprint(discovery), func(t *testing.T) {
 			ctx := context.WithValue(scanerr.WithCtx(context.Background()), moduleDiscoveryKey{}, discovery)
 			targets, _ := mavenversion.Targets("21", "")
-			results, _, err := mavenversion.Explore(ctx, targets, func(branch context.Context) (int, error) {
+			results, _, err := mavenversion.Explore(ctx, targets, inventory.MavenExplorationLimits{}, func(branch context.Context) (int, error) {
 				var p gopom.Project
 				if err := xml.Unmarshal([]byte("<project><groupId>g</groupId><artifactId>root</artifactId><version>1</version><profiles><profile><id>modules</id><activation><jdk>[invalid</jdk></activation><modules><module>child</module></modules></profile></profiles></project>"), &p); err != nil {
 					return 0, err
