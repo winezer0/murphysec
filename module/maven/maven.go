@@ -15,6 +15,8 @@ import (
 )
 
 type Dependency struct {
+	// nativeRelation is set only for retained facts whose incoming path is unknown.
+	nativeRelation           model.DependencyRelation
 	UnpropagatedDeclarations []inventory.Declaration `json:"unpropagated_declarations,omitempty"`
 	Conditions               []string                `json:"conditions,omitempty"`
 	Evidence                 []inventory.Reference   `json:"evidence,omitempty"`
@@ -84,8 +86,11 @@ func ScanMavenProject(ctx context.Context, task *model.InspectionTask) ([]model.
 		if e != nil {
 			registeredAutoBuild.MarkFailed()
 			log.Error("Scan maven dependencies failed", zap.Error(e))
-			useBackupResolver = true
+			useBackupResolver = deps == nil
 		}
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
 	}
 
 	// analyze pom file
@@ -137,6 +142,9 @@ func convDeps(deps []Dependency) []model.DependencyItem {
 			continue
 		}
 		d.DependencyRelation = model.DependencyRelationDirect
+		if it.nativeRelation != model.DependencyRelationEmptyStr {
+			d.DependencyRelation = it.nativeRelation
+		}
 		rs = append(rs, *d)
 	}
 	return rs

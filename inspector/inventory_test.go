@@ -12,11 +12,21 @@ func TestInventoryDecisionsStayBoundToModuleAndDeclaration(t *testing.T) {
 	task := &model.ScanTask{}
 	for i, version := range []string{"2", "3"} {
 		module := fmt.Sprintf("module-%d/pom.xml", i)
-		task.Modules = append(task.Modules, model.Module{ModuleName: module, ModulePath: module, Dependencies: []model.DependencyItem{{Component: model.Component{CompName: "fixture:library", CompVersion: version, DeclaredVersion: "1", EcoRepo: model.EcoRepo{Ecosystem: "maven"}}, Declaration: &inventory.Declaration{Version: "1", Evidence: []inventory.Reference{{Kind: inventory.EvidenceManifest, Location: &inventory.Location{Path: module, LineBase: -1, ColumnBase: -1}}}}, Decisions: []inventory.Decision{{Kind: inventory.DecisionMediation, Original: "1", Effective: version}}}}})
+		task.Modules = append(task.Modules, model.Module{ModuleName: module, ModulePath: module, Dependencies: []model.DependencyItem{{Component: model.Component{CompName: "fixture:library", CompVersion: version, DeclaredVersion: "1", EcoRepo: model.EcoRepo{Ecosystem: "maven"}}, Declaration: &inventory.Declaration{Version: "1", Evidence: []inventory.Reference{{Kind: inventory.EvidenceManifest, Location: &inventory.Location{Path: module, LineBase: -1, ColumnBase: -1}}}}, Decisions: []inventory.Decision{{Kind: inventory.DecisionMediation, Original: "1", Effective: version, Context: map[string]string{inventory.NPMOverrideStatus: inventory.NPMOverrideUnverified}}}}}})
 	}
 	doc, err := BuildInventory(task)
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, decision := range doc.Decisions {
+		if decision.Context[inventory.NPMOverrideStatus] != inventory.NPMOverrideUnverified || decision.Context[inventory.ContextModule] == "" {
+			t.Fatalf("native decision attributes or module lost: %+v", decision)
+		}
+	}
+	for _, module := range task.Modules {
+		if _, exists := module.Dependencies[0].Decisions[0].Context[inventory.ContextModule]; exists {
+			t.Fatal("binding mutated native context")
+		}
 	}
 	resolutions := inventory.DeclarationResolutions(doc)
 	if len(doc.Components) != 2 || len(resolutions) != 2 {

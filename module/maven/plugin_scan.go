@@ -2,6 +2,7 @@ package maven
 
 import (
 	"context"
+	"errors"
 	"github.com/winezer0/murphysec/v3/env"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/scanerr"
@@ -9,17 +10,58 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"time"
 )
 
 const pluginGraphRunPrefix = "murphy-maven-graph-"
 
 func ScanDepsByPluginCommand(ctx context.Context, projectDir string, mvnCmdInfo *MvnCommandInfo) (*DepsMap, error) {
-	var logger = logctx.Use(ctx)
 	if _, err := readPomFile(ctx, filepath.Join(projectDir, "pom.xml")); err != nil {
 		scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindMavenProfileResolution, Content: err.Error()})
 		return nil, err
 	}
+	selected, selectedErr := observePluginGraphs(ctx, projectDir, mvnCmdInfo, false)
+	if len(selected) == 0 {
+		return nil, errors.Join(selectedErr, ErrBadDepsGraph.Detailed(nativePathsMessage))
+	}
+	var detailed map[string]PluginGraphOutput
+	var detailedErr error
+	if ctx.Err() == nil {
+		detailed, detailedErr = observePluginGraphs(ctx, projectDir, mvnCmdInfo, true)
+	}
+	rs := newDepsMap()
+	err := errors.Join(selectedErr, detailedErr, ctx.Err())
+	if len(detailed) != len(selected) {
+		err = errors.Join(err, ErrBadDepsGraph.Detailed(nativePathsMessage))
+	}
+	paths := make([]string, 0, len(selected))
+	for path := range selected {
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	for _, path := range paths {
+		graph := selected[path]
+		tree, issue := reconcilePluginGraphs(graph, detailed[path])
+		err = errors.Join(err, issue)
+		if tree != nil {
+			rs.put(tree.Coordinate, tree.Children, path)
+		}
+	}
+	if err != nil {
+		scanerr.Add(ctx, scanerr.Param{Kind: nativePathsUnverified, Content: nativePathsMessage})
+	}
+	if len(rs.m) == 0 {
+		return nil, errors.Join(err, ErrBadDepsGraph.Detailed(nativeGraphInvalid))
+	}
+	return rs, err
+}
+
+func observePluginGraphs(ctx context.Context, projectDir string, info *MvnCommandInfo, detailed bool) (map[string]PluginGraphOutput, error) {
+	if info == nil {
+		return nil, ErrMvnNotFound
+	}
+	logger := logctx.Use(ctx)
 	// Reserve a unique name outside the source tree. Only this invocation's
 	// per-module outputs may be consumed; inactive modules can contain old graphs.
 	runDir, err := os.MkdirTemp("", pluginGraphRunPrefix)
@@ -29,7 +71,8 @@ func ScanDepsByPluginCommand(ctx context.Context, projectDir string, mvnCmdInfo 
 	defer removePluginArtifact(ctx, runDir)
 	fileName := filepath.Base(runDir) + ".json"
 	c := PluginGraphCmd{
-		MavenCmdInfo:   mvnCmdInfo,
+		MavenCmdInfo:   info,
+		detailed:       detailed,
 		OutputFileName: fileName,
 		Timeout:        time.Duration(env.MvnCommandTimeout) * time.Second,
 		ScanDir:        projectDir,
@@ -54,13 +97,26 @@ func ScanDepsByPluginCommand(ctx context.Context, projectDir string, mvnCmdInfo 
 			Content: c.ErrText,
 		})
 		logger.Sugar().Error("Maven graph command execution failed", zap.Error(runErr))
-		return nil, runErr
 	}
-	if collectErr != nil {
-		return nil, collectErr
+	graphs := map[string]PluginGraphOutput{}
+	err = errors.Join(runErr, collectErr)
+	for _, graphPath := range graphPaths {
+		var graph PluginGraphOutput
+		if issue := graph.ReadFromFile(graphPath); issue != nil {
+			err = errors.Join(err, issue)
+			continue
+		}
+		path, issue := filepath.Rel(projectDir, filepath.Dir(filepath.Dir(graphPath)))
+		if issue != nil {
+			err = errors.Join(err, issue)
+			continue
+		}
+		graphs[filepath.Join(path, "pom.xml")] = graph
 	}
-	logger.Sugar().Infof("Maven graph command succeeded, collecting graph file...")
-	return collectPluginResultFile(ctx, projectDir, graphPaths)
+	if len(graphPaths) == 0 {
+		err = errors.Join(err, ErrBadDepsGraph.Detailed(nativePathsMessage))
+	}
+	return graphs, err
 }
 
 func removePluginArtifact(ctx context.Context, path string) {
@@ -81,32 +137,4 @@ func findPluginGraphFiles(projectDir, fileName string) ([]string, error) {
 		return nil
 	})
 	return graphPaths, err
-}
-
-func collectPluginResultFile(ctx context.Context, projectDir string, graphPaths []string) (*DepsMap, error) {
-	var logger = logctx.Use(ctx)
-	var rs = newDepsMap()
-	if len(graphPaths) == 0 {
-		return nil, ErrBadDepsGraph.Detailed("no Maven dependency graph files")
-	}
-	for _, graphPath := range graphPaths {
-		logger := logger.With(zap.String("graph", graphPath))
-		logger.Debug("Processing graph")
-		var g PluginGraphOutput
-		if e := g.ReadFromFile(graphPath); e != nil {
-			logger.Error("Error during read graph file", zap.Error(e))
-			return nil, e
-		}
-		tree, e := g.Tree()
-		if e != nil {
-			logger.Error("Build deps tree failed", zap.Error(e))
-			return nil, e
-		}
-		relPath, e := filepath.Rel(projectDir, filepath.Dir(filepath.Dir(graphPath)))
-		if e != nil {
-			logger.Warn("Calculate relative path failed", zap.Error(e))
-		}
-		rs.put(tree.Coordinate, tree.Children, filepath.Join(relPath, "pom.xml"))
-	}
-	return rs, nil
 }

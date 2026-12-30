@@ -22,6 +22,7 @@ type PluginGraphCmd struct {
 	MavenCmdInfo   *MvnCommandInfo
 	ErrText        string
 	TimeoutKilled  bool
+	detailed       bool
 }
 
 const (
@@ -31,6 +32,12 @@ const (
 	pluginGraphArtifactNameArgument = "-DuseArtifactIdInFileName=false"
 	pluginGraphJavaHomeEnvironment  = "JAVA_HOME"
 	pluginGraphProcessName          = "maven"
+	pluginGraphDuplicatesArgument   = "-DshowDuplicates="
+	pluginGraphConflictsArgument    = "-DshowConflicts="
+	pluginGraphNoMergeTypes         = "-DmergeTypes=false"
+	pluginGraphNoMergeClassifiers   = "-DmergeClassifiers=false"
+	pluginGraphAllAttributes        = "-DshowAllAttributesForJson=true"
+	pluginGraphNoSkip               = "-Ddepgraph.skip=false"
 )
 
 //func multiWriteCloser(writer ...io.Writer)io.WriteCloser {
@@ -49,6 +56,9 @@ func (m *PluginGraphCmd) RunC(ctx context.Context) error {
 		defer cancel()
 	}
 	var args = []string{pluginGraphGoal, pluginGraphFormatArgument}
+	args = append(args, pluginGraphDuplicatesArgument+fmt.Sprint(m.detailed),
+		pluginGraphConflictsArgument+fmt.Sprint(m.detailed), pluginGraphNoMergeTypes,
+		pluginGraphNoMergeClassifiers, pluginGraphAllAttributes, pluginGraphNoSkip)
 	if env.TlsAllowInsecure() {
 		// https://stackoverflow.com/questions/21252800/how-to-tell-maven-to-disregard-ssl-errors-and-trusting-all-certs
 		args = append(args, "-Dmaven.wagon.http.ssl.ignore.validity.dates=true", "-Dmaven.resolver.transport=wagon", "-Dmaven.wagon.http.ssl.allowall=true", "-Dmaven.wagon.http.ssl.insecure=true")

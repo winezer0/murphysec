@@ -30,14 +30,12 @@ func TestPluginGraphPreservesArtifactIdentity(t *testing.T) {
 
 func TestPluginGraphAmbiguityReachesFallbackBoundary(t *testing.T) {
 	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, "target"), 0700); err != nil {
+	writeProfilePom(t, filepath.Join(root, "pom.xml"), `<project>`+fixturePom("root", "1", "")+`</project>`)
+	if err := os.WriteFile(filepath.Join(root, "fixture-mode"), []byte("ambiguous"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	data := []byte(`{"artifacts":[{"groupId":"fixture","artifactId":"root","version":"1","types":["jar"],"classifiers":["first","second"]}]}`)
-	if err := os.WriteFile(filepath.Join(root, "target", "dependency-graph.json"), data, 0600); err != nil {
-		t.Fatal(err)
-	}
-	if result, err := collectPluginResultFile(context.Background(), root, []string{filepath.Join(root, "target", "dependency-graph.json")}); err == nil || result != nil {
+	program := buildMavenCommandFixture(t, graphCommandFixture)
+	if result, err := ScanDepsByPluginCommand(context.Background(), root, &MvnCommandInfo{Path: program}); err == nil || result != nil {
 		t.Fatalf("ambiguous graph silently accepted: %v, %v", result, err)
 	}
 }

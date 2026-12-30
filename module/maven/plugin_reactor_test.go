@@ -26,8 +26,11 @@ func main(){
   dir:="target"; if module!="root" {dir=filepath.Join(module,dir)}
   if err:=os.MkdirAll(dir,0700);err!=nil {panic(err)}
   graph:=fmt.Sprintf(` + "`" + `{"artifacts":[{"groupId":"fixture","artifactId":%q,"version":"1","types":["pom"]},{"groupId":"fixture","artifactId":"leaf","version":"1","types":["jar"],"scopes":["compile"]}],"dependencies":[{"numericFrom":0,"numericTo":1}]}` + "`" + `,module)
+  if string(mode)=="bad-module" && module=="regular" {graph="invalid-json"}
+  if string(mode)=="ambiguous" {graph=strings.Replace(graph,"\"types\":[\"jar\"]","\"types\":[\"jar\"],\"classifiers\":[\"first\",\"second\"]",1)}
   if err:=os.WriteFile(filepath.Join(dir,name),[]byte(graph),0600);err!=nil {panic(err)}
   if string(mode)=="fail" {os.Exit(7)}
+  if string(mode)=="detail-fail" && strings.Contains(strings.Join(os.Args," "),"-DshowDuplicates=true") {os.Exit(7)}
  }
 }`
 
@@ -52,7 +55,7 @@ func buildMavenCommandFixture(t *testing.T, source string) string {
 
 func TestMavenPluginUsesNativeSelectionAndCurrentRunGraphs(t *testing.T) {
 	program := buildMavenCommandFixture(t, graphCommandFixture)
-	for _, mode := range []string{"success", "none", "fail"} {
+	for _, mode := range []string{"success", "none", "fail", "bad-module", "detail-fail"} {
 		t.Run(mode, func(t *testing.T) {
 			root := t.TempDir()
 			body := `<modules><module>regular</module></modules><profiles><profile><id>inactive</id><modules><module>inactive</module></modules></profile></profiles>`
@@ -74,6 +77,9 @@ func TestMavenPluginUsesNativeSelectionAndCurrentRunGraphs(t *testing.T) {
 			if mode != "success" {
 				if err == nil {
 					t.Fatal("failed/empty invocation reused stale dependency data")
+				}
+				if mode != "none" && (deps == nil || len(deps.ListAllEntries()) == 0 || len(scanerr.GetAll(ctx)) == 0) {
+					t.Fatal("partial invocation lost successful modules or coverage diagnostics")
 				}
 			} else {
 				if err != nil {

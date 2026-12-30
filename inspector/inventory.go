@@ -7,6 +7,7 @@ import (
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/npmsource"
+	"maps"
 )
 
 // BuildInventory converts native facts without losing declaration paths or querying catalogs.
@@ -175,7 +176,8 @@ func retainModuleEvidence(document *inventory.Document, module model.Module, mod
 			}
 			for _, decision := range dep.Decisions {
 				decision.NodeID, decision.DeclarationIDs = node.ID, []string{declaration.ID}
-				decision.Context = node.Context
+				decision.Context = cloneDeclarationContext(decision.Context, module.ModulePath)
+				maps.Copy(decision.Context, node.Context)
 				decision.Evidence = append(append([]inventory.Reference(nil), decision.Evidence...), evidence)
 				document.Decisions = append(document.Decisions, decision)
 			}
