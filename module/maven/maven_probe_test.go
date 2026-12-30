@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -97,6 +98,39 @@ func TestMavenProbeCancellationOwnsChildProcesses(t *testing.T) {
 		t.Fatal("version probe cleanup did not finish")
 	}
 	assertMavenStoppedWriting(t, root)
+}
+
+func TestMavenProbeExecutablePermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix executable permissions")
+	}
+	program := buildMavenCommandFixture(t, mavenProbeFixture)
+	for _, mode := range []string{"success", "fail"} {
+		t.Run(mode, func(t *testing.T) {
+			if err := os.Chmod(program, 0600); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			version, err := checkMvnVersion(ctx, program, mode)
+			if mode == "success" && (err != nil || version != "3.9.9") {
+				t.Fatalf("permission recovery: version=%q error=%v", version, err)
+			}
+			if mode == "fail" {
+				var exit *exec.ExitError
+				if !errors.As(err, &exit) || exit.ExitCode() != 7 {
+					t.Fatalf("exit cause after permission recovery: %v", err)
+				}
+			}
+			info, statErr := os.Stat(program)
+			if statErr != nil {
+				t.Fatal(statErr)
+			}
+			if info.Mode().Perm() != 0700 {
+				t.Fatalf("permission recovery changed unrelated bits: %o", info.Mode().Perm())
+			}
+		})
+	}
 }
 
 func TestMavenProbeFallbackReason(t *testing.T) {

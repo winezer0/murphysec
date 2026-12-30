@@ -882,3 +882,12 @@ auto/on探测失败继续保留静态已知候选与partial；on额外保留原�
 探测边界覆盖成功、退出7、无效响应、输出超限、内部8秒deadline、外层取消及父子进程无迟写；SDK off/auto/on检查已知候选、partial、失败原因在完整Result JSON回读后保留。真实Maven顺序三次及并发两次均成功，最终耗时约334–397ms，不代表操作系统冷缓存。TanSpec六模式CLI定向联调通过；正式发行的另一次冷/暖/持久化/缓存/九JVM验收也通过，但正式版本本身不包含本候选修复。
 
 证据 C:/ISEC/Deving/sca-reproducible-ak_182dh：murphy-targeted.jsonl保留初轮探测，murphy-packages-final.jsonl为相关包全测，murphy-native-verify/test.jsonl为最终显式原生SDK和探测，murphy-candidate-integration为TanSpec CLI联调。没有改旧引擎的依赖解析算法、扩大超时、运行新全仓/race或Linux验收，没有修改生产服务。原历史偶发回退的确切原因保持未证实；本轮补齐了后续定位所需的阶段执行快照及原因。合并、推送与新版本发布待用户确认。
+
+
+## 2026-12-31：Maven 探测 Linux 定向验收
+
+在 fix/maven-probe-diagnostics 既有独立工作区继续补验，不更改正式依赖。新增 TestMavenProbeExecutablePermissions：Unix 下去除 fixture 的执行权限，分别验证成功探测和真实失败退出码；进程准备仅恢复 owner execute，保留其余权限位（0600 → 0700），不因失败退出扩大权限。复用既有 fixture 和 processkit，未修改产品代码或另写进程管理实现。
+
+Linux/WSL、Go 1.25.5、Maven 3.9.9、JDK 21.0.3、显式 settings 和私有复制仓库：go test -json -mod=readonly -p=2 -count=1 -timeout=12m -run 'Test(MavenVersionProbeBoundaries|MavenProbe|MavenBuildLifecycle|SDKNativeMavenSharedPaths|SDKBuild)' ./module/maven ./sca 通过，51 项通过事件（含父测试）、零跳过。包含权限恢复、版本格式、失败退出、截断、探测超时不取消主扫描、取消清理，以及真实工具首次/重复/并发探测；真实 SDK 两种依赖顺序均通过，运行时三个候选及完整 JSON/CycloneDX 回读保留。另运行 TestMavenOwnerExit，通过 Linux 父进程异常退出清理；两包 go vet 通过。此为定向验证，未测量包覆盖率，未重跑全仓/race。
+
+首轮在下载 scago v0.1.11 时因 proxy.golang.org 超时而编译前失败；补充 Windows 已有的同版本 Go 模块归档并由 Go 校验，GOPROXY=off 重跑通过。未改用本地源码 replace，未放宽生产 8 秒探测上限。Linux 证据 /tmp/sca-linux-5hyiuubn/murphy-targeted-r2.jsonl、murphy-owner.jsonl、murphy-vet.log，另复制至 C:/ISEC/Deving/sca-reproducible-v0rin4qq/linux。TanSpec 正式版本 gate 独立通过不等于候选已发布，当前平台正式 SDK 仍消费 v3.22.26。
