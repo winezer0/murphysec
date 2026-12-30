@@ -843,3 +843,24 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 ## 2026-12-29：共享 Maven 探索配置迁移
 
 共享 mavenversion.Explore 原接口增加 inventory.MavenExplorationLimits 参数，原生场景入口和相关测试直接迁移，当前传零值继续使用128次尝试/16个完成场景，不接入scago解析引擎替换。核心schema升级1.4，旧原始产物保持原版本；本候选仅临时Go workspace联验，未发布或改模块依赖。原生Maven Target/Deferred/MetadataSession/ProfileDiagnostic相关回归，以及共享SDK联验脚本各相关包测试/vet通过。累计资源控制和最终真实项目复验仍由scago进行中的完整Goal承担，不据本接口迁移宣称完成。
+
+### 2026-12-30：Composer 声明约束与来源
+Composer require 保留名称和版本约束；实际版本不清空声明。声明证据来自声明文件/锁文件（installed.json 为配置证据），按扫描根转换相对路径。通用适配器将模块路径标为 module_entry，原始声明已有证据时不混入模块入口；补充原生节点/边但不修改调用者的证据切片。不同依赖链路仍保留独立节点，不按文件名去重。联调使用 TanSpec go.work 中 scago 公共结构；不依赖独立分析 SDK。
+
+2026-12-30 补充：用户选择仅本地 replace，go.mod 将 scago 指向 ../scago；关闭 go.work 的针对性测试已通过，暂未发布模块版本。
+
+## 2026-12-30：发布模块下的 SDK 与 Composer 整合
+
+- 用户批准整合 SDK 候选与 Composer 证据改动。先提交原候选快照，再合并 main；主工作区的 Composer 改动以补丁复制到本独立工作区，原主工作区保持原样。main 已有的图归属/Maven 探索迁移不重复实现。
+- 固定 github.com/winezer0/scago v0.1.11（schema 1.6）；不添加 replace，使用 GOWORK=off 验收。补齐已有声明的缺失节点/边绑定时复制证据切片；显式声明位置优先，不将 module_entry 冒充 manifest/lockfile 语法证据。未知直接性、跨根图隔离、条件上下文和扫描错误继续保留。
+- 移除通用直接性兜底后，Composer manifest 根声明必须由原生解析器明确报告 direct；仅有 lockfile 的根观察保持 unknown。新增实际 SDK 离线扫描两种入口、共享依赖的两个父约束、JSON 回读和匹配候选验收，不放宽原有节点/路径断言。
+- 第二轮并行 Maven 包测试出现一次进程清理超时（首次同包测试通过）；隔离运行 TestMavenBuildLifecycle 连续三次通过。未提高超时或改动进程实现；最终包级复验仍需记录，不将一次重试冒充已定位根因。
+- 当前仅整合候选分支，不发布引擎 tag、不更新运行中的二进制、不替换任何原生分析器。最终命令与验收结果在本节后续补充。
+
+### 本次整合验收结果
+
+- Windows amd64、GOWORK=off，正式 scago v0.1.11，无本地 replace/go.work；go mod verify 通过。Go 1.26.4 下运行 go test -mod=readonly -count=1 -cover -timeout=4m，inspector、sca、module/composer、module/pnpm、module/maven、cmd/murphy/internal/scan 均通过，覆盖率分别为 73.7%/89.9%/22.5%/25.3%/85.8%/66.5%。历史低覆盖如实保留，不宣称统一达标。
+- Maven 进程清理曾一次超时，隔离生命周期连续三次及最终整个 module/maven 包复验通过；未定位到确定根因，也未增加超时掩盖失败。保留此环境相关观察。
+- 相关包 go vet 通过；GOTOOLCHAIN=go1.25.5 下 inspector、sca、composer、pnpm 测试/vet 和实际根 CLI 构建通过。可执行入口是根包“.”；cmd/murphy 是可导入包，不能以输出扩展名判断是否构建出 CLI。
+- 实际离线 SDK Composer 验收覆盖 manifest+lockfile 和 lockfile-only，确认三个候选保留、两个父约束独立、直接性分别为已知/未知、声明来源绑定、JSON 回读及未报告覆盖保持 partial。现有 inspector→scago inventory 的依赖方向不变，未新增生产包。
+- 未运行全仓/race、Linux、真实项目重新采集或实际漏洞数据库验收。未合并主分支、推送、发布引擎 tag 或替换服务；TanSpec 的候选消费需待后续发布版本。

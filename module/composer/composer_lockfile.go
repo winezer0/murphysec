@@ -7,7 +7,9 @@ import (
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/utils"
 	"github.com/winezer0/murphysec/v3/utils/simplejson"
+	"github.com/winezer0/scago/inventory"
 	"go.uber.org/zap"
+	"sort"
 )
 
 func readComposerLockFile(path string) ([]Package, error) {
@@ -18,6 +20,9 @@ func readComposerLockFile(path string) ([]Package, error) {
 	pkgs, e := parseComposerLock(lockFileData)
 	if e != nil {
 		return nil, errors.Wrap(e, "Parse composer.lock failed")
+	}
+	for i := range pkgs {
+		pkgs[i].Source.Location = &inventory.Location{Path: path, LineBase: -1, ColumnBase: -1}
 	}
 	return pkgs, nil
 }
@@ -31,6 +36,9 @@ func readComposerInstalledFile(path string) ([]Package, error) {
 	if e != nil {
 		return nil, errors.Wrap(e, "Parse installed.json failed")
 	}
+	for i := range pkgs {
+		pkgs[i].Source.Location = &inventory.Location{Path: path, LineBase: -1, ColumnBase: -1}
+	}
 	return pkgs, nil
 }
 
@@ -41,15 +49,16 @@ func parseComposerLock(data []byte) ([]Package, error) {
 	}
 	pkgList := make([]Package, 0)
 	for _, pkg := range j.Get("packages").JSONArray() {
-		p := Package{}
+		p := Package{Source: inventory.Reference{Kind: inventory.EvidenceLockfile}}
 		p.Name = pkg.Get("name").String()
 		p.Version = pkg.Get("version").String()
 		if p.Name == "" || p.Version == "" {
 			continue
 		}
-		for s := range pkg.Get("require").JSONMap() {
-			p.Require = append(p.Require, s)
+		for name, version := range pkg.Get("require").JSONMap() {
+			p.Require = append(p.Require, Element{Name: name, Version: version.String()})
 		}
+		sort.Slice(p.Require, func(i, j int) bool { return p.Require[i].Name < p.Require[j].Name })
 		pkgList = append(pkgList, p)
 	}
 	return pkgList, nil
@@ -76,15 +85,16 @@ func parseComposerInstalled(data []byte) ([]Package, error) {
 		if pkg == nil {
 			continue
 		}
-		p := Package{}
+		p := Package{Source: inventory.Reference{Kind: inventory.EvidenceConfiguration}}
 		p.Name = pkg.Get("name").String()
 		p.Version = pkg.Get("version").String()
 		if p.Name == "" || p.Version == "" {
 			continue
 		}
-		for s := range pkg.Get("require").JSONMap() {
-			p.Require = append(p.Require, s)
+		for name, version := range pkg.Get("require").JSONMap() {
+			p.Require = append(p.Require, Element{Name: name, Version: version.String()})
 		}
+		sort.Slice(p.Require, func(i, j int) bool { return p.Require[i].Name < p.Require[j].Name })
 		pkgList = append(pkgList, p)
 	}
 	return pkgList, nil

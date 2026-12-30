@@ -111,7 +111,7 @@ func retainModuleEvidence(document *inventory.Document, module model.Module, mod
 			observed.Context = cloneDeclarationContext(observed.Context, module.ModulePath)
 			document.Declarations = append(document.Declarations, observed)
 		}
-		evidence := inventory.Reference{NodeID: reference, Location: &inventory.Location{Path: module.ModulePath, LineBase: -1, ColumnBase: -1}}
+		evidence := inventory.Reference{Kind: inventory.EvidenceModuleEntry, NodeID: reference, Location: &inventory.Location{Path: module.ModulePath, LineBase: -1, ColumnBase: -1}}
 		relationIndex := -1
 		if current.parent != "" {
 			relation := inventory.Dependency(current.parent, node.ID)
@@ -162,7 +162,7 @@ func retainModuleEvidence(document *inventory.Document, module model.Module, mod
 				declaration = *dep.Declaration
 				declaration.ID, declaration.NodeID = "", node.ID
 				declaration.Context = cloneDeclarationContext(declaration.Context, module.ModulePath)
-				declaration.Evidence = append(append([]inventory.Reference(nil), declaration.Evidence...), evidence)
+				declaration.Evidence = nativeDeclarationEvidence(declaration.Evidence, evidence)
 			}
 			if dep.Ecosystem == "maven" {
 				optional := dep.MavenOptional
@@ -235,4 +235,22 @@ func childDirectness(dependency model.DependencyItem, project bool) string {
 		return inventory.DirectnessDirect
 	}
 	return ""
+}
+
+// nativeDeclarationEvidence retains explicit source roles and fills only missing
+// native bindings. Module ownership is a fallback, never another declaration.
+func nativeDeclarationEvidence(references []inventory.Reference, fallback inventory.Reference) []inventory.Reference {
+	if len(references) == 0 {
+		return []inventory.Reference{fallback}
+	}
+	result := append([]inventory.Reference(nil), references...)
+	for i := range result {
+		if result[i].NodeID == "" {
+			result[i].NodeID = fallback.NodeID
+		}
+		if result[i].EdgeID == "" {
+			result[i].EdgeID = fallback.EdgeID
+		}
+	}
+	return result
 }

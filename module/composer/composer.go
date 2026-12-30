@@ -10,6 +10,7 @@ import (
 	"github.com/winezer0/murphysec/v3/infra/logctx"
 	"github.com/winezer0/murphysec/v3/model"
 	"github.com/winezer0/murphysec/v3/utils"
+	"github.com/winezer0/scago/inventory"
 	"go.uber.org/zap"
 )
 
@@ -94,6 +95,13 @@ func (Inspector) InspectProject(ctx context.Context) error {
 			if it.Version == "" || isVersionConstrain(it.Version) {
 				continue
 			}
+			if it.Source.Location != nil {
+				rel, err := filepath.Rel(dir, it.Source.Location.Path)
+				if err != nil {
+					return err
+				}
+				it.Source.Location.Path = filepath.ToSlash(filepath.Join(task.RelDir(), rel))
+			}
 			lockfilePkgs[it.Name] = it
 		}
 	}
@@ -113,8 +121,13 @@ func (Inspector) InspectProject(ctx context.Context) error {
 	}
 	sort.Strings(rootNames)
 	for _, name := range rootNames {
-		node := _buildDepTree(lockfilePkgs, map[string]struct{}{}, name, roots[name])
+		node := _buildDepTree(lockfilePkgs, map[string]struct{}{}, name, roots[name], inventory.Reference{Kind: inventory.EvidenceManifest, Location: &inventory.Location{Path: filepath.ToSlash(filepath.Join(task.RelDir(), "composer.json")), LineBase: -1, ColumnBase: -1}})
 		if node != nil {
+			// Manifest requirements prove directness; lockfile-only roots do not.
+			if len(manifest.Require) > 0 {
+				node.DependencyRelation = model.DependencyRelationDirect
+				node.IsDirectDependency = true
+			}
 			module.Dependencies = append(module.Dependencies, *node)
 		}
 	}
@@ -138,7 +151,7 @@ func isVersionConstrain(v string) bool {
 	return false
 }
 
-func _buildDepTree(lockfile map[string]Package, visitedDep map[string]struct{}, targetName string, versionConstraint string) *model.DependencyItem {
+func _buildDepTree(lockfile map[string]Package, visitedDep map[string]struct{}, targetName string, versionConstraint string, source inventory.Reference) *model.DependencyItem {
 	if _, ok := visitedDep[targetName]; ok || len(visitedDep) > 3 {
 		return nil
 	}
@@ -152,6 +165,10 @@ func _buildDepTree(lockfile map[string]Package, visitedDep map[string]struct{}, 
 			EcoRepo:         EcoRepo,
 		},
 	}
+	if versionConstraint != "" {
+		source.OriginalName = targetName
+		rs.Declaration = &inventory.Declaration{Version: versionConstraint, Evidence: []inventory.Reference{source}}
+	}
 	pkg := lockfile[rs.CompName]
 	if targetName == "php" || (strings.HasPrefix(targetName, "ext-") && (pkg.Version == "*" || pkg.Version == "" || versionConstraint == "*")) {
 		return nil
@@ -160,9 +177,8 @@ func _buildDepTree(lockfile map[string]Package, visitedDep map[string]struct{}, 
 		return rs // fallback
 	}
 	rs.CompVersion = pkg.Version
-	rs.DeclaredVersion = ""
-	for _, requiredPkgName := range pkg.Require {
-		node := _buildDepTree(lockfile, visitedDep, requiredPkgName, "") // ignore transitive dependency version constraint
+	for _, requirement := range pkg.Require {
+		node := _buildDepTree(lockfile, visitedDep, requirement.Name, requirement.Version, pkg.Source)
 		if node != nil {
 			rs.Dependencies = append(rs.Dependencies, *node)
 		}
@@ -177,7 +193,8 @@ type Element struct {
 
 type Package struct {
 	Element
-	Require []string
+	Require []Element
+	Source  inventory.Reference
 }
 
 type Manifest struct {
@@ -203,7 +220,8 @@ func vendorScan(ctx context.Context, dir string) []Package {
 			p.Name = m.Name
 			p.Version = m.Version
 			for _, it := range m.Require {
-				p.Require = append(p.Require, it.Name)
+				p.Require = append(p.Require, it)
+				p.Source = inventory.Reference{Kind: inventory.EvidenceManifest, Location: &inventory.Location{Path: path, LineBase: -1, ColumnBase: -1}}
 			}
 			rs = append(rs, p)
 		}

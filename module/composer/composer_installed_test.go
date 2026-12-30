@@ -34,7 +34,7 @@ func TestParseComposerInstalled_ObjectSchema(t *testing.T) {
 	require.Len(t, pkgs, 2)
 	assert.Equal(t, "symfony/polyfill-mbstring", pkgs[0].Name)
 	assert.Equal(t, "v1.29.0", pkgs[0].Version)
-	assert.Contains(t, pkgs[0].Require, "php")
+	assert.Contains(t, pkgs[0].Require, Element{Name: "php", Version: ">=7.1"})
 	assert.Equal(t, "guzzlehttp/guzzle", pkgs[1].Name)
 }
 
@@ -55,6 +55,6 @@ func TestParseComposerInstalled_ArraySchema(t *testing.T) {
 	require.Len(t, pkgs, 1)
 	assert.Equal(t, "monolog/monolog", pkgs[0].Name)
 	assert.Equal(t, "3.5.0", pkgs[0].Version)
-	assert.Contains(t, pkgs[0].Require, "php")
-	assert.Contains(t, pkgs[0].Require, "psr/log")
+	assert.Contains(t, pkgs[0].Require, Element{Name: "php", Version: ">=8.1"})
+	assert.Contains(t, pkgs[0].Require, Element{Name: "psr/log", Version: "^2.0 || ^3.0"})
 }

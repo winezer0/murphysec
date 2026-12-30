@@ -80,3 +80,42 @@ func TestInventoryKeepsIndependentOccurrencesAndDevelopmentDeclarations(t *testi
 		t.Fatal("nil task accepted")
 	}
 }
+
+func TestComposerSameFileSourcesKeepOccurrenceIdentity(t *testing.T) {
+	source := inventory.Reference{Kind: inventory.EvidenceLockfile, Location: &inventory.Location{Path: "composer.lock", LineBase: -1, ColumnBase: -1}}
+	child := func(version string) model.DependencyItem {
+		return model.DependencyItem{Component: model.Component{CompName: "vendor/shared", CompVersion: "1.5.0", DeclaredVersion: version, EcoRepo: model.EcoRepo{Ecosystem: "composer"}}, Declaration: &inventory.Declaration{Version: version, Evidence: []inventory.Reference{source}}}
+	}
+	task := &model.ScanTask{Modules: []model.Module{{ModulePath: "composer.json", Dependencies: []model.DependencyItem{
+		{Component: model.Component{CompName: "vendor/left", CompVersion: "1", EcoRepo: model.EcoRepo{Ecosystem: "composer"}}, Dependencies: []model.DependencyItem{child("^1")}},
+		{Component: model.Component{CompName: "vendor/right", CompVersion: "2", EcoRepo: model.EcoRepo{Ecosystem: "composer"}}, Dependencies: []model.DependencyItem{child(">=1")}},
+	}}}}
+	doc, err := BuildInventory(task)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := inventory.ValidateReferences(doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range doc.Components {
+		if c.PURL != "pkg:composer/vendor/shared@1.5.0" {
+			continue
+		}
+		if len(c.Declarations) != 2 || len(c.Evidence) != 2 {
+			t.Fatalf("lost occurrences: %+v", c)
+		}
+		if c.Evidence[0].NodeID == c.Evidence[1].NodeID || c.Evidence[0].EdgeID == c.Evidence[1].EdgeID {
+			t.Fatalf("source identities collapsed: %+v", c.Evidence)
+		}
+		for _, d := range c.Declarations {
+			if len(d.Evidence) != 1 || d.Evidence[0].Kind != inventory.EvidenceLockfile || d.Evidence[0].Location.Path != "composer.lock" {
+				t.Fatalf("module entry mixed into declaration: %+v", d)
+			}
+		}
+		if task.Modules[0].Dependencies[0].Dependencies[0].Declaration.Evidence[0].NodeID != "" {
+			t.Fatal("mutated native input")
+		}
+		return
+	}
+	t.Fatal("shared package missing")
+}

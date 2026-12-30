@@ -144,7 +144,7 @@ Maven 扫描选项使用 `sca.Options{Maven: sca.MavenOptions{Environment: targe
 旧的平铺字段已移除。工具命令、版本、settings 和参数通过 `toolver.WithConfig(ctx, &toolver.Config{Maven: toolver.Maven{MavenCommand: "mvn"}})` 传入。
 直接调用 Maven 解析器并希望共享任务缓存时，先绑定 `maven.WithRepositoryPolicy`，再调用 `maven.WithRepositorySession`；常规 SDK 扫描自动管理会话。
 
-## 共享清单 SDK（候选）
+## 共享清单结果接口
 
 `Result.Inventory()` / `MarshalInventory()` 继续处理仅事实的 Document；`Result.InventoryResult()` 返回共享 `inventory.Result` 信封，复用同一原生映射，包含扫描错误和覆盖诊断，可用 json.Marshal 保存、json.Unmarshal 回读。`Scan` 仍返回原执行 error，同时保留在 Result.Error，避免后续发布遗漏。
 
@@ -152,4 +152,4 @@ Maven 扫描选项使用 `sca.Options{Maven: sca.MavenOptions{Environment: targe
 
 模块图保持独立，未知顶层直接性不再被改写成直接依赖。pnpm importer 的直接性在原生声明边界明确记录，保留其已知根依赖边和包间依赖。
 
-此候选接口依赖尚未发布的 scago schema 1.3，当前使用隔离 Go workspace 联验；正式发布共享库后再固定模块版本。现有 CLI 格式、冻结旧基线和 TanSpec 平台接入另行验收。
+接口固定使用已发布的 scago v0.1.11（schema 1.6），独立构建和验收使用 GOWORK=off，无需本地 replace 或相邻源码。依赖解析继续由本引擎完成；共享结果接口不代表接入 scago 独立分析 SDK。现有 CLI 格式、冻结旧基线和 TanSpec 平台接入分别验收。
