@@ -13,7 +13,7 @@ require (
 	github.com/iseki0/go-yarnlock v0.1.1
 	github.com/iseki0/osname v0.0.0-20250904122211-abb38091bd0b
 	github.com/jbenet/go-context v0.0.0-20150711004518-d14ea06fba99 // indirect
-	github.com/magiconair/properties v1.8.7
+	github.com/magiconair/properties v1.19.0
 	github.com/mattn/go-isatty v0.0.20
 	github.com/mitchellh/go-homedir v1.1.0
 	github.com/muesli/termenv v0.15.2
@@ -93,5 +93,5 @@ require (
 require (
 	github.com/package-url/packageurl-go v0.1.3
 	github.com/winezer0/processkit v0.2.4
-	github.com/winezer0/scago v0.1.7
+	github.com/winezer0/scago v0.1.9
 )
