@@ -864,3 +864,21 @@ Composer require 保留名称和版本约束；实际版本不清空声明。声
 - 相关包 go vet 通过；GOTOOLCHAIN=go1.25.5 下 inspector、sca、composer、pnpm 测试/vet 和实际根 CLI 构建通过。可执行入口是根包“.”；cmd/murphy 是可导入包，不能以输出扩展名判断是否构建出 CLI。
 - 实际离线 SDK Composer 验收覆盖 manifest+lockfile 和 lockfile-only，确认三个候选保留、两个父约束独立、直接性分别为已知/未知、声明来源绑定、JSON 回读及未报告覆盖保持 partial。现有 inspector→scago inventory 的依赖方向不变，未新增生产包。
 - 未运行全仓/race、Linux、真实项目重新采集或实际漏洞数据库验收。未合并主分支、推送、发布引擎 tag 或替换服务；TanSpec 的候选消费需待后续发布版本。
+
+## 2026-12-30：Maven 版本探测与静态回退诊断
+
+基于正式 v3.22.26/a9ef58f，在独立 fix/maven-probe-diagnostics 工作区实施。上轮 TanSpec 曾观察到一次 auto 转静态，三次相同配置及正式发行验收均恢复；失败时没有保留版本探测子进程记录，不能把本次定位的缺陷当作那一次事件的已证实根因，也没有提高默认超时或添加重试掩盖它。
+
+全链路为 sca.Scan→ScanMavenProject→CheckMvnCommand→版本探测→原生双树或BackupResolve→Result.InventoryResult→共享JSON/下游消费。受控回归证实两处问题：ScanMavenProject仅为禁用/PATH缺失记录诊断，显式命令的启动/非零退出/无效版本等探测失败在auto中只有内部MarkFailed；最终可缺少解释静态回退的原因。executeMvnVersion另用exec.CommandContext.Output，未复用已有processkit的有界输出和子进程清理；输出超过128KiB仍能凭前缀被接受。Linux/Darwin旧逻辑还会对所有失败chmod重试，而非仅权限失败。
+
+处理方案复用当前 processrunner，不新增进程管理器、不改公开字段/schema/依赖版本：版本探测维持8秒截止，最多64KiB且要求完整输出；统一进程树终止，保留退出错误及上下文原因，日志记录名为maven-version的执行快照，区分探测与后续依赖树。仅权限错误保留原有chmod重试，chmod失败不忽略。失败用已有maven_failed/maven_timeout/maven_not_found诊断保留阶段及原因，不把原始stdout/stderr或环境写入公开诊断；PATH发现失败与版本探测失败使用不同消息。任务已取消则直接沿既有取消语义返回，不发布静态兜底结果。
+
+auto/on探测失败继续保留静态已知候选与partial；on额外保留原有build_requirement_unmet，off不启动工具且不新增探测失败。没有为了维持表面complete吞掉诊断，也没有把静态结果当原生成功。当前TanSpec正式SDK仍v3.22.26，本修复为候选分支；仅通过显式候选CLI变量联调，未添加replace或冒充已发布模块。
+
+修复过程记录：最初仅在processrunner.Run返回err时合并ctx.Err，内部deadline回归发现processkit v0.2.4可能在快照为deadline时返回nil error；改为无条件errors.Join(ctx.Err(),err)，保留真实停止原因。新增生产8秒内部截止与12秒外层任务的区分测试，证明任务仍有效时记录maven_timeout；父任务取消则不记录回退。此行为统一留在探测入口，不在SDK/CLI分别补判断。
+
+验收：Windows、实际Go1.25.5、GOWORK=off及正式scago v0.1.11。两个受影响包module/maven、sca测试共691项（含子测试）通过，覆盖率86.3%/89.9%，同范围go vet及根CLI构建通过。完整相关包运行跳过MavenOwnerExit及其helper、显式原生SDK、显式真实探测、主机PATH探测，未将其算为通过；随后用Maven3.9.9/JDK17.0.3、显式settings和独立任务仓库补跑TestSDKNativeMavenSharedPaths的test-first/compile-first、TestMavenProbeRealTools及最终探测边界/SDK回读，全部通过且零跳过。最终文本阶段诊断修订后重新运行这些相关选择、vet和Go1.25.5 CLI构建，未重复不受影响的其他包。
+
+探测边界覆盖成功、退出7、无效响应、输出超限、内部8秒deadline、外层取消及父子进程无迟写；SDK off/auto/on检查已知候选、partial、失败原因在完整Result JSON回读后保留。真实Maven顺序三次及并发两次均成功，最终耗时约334–397ms，不代表操作系统冷缓存。TanSpec六模式CLI定向联调通过；正式发行的另一次冷/暖/持久化/缓存/九JVM验收也通过，但正式版本本身不包含本候选修复。
+
+证据 C:/ISEC/Deving/sca-reproducible-ak_182dh：murphy-targeted.jsonl保留初轮探测，murphy-packages-final.jsonl为相关包全测，murphy-native-verify/test.jsonl为最终显式原生SDK和探测，murphy-candidate-integration为TanSpec CLI联调。没有改旧引擎的依赖解析算法、扩大超时、运行新全仓/race或Linux验收，没有修改生产服务。原历史偶发回退的确切原因保持未证实；本轮补齐了后续定位所需的阶段执行快照及原因。合并、推送与新版本发布待用户确认。

@@ -70,15 +70,11 @@ func ScanMavenProject(ctx context.Context, task *model.InspectionTask) ([]model.
 		if errors.Is(e, ErrMvnDisabled) {
 			scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindBuildDisabled})
 			registeredAutoBuild.MarkDisabled()
-		} else if errors.Is(e, ErrMvnNotFound) {
+		} else {
 			registeredAutoBuild.MarkFailed()
-			scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindMavenNotFound})
-			log.Sugar().Warnf("Mvn command not found %v", e)
+			recordMavenProbeFailure(ctx, e)
 		}
 		useBackupResolver = true
-		if !errors.Is(e, ErrMvnDisabled) {
-			registeredAutoBuild.MarkFailed()
-		}
 	} else {
 		log.Sugar().Infof("Mvn command found: %s", mvnCmdInfo)
 		var e error

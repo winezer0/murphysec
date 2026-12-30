@@ -2,6 +2,7 @@ package maven
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -13,7 +14,9 @@ import (
 
 	"github.com/winezer0/murphysec/v3/env"
 	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v3/scanerr"
 	"github.com/winezer0/murphysec/v3/toolver"
+	"github.com/winezer0/processkit/processrunner"
 	"go.uber.org/zap"
 )
 
@@ -99,22 +102,55 @@ func locateMvnCmdPath() string {
 	return getMvnCommandOs()
 }
 
+const (
+	mavenProbeTimeout         = 8 * time.Second
+	mavenProbeOutputBytes     = 64 << 10
+	mavenProbeProcessName     = "maven-version"
+	mavenProbeFinishedLog     = "Maven version probe finished"
+	mavenDiscoveryFallbackLog = "Maven discovery failed; using static parser"
+	mavenDiscoveryFailure     = "Maven executable discovery failed; static dependency parsing retained: %v"
+	mavenProbeFallbackMessage = "Maven version probe failed; static dependency parsing retained: %v"
+	mavenProbeInvalidResponse = "version response did not identify Apache Maven"
+)
+
 func executeMvnVersion(ctx context.Context, mvnPath string, javaHome string) (string, error) {
-	var logger = logctx.Use(ctx)
-	ctx, cancel := context.WithTimeout(ctx, time.Second*8)
+	logger := logctx.Use(ctx)
+	ctx, cancel := context.WithTimeout(ctx, mavenProbeTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, mvnPath, "--version", "--batch-mode")
-	cmd.Env = os.Environ()
-	if javaHome != "" {
-		cmd.Env = append(cmd.Env, "JAVA_HOME="+javaHome)
+	invocation := processrunner.Invocation{
+		Name: mavenProbeProcessName, Binary: mvnPath,
+		Args:         []string{"--version", "--batch-mode"},
+		CaptureBytes: mavenProbeOutputBytes, RequireCompleteOutput: true,
 	}
-	logger.Info("Check maven version", zap.String("cmd", cmd.String()))
-	output, err := cmd.Output()
+	if javaHome != "" {
+		invocation.Environment = map[string]string{pluginGraphJavaHomeEnvironment: javaHome}
+	}
+	result, err := processrunner.Run(ctx, invocation, processrunner.RunOptions{})
+	logger.Info(mavenProbeFinishedLog, zap.Any("execution", result.Snapshot))
+	err = errors.Join(ctx.Err(), err)
 	if err != nil {
-		logger.Error("Check maven version failed", zap.Error(err))
 		return "", ErrCheckMvnVersion.Wrap(err)
 	}
-	return string(output), nil
+	return string(result.Output), nil
+}
+
+// recordMavenProbeFailure preserves the reason for static fallback without
+// publishing raw subprocess output or environment values.
+func recordMavenProbeFailure(ctx context.Context, err error) {
+	if ctx.Err() != nil {
+		return
+	}
+	kind := scanerr.KindMavenFailed
+	message := mavenProbeFallbackMessage
+	if errors.Is(err, ErrMvnNotFound) {
+		kind = scanerr.KindMavenNotFound
+		message = mavenDiscoveryFailure
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		kind = scanerr.KindMavenTimeout
+	}
+	scanerr.Add(ctx, scanerr.Param{Kind: kind, Content: fmt.Sprintf(message, err)})
+	logctx.Use(ctx).Warn(mavenDiscoveryFallbackLog, zap.Error(err))
 }
 
 func checkMvnVersion(ctx context.Context, mvnPath string, javaHome string) (string, error) {
@@ -124,9 +160,11 @@ func checkMvnVersion(ctx context.Context, mvnPath string, javaHome string) (stri
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
-		if runtime.GOOS == "linux" || runtime.GOOS == "darwin" {
+		if (runtime.GOOS == "linux" || runtime.GOOS == "darwin") && errors.Is(err, os.ErrPermission) {
 			logger.Warn("System is linux or darwin, try to grant executable permission")
-			_ = os.Chmod(mvnPath, 0755)
+			if chmodErr := os.Chmod(mvnPath, 0755); chmodErr != nil {
+				return "", ErrCheckMvnVersion.Wrap(chmodErr)
+			}
 			logger.Warn("Retry...")
 			output, err = executeMvnVersion(ctx, mvnPath, javaHome)
 		}
@@ -139,7 +177,7 @@ func checkMvnVersion(ctx context.Context, mvnPath string, javaHome string) (stri
 	}
 	ver := parseMvnVersion(output)
 	if ver == "" {
-		return "", ErrCheckMvnVersion
+		return "", ErrCheckMvnVersion.Detailed(mavenProbeInvalidResponse)
 	}
 	return ver, nil
 }
