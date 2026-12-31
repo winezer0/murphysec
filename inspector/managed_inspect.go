@@ -34,6 +34,14 @@ func ManagedInspect(ctx context.Context) error {
 		root:       baseDir,
 	}
 	scanner.scan(ctx)
+	if issue := scanner.depthLimit; issue.count > 0 {
+		scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindDiscoveryDepthLimit,
+			Content: fmt.Sprintf("discovery skipped %d directories beyond depth 16 (first: %s); dependency data may be incomplete", issue.count, issue.first)})
+	}
+	if issue := scanner.readFailure; issue.count > 0 {
+		scanerr.Add(ctx, scanerr.Param{Kind: scanerr.KindDiscoveryReadFailed,
+			Content: fmt.Sprintf("discovery could not read %d directories (first: %s); dependency data may be incomplete", issue.count, issue.first)})
+	}
 
 	logger.Sugar().Infof("Found %d directories", len(scanner.scannedDirs))
 	ctx = setBasePath(ctx, baseDir)

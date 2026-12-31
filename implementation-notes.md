@@ -932,3 +932,9 @@ SDK/CLI 共用 InventoryResult 发布；映射安全限制失败直接返回错�
 
 - User approved including the local main Composer-platform commit. It merged into the v4 feature branch without source conflicts; the published scago v0.1.12 is now the pinned module, with no go.mod replace.
 - After that integration, standalone `GOWORK=off go test -json ./... -count=1 -timeout=12m` passed 48 packages and 1166 test/subtest pass events; 9 opt-in tests remained skipped. `go vet ./...` and `go mod verify` passed. CLI release identity, tag and published-asset acceptance follow separately.
+
+## 2026-12-31: Discovery coverage diagnostics
+
+- Root cause: `dirScanner._r` returned silently beyond depth 16 and after `os.ReadDir` failures. Scans could retain known dependency facts while omitting unknown subtrees without a reason in the published result.
+- The scanner now aggregates skipped and unreadable directory counts with a project-relative example path. `ManagedInspect` publishes one incomplete warning per category through the existing `scanerr` to `InventoryResult` mapping. The limit and ignored-directory policy are unchanged; known candidates stay in the result. `ScanTask` callers must attach a `scanerr` context to collect warnings, as its existing contract specifies.
+- The read-failure test injects a failing directory read while a healthy sibling remains traversable. The SDK depth-limit test checks a real npm candidate, diagnostic, partial status and JSON readback against a clean control. Targeted `go test ./inspector ./scanerr ./sca -count=1` passed; full-suite and external TanSpec integration remain unverified for this branch.

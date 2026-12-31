@@ -12,6 +12,25 @@ type dirScanner struct {
 	inspectors  []model.Inspector
 	scannedDirs []dirScanItem
 	root        string
+	readDir     func(string) ([]os.DirEntry, error)
+	depthLimit  discoveryIssue
+	readFailure discoveryIssue
+}
+
+type discoveryIssue struct {
+	count int
+	first string
+}
+
+func (d *dirScanner) record(issue *discoveryIssue, path string) {
+	issue.count++
+	if issue.count == 1 {
+		rel, err := filepath.Rel(d.root, path)
+		if err != nil {
+			rel = filepath.Base(path)
+		}
+		issue.first = filepath.ToSlash(rel)
+	}
 }
 
 type dirScanItem struct {
@@ -24,15 +43,20 @@ func (d *dirScanItem) String() string {
 }
 
 func (d *dirScanner) scan(ctx context.Context) {
+	if d.readDir == nil {
+		d.readDir = os.ReadDir
+	}
 	d._r(ctx, 0, d.root, map[model.Inspector]unit{})
 }
 
 func (d *dirScanner) _r(ctx context.Context, depth int, p string, usedInspector map[model.Inspector]unit) {
 	if depth > 16 {
+		d.record(&d.depthLimit, p)
 		return
 	}
-	entries, e := os.ReadDir(p)
+	entries, e := d.readDir(p)
 	if e != nil {
+		d.record(&d.readFailure, p)
 		return
 	}
 
