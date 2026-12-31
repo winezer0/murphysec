@@ -1,3 +1,9 @@
+## 2026-12-31: Composer platform requirements retain evidence without package identities
+
+- Original game_php acceptance showed php-64bit entering ordinary package version resolution, unlike the existing php/ext filtering. Classify the reserved PHP runtime, ext-/lib- and Composer API names at the Composer graph boundary. Namespaced packages remain ordinary dependencies, including packages whose vendor starts with ext- or lib-.
+- Preserve direct requirements in module declarations and transitive requirements on their owner occurrence, using existing scago declaration/evidence contracts. Constraints describe required target platforms; do not invent actual runtime versions or Packagist identities. This engine-specific classification does not add a new scago analysis entry point or duplicate parser.
+- module/composer tests and go vet passed, covering reserved names, namespaced controls, ordinary unresolved dependencies, original constraint and source preservation. TanSpec's real SDK/adapter regression also passed. Main game_php replay at f2b7e828fab931fcb409c183b5fcd8b6eed9b650 retained php-64bit ^8.3 from vendor/composer/installed.json while removing its erroneous component and diagnostic. Full-suite/race and coverage measurement were not run. Local go.work integration only; no new release.
+
 ## 2026-12-29: Stable scago SDK exploration contract
 
 - Publication approved by the user: pin published scago v0.1.9 (857a531), replacing the temporary pseudo-version. Standalone validation uses GOWORK=off without local replacements. The patch release is v3.22.25; existing tag-triggered CI publishes native CLI assets. The earlier pending-release descriptions below record the investigation state and are superseded by this release pin.

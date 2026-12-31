@@ -121,7 +121,12 @@ func (Inspector) InspectProject(ctx context.Context) error {
 	}
 	sort.Strings(rootNames)
 	for _, name := range rootNames {
-		node := _buildDepTree(lockfilePkgs, map[string]struct{}{}, name, roots[name], inventory.Reference{Kind: inventory.EvidenceManifest, Location: &inventory.Location{Path: filepath.ToSlash(filepath.Join(task.RelDir(), "composer.json")), LineBase: -1, ColumnBase: -1}})
+		source := inventory.Reference{Kind: inventory.EvidenceManifest, Location: &inventory.Location{Path: filepath.ToSlash(filepath.Join(task.RelDir(), "composer.json")), LineBase: -1, ColumnBase: -1}}
+		if isPlatformRequirement(name) {
+			module.Declarations = append(module.Declarations, platformDeclaration(name, roots[name], source))
+			continue
+		}
+		node := _buildDepTree(lockfilePkgs, map[string]struct{}{}, name, roots[name], source)
 		if node != nil {
 			// Manifest requirements prove directness; lockfile-only roots do not.
 			if len(manifest.Require) > 0 {
@@ -152,6 +157,9 @@ func isVersionConstrain(v string) bool {
 }
 
 func _buildDepTree(lockfile map[string]Package, visitedDep map[string]struct{}, targetName string, versionConstraint string, source inventory.Reference) *model.DependencyItem {
+	if isPlatformRequirement(targetName) {
+		return nil
+	}
 	if _, ok := visitedDep[targetName]; ok || len(visitedDep) > 3 {
 		return nil
 	}
@@ -170,20 +178,46 @@ func _buildDepTree(lockfile map[string]Package, visitedDep map[string]struct{}, 
 		rs.Declaration = &inventory.Declaration{Version: versionConstraint, Evidence: []inventory.Reference{source}}
 	}
 	pkg := lockfile[rs.CompName]
-	if targetName == "php" || (strings.HasPrefix(targetName, "ext-") && (pkg.Version == "*" || pkg.Version == "" || versionConstraint == "*")) {
-		return nil
-	}
 	if pkg.Version == "" {
 		return rs // fallback
 	}
 	rs.CompVersion = pkg.Version
 	for _, requirement := range pkg.Require {
+		if isPlatformRequirement(requirement.Name) {
+			rs.UnpropagatedDeclarations = append(rs.UnpropagatedDeclarations, platformDeclaration(requirement.Name, requirement.Version, pkg.Source))
+			continue
+		}
 		node := _buildDepTree(lockfile, visitedDep, requirement.Name, requirement.Version, pkg.Source)
 		if node != nil {
 			rs.Dependencies = append(rs.Dependencies, *node)
 		}
 	}
 	return rs
+}
+
+const (
+	composerPlatformContext = "composer.platform"
+	composerPlatformReason  = "composer_platform_requirement"
+)
+
+// Platform requirements describe the target PHP runtime, not Packagist packages.
+// Keep their constraints as declarations without inventing an observed runtime.
+func isPlatformRequirement(name string) bool {
+	switch name {
+	case "php", "php-64bit", "php-ipv6", "php-zts", "php-debug", "hhvm", "composer", "composer-plugin-api", "composer-runtime-api":
+		return true
+	default:
+		return !strings.Contains(name, "/") && (strings.HasPrefix(name, "ext-") || strings.HasPrefix(name, "lib-"))
+	}
+}
+
+func platformDeclaration(name, constraint string, source inventory.Reference) inventory.Declaration {
+	source.OriginalName = name
+	return inventory.Declaration{
+		Version: constraint, Disposition: inventory.DeclarationNotPropagated,
+		Reason: composerPlatformReason, Context: map[string]string{composerPlatformContext: name},
+		Evidence: []inventory.Reference{source},
+	}
 }
 
 type Element struct {
