@@ -898,3 +898,15 @@ Linux/WSL、Go 1.25.5、Maven 3.9.9、JDK 21.0.3、显式 settings 和私有复�
 用户明确选择正式补丁 v3.22.27，授权完成合并、发布并由 TanSpec 固定引用。Windows、Go 1.25.5、GOWORK=off，go test -json -mod=readonly -p=2 -count=1 -cover -timeout=15m ./... 通过：73 包、1145 项通过事件（含父测试）；go vet ./... 和 go mod verify 均通过。常规测试 9 个可选/平台用例跳过（含 helper），未算作通过；Linux 权限、owner exit、真实 Maven 探测及 SDK 共享间接路径已由上一节独立验收覆盖，其他外部 OSV/Conan 等 skip 如实保留。证据 C:/ISEC/Deving/sca-release-closeout-p5xjfgak/murphysec。
 
 发布内容仅为 Maven 版本探测的进程归属、完整输出约束、失败原因和静态回退诊断及相应回归。保持 8 秒生产探测超时，不更改 scago schema、公共 API 或最低 Go 版本；局部原生失败继续保留已知静态候选并报告 partial。本次不宣称已经查明没有原始诊断的历史偶发 auto 回退原因。合并使用已验收分支，正式 tag 通过仓库既有构建发布工作流生成资产；TanSpec 随后从可下载正式模块更新，禁止 replace。
+
+## 2026-12-31：v3.22.27 正式发布与 Maven 交付收尾
+
+核对远端 main 和正式 tag v3.22.27 均对应41060425b9e6a17322efe85ba69f808b5fa79bc1；GitHub Build And Release工作流52873650374的测试、四平台构建和发布成功。正式 Windows／Linux amd64归档 SHA256分别为04f2e42935dcaf1046a5606644bdaeb6a89ebb7614e4ff9e4ea1ffd22f4ddc49、9f178d5f383f486a95aa471a7fa471c7fdcb9c46e8e1a13f0655a9ece3d8efb2，均匹配发布 SHA256SUMS；两平台 CLI 版本烟测为 v3.22.27。证据 C:/ISEC/Deving/sca-release-closeout-p5xjfgak/formal-release-assets。
+
+TanSpec main 80f75240 已正式固定 MurphySec v3.22.27、OpenSCA v3.1.32、scago v0.1.11，无 replace。Windows正式下载／摘要校验／解包／安装／真实版本探测通过；正式两引擎 SDK／CLI 联合验收58项通过（seeded首次7、三轮warm21、持久化与组件／SBOM消费3、缓存／重启／回拨16、健康1、JVM生命周期10），必选项零skip。显式 Maven3.9.9／JDK17／settings／任务私有仓库，复制已有仓库作为 seed，未称冷仓库。详细日志和工具摘要在 formal-installation、formal-native；该58项为联合数，不作为 MurphySec 独立通过数。此前Linux权限、父进程退出及真实工具验收保留对应版本与平台范围，不追改历史证据。
+
+本轮在4106042的独立 docs/maven-delivery-closeout 工作区补记交付，并使用正式 v3.22.27 参与 scago 既有三个项目独立静态采集：build=off、任务显式 JDK17／Linux／amd64与公共仓库、输入副本及私有 HOME／仓库。JUnit4／HttpCore／OpenFeign普通外部身份和具体版本分别2／22／181项，与另两引擎人工核查一致。当前目录发现不扫描隐藏 Maven Wrapper JAR，差异保留；HttpCore／OpenFeign分别2／16项覆盖相关未知 profile 诊断继续使原生清单为 partial。采集有效不等于所有路径或漏洞结果等价；没有为统一状态修改激活策略、忽略诊断或排除工具候选。原始报告位于 C:/ISEC/Deving/maven-delivery-closeout-a1xu0_66/current-engines，人工差异说明在 scago 同日收尾记录。
+
+本轮没有修改生产代码、依赖解析算法、8秒探测超时、公共结构或正式模块。上一节全量和Linux专项验收继续有效，文档补齐不另发 tag。整体 scago 分析 SDK 接入、已安装 CLI 替换、服务部署及实际漏洞数据库验收仍分别进行；没有运行新全仓或 race。文档分支等待审阅合并。
+
+收尾检查：本工作区仅 implementation-notes.md 有变化，git diff --check 与 UTF-8 检查通过；954d912全量受测提交至4106042的全部 Go文件和模块配置均无变化。正式 v3.22.27 CLI 三次独立采集有效，既有采集入口4项 Python 定向测试通过。
