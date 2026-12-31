@@ -42,7 +42,9 @@ func TestInventoryOutputPreservesSDKDiagnosticAttribution(t *testing.T) {
 				warnings = []scanerr.Param{{Kind: scanerr.KindBuildDisabled, Content: "build disabled"}}
 			}
 			result := &sca.Result{ProjectPath: root, Modules: task.Modules, Warnings: warnings}
-			want, err := result.Inventory()
+			wantResult, err := result.InventoryResult()
+			want := wantResult.Document
+			want.Diagnostics = wantResult.AllDiagnostics()
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -52,7 +54,7 @@ func TestInventoryOutputPreservesSDKDiagnosticAttribution(t *testing.T) {
 			}
 			path := filepath.Join(root, "inventory.json")
 			output := outputOptions{path: path, format: common.SBOMFormatFlag{Format: inventory.FormatJSON}}
-			if err := output.print(ctx, task); err != nil {
+			if err := output.print(ctx, result); err != nil {
 				t.Fatal(err)
 			}
 			data, err := os.ReadFile(path)
@@ -69,10 +71,15 @@ func TestInventoryOutputPreservesSDKDiagnosticAttribution(t *testing.T) {
 			if err := inventory.ValidateReferences(got); err != nil {
 				t.Fatal(err)
 			}
-			if len(got.Diagnostics) != 1 {
-				t.Fatalf("expected one aggregated diagnostic, got %d", len(got.Diagnostics))
+			if len(got.Diagnostics) != 2 {
+				t.Fatalf("expected one aggregated diagnostic and unknown coverage, got %d", len(got.Diagnostics))
 			}
-			diagnostic := got.Diagnostics[0]
+			var diagnostic inventory.Diagnostic
+			for _, item := range got.Diagnostics {
+				if item.Code != inventory.DiagnosticCoverageUnknown {
+					diagnostic = item
+				}
+			}
 			if name == "attached repeated profile" && (!diagnostic.AttributionComplete || len(diagnostic.Occurrences) != 2) {
 				t.Fatalf("lost independent runtime/test occurrences: %+v", diagnostic)
 			}

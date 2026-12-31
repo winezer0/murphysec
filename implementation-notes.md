@@ -910,3 +910,9 @@ TanSpec main 80f75240 已正式固定 MurphySec v3.22.27、OpenSCA v3.1.32、sca
 本轮没有修改生产代码、依赖解析算法、8秒探测超时、公共结构或正式模块。上一节全量和Linux专项验收继续有效，文档补齐不另发 tag。整体 scago 分析 SDK 接入、已安装 CLI 替换、服务部署及实际漏洞数据库验收仍分别进行；没有运行新全仓或 race。文档分支等待审阅合并。
 
 收尾检查：本工作区仅 implementation-notes.md 有变化，git diff --check 与 UTF-8 检查通过；954d912全量受测提交至4106042的全部 Go文件和模块配置均无变化。正式 v3.22.27 CLI 三次独立采集有效，既有采集入口4项 Python 定向测试通过。
+
+## 2026-12-31 公共结果链路实施分支
+
+SDK/CLI 共用 InventoryResult 发布；映射安全限制失败直接返回错误，避免发布假空结果。CLI 增加 scago-json，旧事实格式由完整结果派生；公开事实入口移除。
+
+仅本地四仓 Go workspace 联调；正式模块版本、发布和 GOWORK=off 验收尚未完成。

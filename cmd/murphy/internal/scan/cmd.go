@@ -24,7 +24,7 @@ const (
 	defaultSourceOutput     = "spdx.json"
 	stdoutOutput            = "-"
 	outputHelp              = "SBOM output path; - writes stdout"
-	formatHelp              = "local SBOM format: spdx-json or msdx1.1+json"
+	formatHelp              = "local SBOM format: spdx-json, msdx1.1+json, scago-inventory-json or scago-json"
 	auditPublicFallbackFlag = "maven-audit-public-fallback"
 	auditPublicFallbackHelp = "allow public release metadata after configured Maven audit routes fail; independent of build settings"
 )
@@ -122,7 +122,9 @@ func (o *sourceOptions) run(cmd *cobra.Command, args []string) (err error) {
 	if result == nil {
 		return scanErr
 	}
-	result = result.ForScope(sca.Scope{ExcludeDev: o.output.filters.excludeDevDeps, DirectOnly: o.output.filters.directOnlyDeps})
+	if !o.output.format.IsInventory() {
+		result = result.ForScope(sca.Scope{ExcludeDev: o.output.filters.excludeDevDeps, DirectOnly: o.output.filters.directOnlyDeps})
+	}
 	// Scan owns its diagnostic context; export that authoritative warning set.
 	for _, warning := range result.Warnings {
 		scanerr.Add(ctx, warning)
@@ -137,7 +139,7 @@ func (o *sourceOptions) run(cmd *cobra.Command, args []string) (err error) {
 	code := sbomScanExitCode(result.Task, scanErr, coverageWarnings)
 	exitcode.Set(code)
 	reportSBOMScanOutcome(code, scanErr, warnings)
-	return o.output.print(ctx, result.Task)
+	return o.output.print(ctx, result)
 }
 
 // EnvCmd exports installed components; source build settings do not apply.
@@ -171,7 +173,7 @@ func EnvCmd() *cobra.Command {
 		code := sbomScanExitCode(task, err, warnings)
 		exitcode.Set(code)
 		reportSBOMScanOutcome(code, err, warnings)
-		return output.print(ctx, task)
+		return output.print(ctx, &sca.Result{Task: task, Modules: task.Modules, ProjectPath: task.ProjectPath, Warnings: scanerr.GetAll(ctx), Error: err})
 	}
 	return cmd
 }

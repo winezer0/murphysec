@@ -16,10 +16,16 @@ import (
 	"os"
 )
 
-func (o *outputOptions) print(ctx context.Context, task *model.ScanTask) (err error) {
+func (o *outputOptions) print(ctx context.Context, native *sca.Result) (err error) {
+	task := native.Task
+	if task == nil {
+		task = &model.ScanTask{ProjectPath: native.ProjectPath, Modules: native.Modules}
+	}
 	// Apply the output filters before the tree is flattened, so a filtered
 	// package is absent from both the component list and the relationships.
-	o.filters.apply(task.Modules)
+	if !o.format.IsInventory() {
+		o.filters.apply(task.Modules)
+	}
 	for i := range task.Modules {
 		for j := range task.Modules[i].Dependencies {
 			task.Modules[i].Dependencies[j].Postprocess()
@@ -48,14 +54,26 @@ func (o *outputOptions) print(ctx context.Context, task *model.ScanTask) (err er
 		err = errors.Join(err, bufioWriter.Flush())
 	}()
 
-	if o.format.String() == inventory.FormatJSON {
+	if o.format.IsInventory() {
 		// The SDK owns diagnostic attribution and aggregation for both entry points.
-		result := &sca.Result{ProjectPath: task.ProjectPath, Modules: task.Modules, Warnings: scanerr.GetAll(ctx)}
-		document, e := result.Inventory()
+		result := *native
+		result.ProjectPath, result.Modules = task.ProjectPath, task.Modules
+		published, e := result.InventoryResult()
 		if e != nil {
 			return e
 		}
-		data, e := inventory.Marshal(document)
+		published, e = published.ForScope(inventory.Scope{ExcludeDev: o.filters.excludeDevDeps, DirectOnly: o.filters.directOnlyDeps})
+		if e != nil {
+			return e
+		}
+		var data []byte
+		if o.format.String() == inventory.FormatResultJSON {
+			data, e = json.Marshal(published)
+		} else {
+			document := published.Document
+			document.Diagnostics = published.AllDiagnostics()
+			data, e = inventory.Marshal(document)
+		}
 		if e != nil {
 			return e
 		}

@@ -32,7 +32,8 @@ func TestSDKNPMLockfileRetainsSharedSubgraphAndCycle(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				document, err := result.Inventory()
+				documentResult, err := result.InventoryResult()
+				document := documentResult.Document
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -94,7 +95,8 @@ func TestSDKNPMLockfileKeepsDifferentInstallationsSeparate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	document, err := result.Inventory()
+	documentResult, err := result.InventoryResult()
+	document := documentResult.Document
 	if err != nil {
 		t.Fatal(err)
 	}

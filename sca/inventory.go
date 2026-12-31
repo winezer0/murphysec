@@ -8,8 +8,8 @@ import (
 	"reflect"
 )
 
-// Inventory returns the common inventory with all native declaration evidence.
-func (result *Result) Inventory() (inventory.Document, error) {
+// inventoryDocument maps native declaration evidence for the publication entry point.
+func (result *Result) inventoryDocument() (inventory.Document, error) {
 	if result == nil {
 		return inventory.Document{}, errors.New("sca: result is nil")
 	}
@@ -36,12 +36,14 @@ func (result *Result) Inventory() (inventory.Document, error) {
 // remains partial; producer errors are retained without dropping usable facts.
 // The returned error describes an invalid contract, not a retained scan failure.
 func (result *Result) InventoryResult() (inventory.Result, error) {
-	document, err := result.Inventory()
-	var scanErr error
-	if result != nil {
-		scanErr = result.Error
+	if result == nil {
+		return inventory.NewResult(inventory.Document{}, inventory.Execution{Error: errors.New("sca: result is nil")})
 	}
-	return inventory.NewResult(document, inventory.Execution{Error: errors.Join(scanErr, err)})
+	document, err := result.inventoryDocument()
+	if err != nil {
+		return inventory.Result{}, err
+	}
+	return inventory.NewResult(document, inventory.Execution{Error: result.Error})
 }
 
 func representedDiagnostic(diagnostics []inventory.Diagnostic, subject inventory.Diagnostic) bool {
@@ -71,13 +73,4 @@ func diagnosticOccurrences(document inventory.Document) map[string][]inventory.D
 		}
 	}
 	return result
-}
-
-// MarshalInventory serializes the same evidence used by the SDK and CLI.
-func (result *Result) MarshalInventory() ([]byte, error) {
-	document, err := result.Inventory()
-	if err != nil {
-		return nil, err
-	}
-	return inventory.Marshal(document)
 }

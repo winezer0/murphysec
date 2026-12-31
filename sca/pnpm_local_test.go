@@ -87,7 +87,8 @@ func TestSDKPnpmLocalIdentityAndPartialGraph(t *testing.T) {
 						}
 					}
 				}
-				doc, err := result.Inventory()
+				docResult, err := result.InventoryResult()
+				doc := docResult.Document
 				if err != nil {
 					t.Fatal(err)
 				}

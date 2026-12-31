@@ -146,7 +146,7 @@ Maven 扫描选项使用 `sca.Options{Maven: sca.MavenOptions{Environment: targe
 
 ## 共享清单结果接口
 
-`Result.Inventory()` / `MarshalInventory()` 继续处理仅事实的 Document；`Result.InventoryResult()` 返回共享 `inventory.Result` 信封，复用同一原生映射，包含扫描错误和覆盖诊断，可用 json.Marshal 保存、json.Unmarshal 回读。`Scan` 仍返回原执行 error，同时保留在 Result.Error，避免后续发布遗漏。
+`Result.InventoryResult()` 是 SDK 唯一完整结果发布入口；需要事实时读取其 `Document`。CLI 的 --format scago-json 输出同一完整结果，旧清单格式仅为派生事实视图。原 Inventory() / MarshalInventory() 在本分支移除，属于 Go API 不兼容变更，发布版本尚待确定。`Scan` 仍返回原执行 error，同时保留在 Result.Error，避免后续发布遗漏。
 
 旧引擎尚未报告完整发现/解析边界，因此新入口对成功扫描保守发布 partial/analysis_coverage_unknown；有事实的失败也发布 partial，无事实的失败发布 failed。缺失版本保留并记录不可匹配原因，默认匹配不排除开发依赖或未知工具用途；任务需要过滤时优先对发布后的 Result.ForScope 显式投影。
 
