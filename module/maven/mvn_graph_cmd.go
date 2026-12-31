@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/winezer0/murphysec/v3/env"
-	"github.com/winezer0/murphysec/v3/infra/logctx"
-	"github.com/winezer0/murphysec/v3/infra/logpipe"
-	"github.com/winezer0/murphysec/v3/utils"
+	"github.com/winezer0/murphysec/v4/env"
+	"github.com/winezer0/murphysec/v4/infra/logctx"
+	"github.com/winezer0/murphysec/v4/infra/logpipe"
+	"github.com/winezer0/murphysec/v4/utils"
 	"github.com/winezer0/processkit/processrunner"
 	"go.uber.org/zap"
 )

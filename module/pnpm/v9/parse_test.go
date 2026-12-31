@@ -11,8 +11,8 @@ import (
 
 	"github.com/repeale/fp-go"
 	"github.com/stretchr/testify/assert"
-	"github.com/winezer0/murphysec/v3/infra/logctx"
-	"github.com/winezer0/murphysec/v3/utils/must"
+	"github.com/winezer0/murphysec/v4/infra/logctx"
+	"github.com/winezer0/murphysec/v4/utils/must"
 	"go.uber.org/zap"
 )
 

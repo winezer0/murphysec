@@ -2,10 +2,10 @@ package common
 
 import (
 	"context"
-	"github.com/winezer0/murphysec/v3/infra/logctx"
-	"github.com/winezer0/murphysec/v3/logger"
-	"github.com/winezer0/murphysec/v3/utils"
-	"github.com/winezer0/murphysec/v3/version"
+	"github.com/winezer0/murphysec/v4/infra/logctx"
+	"github.com/winezer0/murphysec/v4/logger"
+	"github.com/winezer0/murphysec/v4/utils"
+	"github.com/winezer0/murphysec/v4/version"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 	"os"

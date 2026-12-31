@@ -12,8 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/winezer0/murphysec/v3/model"
-	"github.com/winezer0/murphysec/v3/sca"
+	"github.com/winezer0/murphysec/v4/model"
+	"github.com/winezer0/murphysec/v4/sca"
 )
 
 func TestLocalScanAndExportDoNotUseAuditServer(t *testing.T) {

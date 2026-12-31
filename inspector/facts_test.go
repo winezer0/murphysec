@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/winezer0/murphysec/v3/model"
-	"github.com/winezer0/murphysec/v3/scanerr"
+	"github.com/winezer0/murphysec/v4/model"
+	"github.com/winezer0/murphysec/v4/scanerr"
 )
 
 func TestFactsDistinguishesProjectRootAndUnresolvedDependency(t *testing.T) {

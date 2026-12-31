@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v4/infra/logctx"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 )

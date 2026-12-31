@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/iseki0/osname"
-	"github.com/winezer0/murphysec/v3/env"
-	"github.com/winezer0/murphysec/v3/infra/buildinfo"
+	"github.com/winezer0/murphysec/v4/env"
+	"github.com/winezer0/murphysec/v4/infra/buildinfo"
 )
 
 const name = env.UserAgentPrefix

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/vifraa/gopom"
-	"github.com/winezer0/murphysec/v3/scanerr"
+	"github.com/winezer0/murphysec/v4/scanerr"
 )
 
 func TestReactorInferenceRequiresSourceEvidence(t *testing.T) {

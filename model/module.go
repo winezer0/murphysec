@@ -1,7 +1,7 @@
 package model
 
 import (
-	"github.com/winezer0/murphysec/v3/utils"
+	"github.com/winezer0/murphysec/v4/utils"
 	"github.com/winezer0/scago/inventory"
 )
 

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/winezer0/murphysec/v3/env"
+	"github.com/winezer0/murphysec/v4/env"
 )
 
 // The native stand-in spawns its own child and records late filesystem writes.

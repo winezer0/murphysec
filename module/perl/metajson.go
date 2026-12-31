@@ -2,8 +2,8 @@ package perl
 
 import (
 	"fmt"
-	"github.com/winezer0/murphysec/v3/model"
-	"github.com/winezer0/murphysec/v3/utils/simplejson"
+	"github.com/winezer0/murphysec/v4/model"
+	"github.com/winezer0/murphysec/v4/utils/simplejson"
 	"sort"
 )
 

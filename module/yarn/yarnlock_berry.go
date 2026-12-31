@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/iseki0/go-yarnlock"
-	"github.com/winezer0/murphysec/v3/module/pkgjs"
-	"github.com/winezer0/murphysec/v3/module/pnpm/shared"
+	"github.com/winezer0/murphysec/v4/module/pkgjs"
+	"github.com/winezer0/murphysec/v4/module/pnpm/shared"
 )
 
 type berryLockData struct {

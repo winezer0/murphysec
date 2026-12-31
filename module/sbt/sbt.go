@@ -3,8 +3,8 @@ package sbt
 import (
 	"context"
 	"fmt"
-	"github.com/winezer0/murphysec/v3/model"
-	"github.com/winezer0/murphysec/v3/utils"
+	"github.com/winezer0/murphysec/v4/model"
+	"github.com/winezer0/murphysec/v4/utils"
 	"path/filepath"
 )
 

@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/winezer0/murphysec/v3/infra/networkpolicy"
-	"github.com/winezer0/murphysec/v3/module/maven"
+	"github.com/winezer0/murphysec/v4/infra/networkpolicy"
+	"github.com/winezer0/murphysec/v4/module/maven"
 	"github.com/winezer0/scago/dependencycache"
 )
 

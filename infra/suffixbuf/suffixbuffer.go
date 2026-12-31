@@ -1,6 +1,6 @@
 package suffixbuf
 
-import "github.com/winezer0/murphysec/v3/utils"
+import "github.com/winezer0/murphysec/v4/utils"
 
 func NewSize(capacity int) *Buf {
 	return &Buf{

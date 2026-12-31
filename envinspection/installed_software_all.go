@@ -6,7 +6,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v4/model"
 )
 
 func listInstalledSoftwareWindows(ctx context.Context) ([]model.DependencyItem, error) {

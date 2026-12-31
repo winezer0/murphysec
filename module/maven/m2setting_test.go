@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/mitchellh/go-homedir"
-	"github.com/winezer0/murphysec/v3/env"
-	"github.com/winezer0/murphysec/v3/toolver"
+	"github.com/winezer0/murphysec/v4/env"
+	"github.com/winezer0/murphysec/v4/toolver"
 )
 
 func isolatedMavenHome(t *testing.T) string {

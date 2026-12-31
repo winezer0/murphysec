@@ -82,7 +82,7 @@ Maven audits retain DNS/dial failures for one scan and retry fresh in the next s
 
 ## Go SDK
 
-Import `github.com/winezer0/murphysec/v3/sca` and call `sca.Scan` with an existing project directory. This example preserves usable partial results and returns scanning or export errors:
+Import `github.com/winezer0/murphysec/v4/sca` and call `sca.Scan` with an existing project directory. This example preserves usable partial results and returns scanning or export errors:
 
 ```go
 package example
@@ -92,8 +92,8 @@ import (
     "errors"
     "os"
 
-    "github.com/winezer0/murphysec/v3/model"
-    "github.com/winezer0/murphysec/v3/sca"
+    "github.com/winezer0/murphysec/v4/model"
+    "github.com/winezer0/murphysec/v4/sca"
 )
 
 func exportSPDX(ctx context.Context, projectDir string) error {

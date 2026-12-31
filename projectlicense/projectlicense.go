@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/murphysecurity/licensematcher"
-	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v4/model"
 )
 
 func ScanDir(ctx context.Context) (e error) {

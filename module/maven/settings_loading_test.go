@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/winezer0/murphysec/v3/toolver"
+	"github.com/winezer0/murphysec/v4/toolver"
 )
 
 func TestMavenSettingsLayersAndHomePaths(t *testing.T) {

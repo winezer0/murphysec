@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/winezer0/murphysec/v3/scanerr"
-	"github.com/winezer0/murphysec/v3/toolver"
+	"github.com/winezer0/murphysec/v4/scanerr"
+	"github.com/winezer0/murphysec/v4/toolver"
 	"github.com/winezer0/processkit/processrunner"
 )
 

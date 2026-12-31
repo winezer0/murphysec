@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v4/infra/logctx"
 )
 
 func TestDisabledLogFileAllowsRepeatedCommands(t *testing.T) {

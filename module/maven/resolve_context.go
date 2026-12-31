@@ -7,9 +7,9 @@ import (
 	"github.com/winezer0/scago/versionaudit/mavenversion"
 
 	"github.com/vifraa/gopom"
-	"github.com/winezer0/murphysec/v3/infra/logctx"
-	"github.com/winezer0/murphysec/v3/scanerr"
-	"github.com/winezer0/murphysec/v3/utils"
+	"github.com/winezer0/murphysec/v4/infra/logctx"
+	"github.com/winezer0/murphysec/v4/scanerr"
+	"github.com/winezer0/murphysec/v4/utils"
 	"go.uber.org/zap"
 )
 

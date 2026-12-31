@@ -85,7 +85,7 @@ Maven 公网回退由 SDK 的 `sca.Options.Maven.AuditPublicFallback` 或 CLI �
 
 ## Go SDK
 
-导入 `github.com/winezer0/murphysec/v3/sca`，使用 `sca.Scan` 解析已存在的项目目录。以下示例保留可用的部分结果，并返回扫描或导出错误：
+导入 `github.com/winezer0/murphysec/v4/sca`，使用 `sca.Scan` 解析已存在的项目目录。以下示例保留可用的部分结果，并返回扫描或导出错误：
 
 ```go
 package example
@@ -95,8 +95,8 @@ import (
     "errors"
     "os"
 
-    "github.com/winezer0/murphysec/v3/model"
-    "github.com/winezer0/murphysec/v3/sca"
+    "github.com/winezer0/murphysec/v4/model"
+    "github.com/winezer0/murphysec/v4/sca"
 )
 
 func exportSPDX(ctx context.Context, projectDir string) error {

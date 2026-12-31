@@ -916,3 +916,8 @@ TanSpec main 80f75240 已正式固定 MurphySec v3.22.27、OpenSCA v3.1.32、sca
 SDK/CLI 共用 InventoryResult 发布；映射安全限制失败直接返回错误，避免发布假空结果。CLI 增加 scago-json，旧事实格式由完整结果派生；公开事实入口移除。
 
 仅本地四仓 Go workspace 联调；正式模块版本、发布和 GOWORK=off 验收尚未完成。
+## 2026-12-31: v4 public result entry candidate
+
+- The user selected a major-version Go module change for removing the duplicate public `Inventory()` entry. This worktree changes the module path and internal imports to `github.com/winezer0/murphysec/v4`; native parsing remains owned by MurphySec, while `InventoryResult()` publishes the shared scago result and the CLI derives its formats from that result.
+- The v4 change is isolated in `feat/unified-inventory-result`. Standalone `GOWORK=off go test ./... -count=1 -timeout=12m` passed 48 packages (9 opt-in test skips); `go vet ./...` passed. A local v4 CLI passed TanSpec's six-mode real Maven/JDK 17 acceptance together with OpenSCA. The TanSpec consumer was tested through an external Go workspace; no published v4 module or release binary has been verified.
+- The existing v3 tags and historical acceptance evidence remain unchanged. The release workflow accepts v4.0.0 tags; manual dispatch requires an explicit version instead of its obsolete v0.0.1 default. Publication, formal module resolution, released CLI identity and downstream `GOWORK=off` validation remain release gates.

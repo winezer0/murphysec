@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/winezer0/murphysec/v3/scanerr"
+	"github.com/winezer0/murphysec/v4/scanerr"
 )
 
 // One manifest supplies the SDK probes and the external CLI/Maven comparison.

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/winezer0/murphysec/v3/env"
-	"github.com/winezer0/murphysec/v3/model"
-	"github.com/winezer0/murphysec/v3/utils/must"
+	"github.com/winezer0/murphysec/v4/env"
+	"github.com/winezer0/murphysec/v4/model"
+	"github.com/winezer0/murphysec/v4/utils/must"
 )
 
 type DependencyGraph struct {

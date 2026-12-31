@@ -14,8 +14,8 @@ import (
 
 	"github.com/mitchellh/go-homedir"
 	"github.com/vifraa/gopom"
-	"github.com/winezer0/murphysec/v3/env"
-	"github.com/winezer0/murphysec/v3/toolver"
+	"github.com/winezer0/murphysec/v4/env"
+	"github.com/winezer0/murphysec/v4/toolver"
 )
 
 type UserConfig struct {

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/winezer0/murphysec/v3/env"
-	"github.com/winezer0/murphysec/v3/toolver"
+	"github.com/winezer0/murphysec/v4/env"
+	"github.com/winezer0/murphysec/v4/toolver"
 )
 
 const mavenVersionCommandFixture = `package main

@@ -4,7 +4,7 @@ import (
 	"container/list"
 	"encoding/json"
 	"github.com/pkg/errors"
-	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v4/model"
 	"regexp"
 	"strings"
 )

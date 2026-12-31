@@ -6,8 +6,8 @@ import (
 
 	"github.com/repeale/fp-go"
 	"github.com/samber/lo"
-	"github.com/winezer0/murphysec/v3/model"
-	"github.com/winezer0/murphysec/v3/utils/simpletoml"
+	"github.com/winezer0/murphysec/v4/model"
+	"github.com/winezer0/murphysec/v4/utils/simpletoml"
 	"golang.org/x/exp/maps"
 )
 

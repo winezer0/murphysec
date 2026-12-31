@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/vifraa/gopom"
-	"github.com/winezer0/murphysec/v3/scanerr"
+	"github.com/winezer0/murphysec/v4/scanerr"
 	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/versionaudit/mavenversion"
 )

@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/winezer0/murphysec/v3/model"
-	"github.com/winezer0/murphysec/v3/sca"
-	"github.com/winezer0/murphysec/v3/scanerr"
-	"github.com/winezer0/murphysec/v3/toolver"
+	"github.com/winezer0/murphysec/v4/model"
+	"github.com/winezer0/murphysec/v4/sca"
+	"github.com/winezer0/murphysec/v4/scanerr"
+	"github.com/winezer0/murphysec/v4/toolver"
 )
 
 func TestSDKMaven4SubprojectsRetainModuleGraphs(t *testing.T) {

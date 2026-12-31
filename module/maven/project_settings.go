@@ -3,7 +3,7 @@ package maven
 import (
 	"context"
 
-	"github.com/winezer0/murphysec/v3/scanerr"
+	"github.com/winezer0/murphysec/v4/scanerr"
 )
 
 const mavenSettingsRepositoriesUnsupported = "Top-level settings repositories require Maven 4 version evidence; they were not applied"

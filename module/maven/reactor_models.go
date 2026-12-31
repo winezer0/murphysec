@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/winezer0/murphysec/v3/scanerr"
+	"github.com/winezer0/murphysec/v4/scanerr"
 )
 
 const mavenReactorAmbiguous = "Maven reactor source is ambiguous for %s; missing dependency versions remain unresolved"

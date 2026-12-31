@@ -10,9 +10,9 @@ import (
 
 	"github.com/repeale/fp-go"
 	"github.com/samber/lo"
-	"github.com/winezer0/murphysec/v3/infra/logctx"
-	"github.com/winezer0/murphysec/v3/model"
-	"github.com/winezer0/murphysec/v3/utils"
+	"github.com/winezer0/murphysec/v4/infra/logctx"
+	"github.com/winezer0/murphysec/v4/model"
+	"github.com/winezer0/murphysec/v4/utils"
 	"gopkg.in/yaml.v3"
 )
 

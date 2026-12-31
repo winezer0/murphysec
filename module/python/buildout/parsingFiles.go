@@ -2,15 +2,15 @@ package buildout
 
 import (
 	"context"
-	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v4/model"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/murphysec/v3/infra/logctx"
-	"github.com/winezer0/murphysec/v3/infra/networkpolicy"
+	"github.com/winezer0/murphysec/v4/infra/logctx"
+	"github.com/winezer0/murphysec/v4/infra/networkpolicy"
 	"go.uber.org/zap"
 	"gopkg.in/ini.v1"
 )

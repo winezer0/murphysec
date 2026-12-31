@@ -1,6 +1,6 @@
 package sca
 
-import "github.com/winezer0/murphysec/v3/model"
+import "github.com/winezer0/murphysec/v4/model"
 
 // Scope controls the inventory and its associated diagnostics together.
 type Scope struct {

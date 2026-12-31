@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v4/model"
 )
 
 const (

@@ -3,9 +3,9 @@ package npm
 import (
 	"fmt"
 	"github.com/samber/lo"
-	"github.com/winezer0/murphysec/v3/model"
-	"github.com/winezer0/murphysec/v3/module/npm/shared"
-	v1 "github.com/winezer0/murphysec/v3/module/npm/v1"
+	"github.com/winezer0/murphysec/v4/model"
+	"github.com/winezer0/murphysec/v4/module/npm/shared"
+	v1 "github.com/winezer0/murphysec/v4/module/npm/v1"
 )
 
 func processV1Lockfile(data []byte, pkg *pkgFile) ([]model.DependencyItem, error) {

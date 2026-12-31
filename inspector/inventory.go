@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/package-url/packageurl-go"
-	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v4/model"
 	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/npmsource"
 	"maps"
@@ -15,7 +15,7 @@ func BuildInventory(task *model.ScanTask) (inventory.Document, error) {
 	if task == nil {
 		return inventory.Document{}, errors.New("inventory task is nil")
 	}
-	document := inventory.Document{Source: inventory.SourceGenerated, Origin: inventory.Origin{Kind: inventory.OriginAnalyzer, AnalyzerID: "murphysec", AnalyzerVersion: inventory.ModuleVersion("github.com/winezer0/murphysec/v3")}}
+	document := inventory.Document{Source: inventory.SourceGenerated, Origin: inventory.Origin{Kind: inventory.OriginAnalyzer, AnalyzerID: "murphysec", AnalyzerVersion: inventory.ModuleVersion("github.com/winezer0/murphysec/v4")}}
 	indexes := make(map[string]int)
 	for moduleIndex, module := range task.Modules {
 		if err := retainModuleEvidence(&document, module, moduleIndex, indexes); err != nil {

@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/winezer0/murphysec/v3/scanerr"
+	"github.com/winezer0/murphysec/v4/scanerr"
 )
 
 const (

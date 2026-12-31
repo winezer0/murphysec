@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/winezer0/murphysec/v3/env"
-	"github.com/winezer0/murphysec/v3/scanerr"
+	"github.com/winezer0/murphysec/v4/env"
+	"github.com/winezer0/murphysec/v4/scanerr"
 )
 
 func TestBuildModes(t *testing.T) {

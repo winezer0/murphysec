@@ -15,8 +15,8 @@ import (
 	"time"
 
 	"github.com/vifraa/gopom"
-	"github.com/winezer0/murphysec/v3/scanerr"
-	"github.com/winezer0/murphysec/v3/toolver"
+	"github.com/winezer0/murphysec/v4/scanerr"
+	"github.com/winezer0/murphysec/v4/toolver"
 )
 
 func settingsProxyRemote(t *testing.T, settings, location string) (context.Context, M2Remote) {

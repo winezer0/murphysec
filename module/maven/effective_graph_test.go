@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/winezer0/murphysec/v3/scanerr"
+	"github.com/winezer0/murphysec/v4/scanerr"
 )
 
 // Expected inventories were checked against Maven 3.9.11. An omitted

@@ -9,9 +9,9 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/winezer0/murphysec/v3/infra/logctx"
-	"github.com/winezer0/murphysec/v3/infra/pathignore"
-	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v4/infra/logctx"
+	"github.com/winezer0/murphysec/v4/infra/pathignore"
+	"github.com/winezer0/murphysec/v4/model"
 )
 
 func noBuildEntrance(ctx context.Context, task *model.InspectionTask, doOld *bool) error {

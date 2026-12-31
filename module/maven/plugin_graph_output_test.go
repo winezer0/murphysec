@@ -3,7 +3,7 @@ package maven
 import (
 	"context"
 	"encoding/json"
-	"github.com/winezer0/murphysec/v3/utils/must"
+	"github.com/winezer0/murphysec/v4/utils/must"
 	"os"
 	"path/filepath"
 	"testing"

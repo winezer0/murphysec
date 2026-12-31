@@ -2,11 +2,11 @@ package conan
 
 import (
 	"context"
-	"github.com/winezer0/murphysec/v3/errors"
-	"github.com/winezer0/murphysec/v3/infra/logctx"
-	"github.com/winezer0/murphysec/v3/model"
-	"github.com/winezer0/murphysec/v3/scanerr"
-	"github.com/winezer0/murphysec/v3/utils"
+	"github.com/winezer0/murphysec/v4/errors"
+	"github.com/winezer0/murphysec/v4/infra/logctx"
+	"github.com/winezer0/murphysec/v4/model"
+	"github.com/winezer0/murphysec/v4/scanerr"
+	"github.com/winezer0/murphysec/v4/utils"
 	"go.uber.org/zap"
 	"os"
 	"path/filepath"

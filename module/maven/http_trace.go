@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/winezer0/murphysec/v3/infra/logctx"
+	"github.com/winezer0/murphysec/v4/infra/logctx"
 )
 
 const repositoryTimingLog = "repository timing endpoint=%s status=%d kind=%s reused=%t total=%s connection_wait=%s dns=%s tcp=%s tls=%s first_byte=%s read=%s"

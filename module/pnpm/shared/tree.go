@@ -1,6 +1,6 @@
 package shared
 
-import "github.com/winezer0/murphysec/v3/model"
+import "github.com/winezer0/murphysec/v4/model"
 
 // DiagnosticSnapshotMissing identifies an unavailable locked dependency subgraph.
 const DiagnosticSnapshotMissing = "pnpm_snapshot_missing"

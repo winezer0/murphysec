@@ -7,8 +7,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/winezer0/murphysec/v3/scanerr"
-	"github.com/winezer0/murphysec/v3/toolver"
+	"github.com/winezer0/murphysec/v4/scanerr"
+	"github.com/winezer0/murphysec/v4/toolver"
 )
 
 const settingsProfileFixture = `<settings><activeProfiles><activeProfile>selected</activeProfile><activeProfile>environment</activeProfile></activeProfiles><profiles><profile><id>environment</id><properties><selected.version>2</selected.version><feature>enabled</feature></properties></profile></profiles></settings>`

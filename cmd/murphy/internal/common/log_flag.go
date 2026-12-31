@@ -2,7 +2,7 @@ package common
 
 import (
 	"github.com/spf13/pflag"
-	"github.com/winezer0/murphysec/v3/logger"
+	"github.com/winezer0/murphysec/v4/logger"
 	"strings"
 )
 

@@ -11,9 +11,9 @@ import (
 
 	"github.com/antlr4-go/antlr/v4"
 	"github.com/repeale/fp-go"
-	"github.com/winezer0/murphysec/v3/model"
-	"github.com/winezer0/murphysec/v3/module/luarocks/parser"
-	"github.com/winezer0/murphysec/v3/utils"
+	"github.com/winezer0/murphysec/v4/model"
+	"github.com/winezer0/murphysec/v4/module/luarocks/parser"
+	"github.com/winezer0/murphysec/v4/utils"
 )
 
 type ParsingErrors struct {

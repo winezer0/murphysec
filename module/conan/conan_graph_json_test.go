@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/winezer0/murphysec/v3/model"
+	"github.com/winezer0/murphysec/v4/model"
 )
 
 func TestConanGraphTreeSupportsDependenciesMap(t *testing.T) {

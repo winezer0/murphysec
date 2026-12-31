@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/winezer0/murphysec/v3/infra/networkpolicy"
+	"github.com/winezer0/murphysec/v4/infra/networkpolicy"
 	"github.com/winezer0/scago/dependencycache"
 )
 
