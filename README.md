@@ -152,4 +152,4 @@ Maven 扫描选项使用 `sca.Options{Maven: sca.MavenOptions{Environment: targe
 
 模块图保持独立，未知顶层直接性不再被改写成直接依赖。pnpm importer 的直接性在原生声明边界明确记录，保留其已知根依赖边和包间依赖。
 
-接口固定使用已发布的 scago v0.1.11（schema 1.6），独立构建和验收使用 GOWORK=off，无需本地 replace 或相邻源码。依赖解析继续由本引擎完成；共享结果接口不代表接入 scago 独立分析 SDK。现有 CLI 格式、冻结旧基线和 TanSpec 平台接入分别验收。
+接口固定使用已发布的 scago v0.1.12（schema 1.6），独立构建和验收使用 GOWORK=off，无需本地 replace 或相邻源码。依赖解析继续由本引擎完成；共享结果接口不代表接入 scago 独立分析 SDK。现有 CLI 格式、冻结旧基线和 TanSpec 平台接入分别验收。

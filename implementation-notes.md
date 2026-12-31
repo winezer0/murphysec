@@ -927,3 +927,8 @@ SDK/CLI 共用 InventoryResult 发布；映射安全限制失败直接返回错�
 - The user selected a major-version Go module change for removing the duplicate public `Inventory()` entry. This worktree changes the module path and internal imports to `github.com/winezer0/murphysec/v4`; native parsing remains owned by MurphySec, while `InventoryResult()` publishes the shared scago result and the CLI derives its formats from that result.
 - The v4 change is isolated in `feat/unified-inventory-result`. Standalone `GOWORK=off go test ./... -count=1 -timeout=12m` passed 48 packages (9 opt-in test skips); `go vet ./...` passed. A local v4 CLI passed TanSpec's six-mode real Maven/JDK 17 acceptance together with OpenSCA. The TanSpec consumer was tested through an external Go workspace; no published v4 module or release binary has been verified.
 - The existing v3 tags and historical acceptance evidence remain unchanged. The release workflow accepts v4.0.0 tags; manual dispatch requires an explicit version instead of its obsolete v0.0.1 default. Publication, formal module resolution, released CLI identity and downstream `GOWORK=off` validation remain release gates.
+
+## 2026-12-31: v4 release integration
+
+- User approved including the local main Composer-platform commit. It merged into the v4 feature branch without source conflicts; the published scago v0.1.12 is now the pinned module, with no go.mod replace.
+- After that integration, standalone `GOWORK=off go test -json ./... -count=1 -timeout=12m` passed 48 packages and 1166 test/subtest pass events; 9 opt-in tests remained skipped. `go vet ./...` and `go mod verify` passed. CLI release identity, tag and published-asset acceptance follow separately.
