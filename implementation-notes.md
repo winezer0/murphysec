@@ -891,3 +891,10 @@ auto/on探测失败继续保留静态已知候选与partial；on额外保留原�
 Linux/WSL、Go 1.25.5、Maven 3.9.9、JDK 21.0.3、显式 settings 和私有复制仓库：go test -json -mod=readonly -p=2 -count=1 -timeout=12m -run 'Test(MavenVersionProbeBoundaries|MavenProbe|MavenBuildLifecycle|SDKNativeMavenSharedPaths|SDKBuild)' ./module/maven ./sca 通过，51 项通过事件（含父测试）、零跳过。包含权限恢复、版本格式、失败退出、截断、探测超时不取消主扫描、取消清理，以及真实工具首次/重复/并发探测；真实 SDK 两种依赖顺序均通过，运行时三个候选及完整 JSON/CycloneDX 回读保留。另运行 TestMavenOwnerExit，通过 Linux 父进程异常退出清理；两包 go vet 通过。此为定向验证，未测量包覆盖率，未重跑全仓/race。
 
 首轮在下载 scago v0.1.11 时因 proxy.golang.org 超时而编译前失败；补充 Windows 已有的同版本 Go 模块归档并由 Go 校验，GOPROXY=off 重跑通过。未改用本地源码 replace，未放宽生产 8 秒探测上限。Linux 证据 /tmp/sca-linux-5hyiuubn/murphy-targeted-r2.jsonl、murphy-owner.jsonl、murphy-vet.log，另复制至 C:/ISEC/Deving/sca-reproducible-v0rin4qq/linux。TanSpec 正式版本 gate 独立通过不等于候选已发布，当前平台正式 SDK 仍消费 v3.22.26。
+
+
+## 2026-12-31：v3.22.27 发布前全量验收
+
+用户明确选择正式补丁 v3.22.27，授权完成合并、发布并由 TanSpec 固定引用。Windows、Go 1.25.5、GOWORK=off，go test -json -mod=readonly -p=2 -count=1 -cover -timeout=15m ./... 通过：73 包、1145 项通过事件（含父测试）；go vet ./... 和 go mod verify 均通过。常规测试 9 个可选/平台用例跳过（含 helper），未算作通过；Linux 权限、owner exit、真实 Maven 探测及 SDK 共享间接路径已由上一节独立验收覆盖，其他外部 OSV/Conan 等 skip 如实保留。证据 C:/ISEC/Deving/sca-release-closeout-p5xjfgak/murphysec。
+
+发布内容仅为 Maven 版本探测的进程归属、完整输出约束、失败原因和静态回退诊断及相应回归。保持 8 秒生产探测超时，不更改 scago schema、公共 API 或最低 Go 版本；局部原生失败继续保留已知静态候选并报告 partial。本次不宣称已经查明没有原始诊断的历史偶发 auto 回退原因。合并使用已验收分支，正式 tag 通过仓库既有构建发布工作流生成资产；TanSpec 随后从可下载正式模块更新，禁止 replace。
